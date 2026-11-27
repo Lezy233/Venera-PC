@@ -93,7 +93,8 @@ owner最初反馈“样式有点过于僵硬”“整体软件的UI/UX风格不�
 
 ## 已知债务（architect 维护，2026-11-25 起）
 
-- [ ] **首个 Venera-PC Release 准备**：`release.json`/`pubspec.yaml` 仍为 1.18.0，`CHANGELOG.md` 的 `## v1.18.0` 是上游旧段，tag 发布时会被当作发布说明；需先决定是否 bump 版本并补写 rebrand + UX1 的发布说明，再做 `main.yml` workflow_dispatch 全平台 dry run，最后 tag 触发 Release。
+- [x] **首个 Venera-PC Release**：v1.19.0 已于 2026-11-27 发布（Windows/macOS/Linux，未签名；资产含 zip、安装包、DMG、AppImage、deb、rpm、Arch 包）。首启出现调试数据的问题由 `dev-release-data-isolation` 处理（调试数据隔离 + 产物洁净性检查）；**下次发布前仍须按该 change 的 5.1 做干净环境首启验收**（见下一条）。
+- [x] **发布前干净环境首启验收**（`dev-release-data-isolation` 5.1）：2026-11-27 owner 在 macOS 干净环境首启 1.19.0 Release 验收通过——无标签、漫画源、历史与同步配置，启动日志的数据路径位于该干净目录（见归档 `archive/2026-11-27-dev-release-data-isolation/delivery.md` §9）。**每次发版前仍按同一清单重复一次**（全新用户或隔离 `~/Library/Containers/com.github.lezy233.veneranext`）；已有调试数据的机器按 `doc/development/build.zh.md` 备份并手动清理一次。
 - [ ] **缩减架构 allowlist 的 4 条既有 UI 跨 feature 边**：`favorites→search`、`reader→settings`、`search→favorites`、`settings→search`。来源 `ci-quality-gate-recovery` 2.5（inventory 补齐后暴露，HEAD 已存在，仅 UI 层，无 business 反向边）；本次按基线机制登记，属已知债务。后续应以公共入口或注入重构，逐步把 `allowed_feature_edges` 从 62 缩回，不得把登记机制用于吸收新反向依赖。
 - [x] **全量测试 64 项 CI 必挂失败**：`ux1-bookshelf-workspace` 7.6 已清零（2026-11-26 architect 独立复跑 5791/0/150），清单见该 change 的 `full-suite-baseline.md`，复核见 `review-6x-7.6.md`。
 
@@ -102,6 +103,8 @@ owner最初反馈“样式有点过于僵硬”“整体软件的UI/UX风格不�
 锚点功能不做实现，只做框架验收：其 propose 产出的 design.md 必须包含一节"框架容纳检查"——逐条核对 design-spec.md 的 token/断点/surface/壳层规则是否需要为本次功能新增例外。需要新增例外的，先改 design-system-foundation 的 spec 再实现。这样"为未来扩展做准备"是可执行、可验收的。
 
 ## 变更记录
+
+- 2026-11-27：归档 `dev-release-data-isolation`（12/12）——调试数据隔离到 `dev/`、Release 路径不变、路径日志、产物洁净性检查补齐真实数据名单并覆盖 deb/rpm 载荷、owner macOS 干净环境首启验收通过；`foundation/data-directory-isolation` 与 `distribution/release-artifact-hygiene` 合入正式 specs（30 份），归档 28 个。
 
 - 2026-11-27：v1.19.0 发布（Windows/macOS/Linux；未签名）。owner 反馈 macOS 首启出现调试标签/漫画源；核对 DMG 不含用户数据，根因是 debug/release 共用 bundle id 与数据目录。新建 `dev-release-data-isolation`（0/12）：调试数据隔离、路径日志、产物洁净性检查、干净首启验收。
 

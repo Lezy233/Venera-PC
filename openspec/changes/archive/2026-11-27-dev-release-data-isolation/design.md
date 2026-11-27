@@ -48,9 +48,13 @@ Release 继续使用 `getApplicationSupportDirectory()`；bundle id、数据目�
 - `--zip <file>`：检查 Windows zip 条目；
 - `--dir <dir>`：检查已解包的 AppImage 目录。
 
-禁止的用户数据名：`appdata.json`、`implicitData.json`、`syncdata.json`、`sources`（目录）、`history.db`、`favorites.db`、`local.db`。命中即退出 1 并打印路径。脚本覆盖单元测试（干净目录通过、植入文件失败、zip 失败）。
+禁止的用户数据名（来源：`lib/foundation/app.dart` 与数据层现有文件名，加上一次真实 debug 启动实际写出的数据目录）：
+- 文件：`appdata.json`、`implicitData.json`、`syncdata.json`、`history.db`、`favorites.db`、`local.db`、`cache.db`、`cookie.db`、`local_favorite.db`、`logs.txt`；
+- 目录：`sources`、`comic_source`、`local`、`window_placement`。
 
-工作流：macOS 在 `flutter build macos --release` 后检查 `.app`；Windows 在生成 zip 后检查 zip；Linux 在 AppImage 生成后 `--appimage-extract` 再检查。`test_release_artifact_workflow.py` 锁定三个工作流都存在检查步骤，防止以后新增平台漏检。
+命中即退出 1 并打印路径。脚本覆盖单元测试（干净目录通过、植入任一受禁名失败、真实调试数据快照失败、干净 App 资源目录不误报、zip 失败）。
+
+工作流：macOS 在 `flutter build macos --release` 后检查 `.app`；Windows 在生成 zip 后检查 zip；Linux 在 AppImage 生成后 `--appimage-extract` 再检查，deb/rpm 分别用 `dpkg-deb -x` 与 `rpm2cpio | cpio` 解包后检查安装载荷（deb 装到 FHS `/usr/local/lib/venera-next`，只扫该载荷目录，否则 `usr/local` 会被当作用户数据目录 `local/` 误报）。`test_release_artifact_workflow.py` 锁定三个工作流都存在检查步骤，防止以后新增平台漏检。
 
 ### 5. 干净环境首启是发布验收项
 

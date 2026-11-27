@@ -75,6 +75,49 @@ PR 还会运行 `依赖安全审查` 和 `PR 平台冒烟构建`。依赖审查�
 python .github/scripts/release_version.py --check
 ```
 
+## 数据目录与调试隔离
+
+Release 构建继续使用 `getApplicationSupportDirectory()` 返回的既有数据目录，bundle id、目录名与升级读取关系保持不变：
+
+- macOS 沙盒：`~/Library/Containers/com.github.lezy233.veneranext/Data/Library/Application Support/com.github.lezy233.veneranext`
+- macOS 非沙盒：`~/Library/Application Support/com.github.lezy233.veneranext`
+- Windows：`%APPDATA%\com.github.lezy233\VeneraNext`
+- Linux：系统数据目录下的应用目录，实际位置以启动日志为准
+
+debug 与 profile 构建改用同一目录下的 `dev/` 子目录，不会读写 Release 数据，也不会自动复制或迁移旧数据。启动时会通过 `Log`（`Application data`）记录实际路径与构建模式：
+
+```text
+info Application data ... mode=debug dataPath=... cachePath=...
+```
+
+路径可在应用的日志页或数据目录下的 `logs.txt` 中查看；本文中的路径均以该日志为准。
+
+### 清理本地调试数据
+
+退出应用后删除日志中的 `dataPath`（即 `dev/` 目录）即可，Release 数据目录保持不变，下一次调试启动会从空目录开始：
+
+```bash
+rm -rf "<日志中的 dataPath>"
+```
+
+### 处理已被污染的共享目录
+
+本版本不自动清理既有数据。机器上已有旧版调试数据、并希望 Release 首次启动为空时，先备份再手动删除一次（macOS 沙盒示例，非沙盒把容器路径换成 `~/Library/Application Support/com.github.lezy233.veneranext`）：
+
+```bash
+container="$HOME/Library/Containers/com.github.lezy233.veneranext"
+cp -R "$container" "$HOME/venera-pc-data-backup"
+rm -rf "$container"
+```
+
+Windows 对应备份并删除 `%APPDATA%\com.github.lezy233\VeneraNext`。
+
+### 发布前检查
+
+- 在全新 macOS 用户，或删除/隔离 `~/Library/Containers/com.github.lezy233.veneranext` 后首次启动 Release，确认没有标签、漫画源、历史与同步配置。
+- 确认启动日志中的数据路径位于该干净目录。
+- 构建流程会用 `check_release_artifacts.py` 扫描 macOS `.app`、Windows zip、AppImage、deb 与 rpm 载荷，命中任一受禁用户数据文件名（如 `appdata.json`、`cache.db`、`logs.txt`）或目录（`sources/`、`comic_source/`、`local/`、`window_placement/`）即失败。
+
 ## Android 本地构建
 
 CI 不再构建 Android；如需本地构建，release 签名文件放置在：

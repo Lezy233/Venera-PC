@@ -1,10 +1,37 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show kProfileMode, kReleaseMode, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:yaml/yaml.dart';
+
+import 'log.dart';
+
+/// Debug and profile builds keep their data beside, not inside, the Release
+/// directory so local testing cannot leak into what users already have.
+const debugAppDataDirectoryName = 'dev';
+
+/// Release keeps the existing path for upgrade compatibility; every other
+/// build mode reads and writes the `dev/` child directory.
+String resolveAppDataPath(String basePath, {required bool isRelease}) {
+  if (isRelease) return basePath;
+  return p.join(basePath, debugAppDataDirectoryName);
+}
+
+/// Resolves the data directory and creates the isolated debug directory.
+/// Release directories are left untouched; existing data is never copied.
+Future<String> prepareAppDataPath(
+  String basePath, {
+  required bool isRelease,
+}) async {
+  final path = resolveAppDataPath(basePath, isRelease: isRelease);
+  if (!isRelease) {
+    await Directory(path).create(recursive: true);
+  }
+  return path;
+}
 
 class _App {
   String version = "0.0.0";
@@ -23,6 +50,12 @@ class _App {
       Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
   bool get isMobile => Platform.isAndroid || Platform.isIOS;
+
+  String get buildMode {
+    if (kReleaseMode) return 'release';
+    if (kProfileMode) return 'profile';
+    return 'debug';
+  }
 
   // Whether the app has been initialized.
   // If current Isolate is main Isolate, this value is always true.
@@ -44,7 +77,10 @@ class _App {
   Future<void> init() async {
     await _initVersion();
     cachePath = (await getApplicationCacheDirectory()).path;
-    dataPath = (await getApplicationSupportDirectory()).path;
+    dataPath = await prepareAppDataPath(
+      (await getApplicationSupportDirectory()).path,
+      isRelease: kReleaseMode,
+    );
     if (isWindows) {
       await _migrateLegacyWindowsPath(cachePath);
       await _migrateLegacyWindowsPath(dataPath);
@@ -55,6 +91,10 @@ class _App {
     // A fresh sandbox container has no cache directory yet, and callers such
     // as data import create temporary files inside it directly.
     await Directory(cachePath).create(recursive: true);
+    Log.info(
+      'Application data',
+      'mode=$buildMode dataPath=$dataPath cachePath=$cachePath',
+    );
     isInitialized = true;
   }
 

@@ -75,6 +75,49 @@ For release-related changes, also run:
 python .github/scripts/release_version.py --check
 ```
 
+## Data Directory and Debug Isolation
+
+Release builds keep using the existing directory returned by `getApplicationSupportDirectory()`. The bundle id, directory name, and upgrade read path stay unchanged:
+
+- macOS sandbox: `~/Library/Containers/com.github.lezy233.veneranext/Data/Library/Application Support/com.github.lezy233.veneranext`
+- macOS non-sandbox: `~/Library/Application Support/com.github.lezy233.veneranext`
+- Windows: `%APPDATA%\com.github.lezy233\VeneraNext`
+- Linux: the application directory under the system data directory; use the startup log for the actual path
+
+debug and profile builds use the `dev/` child directory instead. They never read or write Release data and never copy or migrate existing data automatically. Startup logs the resolved paths and build mode through `Log` (`Application data`):
+
+```text
+info Application data ... mode=debug dataPath=... cachePath=...
+```
+
+The paths are visible in the in-app log page or `logs.txt` in the data directory; every path in this document follows that log.
+
+### Cleaning Local Debug Data
+
+Quit the app, then delete the logged `dataPath` (the `dev/` directory). Release data stays untouched, and the next debug launch starts from an empty directory:
+
+```bash
+rm -rf "<dataPath from the log>"
+```
+
+### Handling an Already Polluted Shared Directory
+
+This version does not clean existing data automatically. If the machine has old debug data and Release must start empty, back it up and delete it once (macOS sandbox example; for non-sandbox use `~/Library/Application Support/com.github.lezy233.veneranext`):
+
+```bash
+container="$HOME/Library/Containers/com.github.lezy233.veneranext"
+cp -R "$container" "$HOME/venera-pc-data-backup"
+rm -rf "$container"
+```
+
+On Windows, back up and delete `%APPDATA%\com.github.lezy233\VeneraNext`.
+
+### Pre-Release Checks
+
+- Start a Release build for the first time in a new macOS user, or after deleting/isolating `~/Library/Containers/com.github.lezy233.veneranext`, and confirm there are no tabs, comic sources, history, or sync configuration.
+- Confirm the startup log reports a data path inside that clean directory.
+- The build workflow scans the macOS `.app`, Windows zip, AppImage, deb, and rpm payload with `check_release_artifacts.py` and fails on any forbidden user data file (for example `appdata.json`, `cache.db`, `logs.txt`) or directory (`sources/`, `comic_source/`, `local/`, `window_placement/`).
+
 ## Local Android Build
 
 CI no longer builds Android. For a local build, place release signing files at:
