@@ -32,7 +32,7 @@ Venera-PC 是 PC 优先的独立 Flutter 漫画阅读器（仓库 `Lezy233/Vener
 
 ## 4. 当前状态（规划者维护，执行前核对）
 
-**2026-11-27 状态（1.19.0 已发布；数据隔离已归档）**：活动 change 0 个；归档 28 个、正式 specs 30 份。1.19.0 Release 已发布（Windows/macOS/Linux 资产），macOS 安装与运行已由 owner 确认。`dev-release-data-isolation`（12/12）已归档 `openspec/changes/archive/2026-11-27-dev-release-data-isolation/`：核对 DMG 仅含 `.app`/assets/插件资源、不含用户数据，根因是 debug/release 共用 bundle id 与同一 Application Support/沙盒容器；实现为调试数据隔离到 `dev/`、Release 路径不变、启动日志暴露数据路径、产物洁净性检查（macOS/Windows/AppImage/deb/rpm）与干净环境首启验收（owner 2026-11-27 macOS 通过）。`foundation/data-directory-isolation` 与 `distribution/release-artifact-hygiene` 已合入正式 specs。门禁（architect 独立复跑）：结构/架构/`flutter analyze --fatal-infos --fatal-warnings` 均 0、Python 182/0/10、全量 5791/0/150。已知债务：4 条既有 UI 跨 feature 边（BACKLOG）；owner 新反馈 S1（macOS ⌘Q 退出）与 S2（非 macOS 移除左上角内联菜单）已入 BACKLOG，排批次 E，尚未立 change。每次勾选/归档后须同步本节计数。
+**2026-11-27 状态（1.19.0 已发布；S1/S2 活跃）**：活动 change 2 个——`s1-macos-cmd-q-quit`（0/7，macOS ⌘Q 退出）、`s2-remove-nonmac-inline-menu`（0/8，非 macOS 移除左上角内联菜单）；归档 28 个、正式 `openspec/specs/` 30 份。1.19.0 已发布（Windows/macOS/Linux），macOS 安装运行与干净环境首启已确认；`dev-release-data-isolation`（12/12）已归档，`foundation/data-directory-isolation` 与 `distribution/release-artifact-hygiene` 已合入正式 specs。门禁（architect 独立复跑）：结构/架构/`flutter analyze --fatal-infos --fatal-warnings` 均 0、Python 182/0/10、全量 5791/0/150。已知债务：4 条既有 UI 跨 feature 边（BACKLOG）；S1/S2 需 macOS 与 Windows/Linux 实机验收。每次勾选/归档后须同步本节计数。
 
 2026-11-21 owner指令归档并提交UX1 5A基本工作，未授权push。阶段快照：`openspec/changes/archive/2026-11-21-ux1-bookshelf-workspace-phase-4-5a-foundation/`；含5A.1审计、5A.2纠偏计划、Batch A–D已交付切片及标签布局/排序。Batch B后续项、owner GUI复核与6.x/7.x仍未完成，活动change继续保留，不整项archive或合入未实现delta。
 

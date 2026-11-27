@@ -26,8 +26,8 @@
 | ~~F6~~ ✅已完成（2026-11-03归档，search-profiles-author，commit c5429bb） | 自定义聚合搜索方案 | 用户定义多套聚合搜索组合（参与源/顺序/过滤条件），一键切换 | 不同检索目的（找新漫/追作者/补全）需要不同源组合 | 中 | 低-中（聚合搜索已有 `aggregated_search_page` 基础） | 无强依赖 | C |
 | ~~F7~~ ✅已完成（2026-11-03归档，search-profiles-author，commit c5429bb） | 创作者的平台名称 | 收藏右栏单选创作者后显示来源名称树，维护同源多名称，点击执行对应来源普通搜索（2026-11-02 owner批准替换原设计） | 追作者时准确使用其在不同平台的名称，不依赖专用作者查询接口 | 中 | 现有作者alias/收藏侧栏与单源搜索 | 与F6同属已归档search-profiles-author | C |
 | ~~B1~~ ✅已完成（2026-10-22，chrome-binding-lifecycle-fix，commit 0121b81） | 修复 chrome 构建期绑定缺陷 | `main_page.dart:74` didChangeDependencies 同步绑定动作 → `desktop_chrome.dart:109` 触发 setState-during-build；移至帧后回调并稳定回调引用（3995a9f 引入，save-bar-layout-fix 诊断附带发现） | 启动即报红的框架错误，可能掩盖其他构建期问题 | 小 | 低（纯生命周期时序修复） | 无 | A |
-| S1 | macOS ⌘Q 退出应用 | macOS 平台补上 ⌘Q 退出快捷键：菜单“Quit Venera-PC”显示并响应 ⌘Q；系统菜单 `Quit APP_NAME`（keyEquivalent=q）当前指向 Flutter 外部，需由 Dart 侧统一接管或校验；其他平台行为不变 | macOS 用户的系统级肌肉记忆，缺失会让应用“无法用键盘退出” | 小 | 复用现有快捷键动作注册表与 `DesktopApplicationMenuBar` 原生加速器机制；注意输入框/快捷键捕获时不得误触发 | 无 | E |
-| S2 | 非 macOS 移除左上角内联菜单 | Windows/Linux 构建隐藏左上角的「文件」「视图」「导航」内联菜单（`DesktopInlineMenuBar`，当前仅非 macOS 渲染）；保留 macOS 原生应用菜单；同一功能需保证可从设置页或窗口控制（如侧栏开关、全屏）访问，必要时先做“无菜单可达性”核对 | owner 反馈左上角一排菜单按钮与 A 书架壳层风格冲突，占用顶栏空间 | 小-中 | 菜单项迁移/移除后要更新 `keyboard_shortcuts_test` 中依赖 `DesktopApplicationMenuBar.menus` 的断言；不得删掉唯一的“关闭窗口/全屏/导航”入口 | 无 | E |
+| S1 ✅已立 change | macOS ⌘Q 退出应用 | macOS 平台补上 ⌘Q 退出快捷键：菜单“Quit Venera-PC”显示并响应 ⌘Q；系统菜单 `Quit APP_NAME`（keyEquivalent=q）当前指向 Flutter 外部，需由 Dart 侧统一接管或校验；其他平台行为不变 | macOS 用户的系统级肌肉记忆，缺失会让应用“无法用键盘退出” | 小 | 复用现有快捷键动作注册表与 `DesktopApplicationMenuBar` 原生加速器机制；注意输入框/快捷键捕获时不得误触发 | 无 | E |
+| S2 ✅已立 change | 非 macOS 移除左上角内联菜单 | Windows/Linux 构建隐藏左上角的「文件」「视图」「导航」内联菜单（`DesktopInlineMenuBar`，当前仅非 macOS 渲染）；保留 macOS 原生应用菜单；同一功能需保证可从设置页或窗口控制（如侧栏开关、全屏）访问，必要时先做“无菜单可达性”核对 | owner 反馈左上角一排菜单按钮与 A 书架壳层风格冲突，占用顶栏空间 | 小-中 | 菜单项迁移/移除后要更新 `keyboard_shortcuts_test` 中依赖 `DesktopApplicationMenuBar.menus` 的断言；不得删掉唯一的“关闭窗口/全屏/导航”入口 | 无 | E |
 
 ## Owner 反馈 TODO（2026-11-01）
 
@@ -44,8 +44,8 @@
 | F10 | P2 | 文件夹作者分栏、三态折叠、栏内独立排序与平台名称搜索 | 2026-11-06 owner验收通过并归档2026-11-06-favorite-author-manual-order，实现cdce3e6；独立204通过0失败0skip、analyze50零新增、GUI/正常构建/清理/23SHA通过，tasks4.x 3/3，本次授权推送 | 每栏独立顺序/三态及绑定源搜索保持；卡片主区域悬停背景变化、移出恢复，邻卡/跨栏实例隔离，浅深及两布局可用，不回退点击/拖动 |
 | F11 | P2 | 收藏侧栏大分类折叠 | 2026-11-07 owner验收通过并归档2026-11-07-favorites-sidebar-section-collapse，实现4a886a6；tasks5/5、独立140通过0skip、analyze50零新增，GUI/真实重启/正常构建/清理及四SHA通过，本次授权推送 | 「本地」「系列」「网络」各自可展开/折叠，沿用创作者/标签的交互；标题行和键盘均可操作；记住各组折叠状态；折叠不清除当前内容或多选状态；当前项所在分组有明确选中提示 |
 | UX1 | ✅已归档（2026-11-26） | A书架型工作区与一致交互（47/47，owner 手动验收） | 归档 `archive/2026-11-26-ux1-bookshelf-workspace`；6.x、7.6 全量测试归零，5791/0/150 | 验收证据见归档 tasks/delivery/review；4 个 delta 已合入正式 specs |
-| S1 | P1 | macOS 加入 ⌘Q 退出应用快捷键 | 2026-11-27 owner 反馈；归类为平台快捷键补齐，与 F3 快捷键体系同源，不新增平行机制 | macOS 下 ⌘Q 能直接退出；菜单“Quit Venera-PC”显示 ⌘Q；输入/快捷键捕获中不误触发；Windows/Linux 无变化 |
-| S2 | P1 | 除 macOS 外，构建产物去掉左上角「文件」「视图」「导航」按钮 | 2026-11-27 owner 反馈；与 UX1 D3 合并顶栏一致，macOS 保留系统菜单 | Windows/Linux 顶栏不再出现内联菜单；关闭窗口/全屏/导航仍有可达入口（设置页或窗口控件）；现有快捷键与 `keyboard_shortcuts_test` 断言更新后仍全绿 |
+| S1 | P1 | macOS 加入 ⌘Q 退出应用快捷键（已立 change `s1-macos-cmd-q-quit`） | 2026-11-27 owner 反馈；归类为平台快捷键补齐，与 F3 快捷键体系同源，不新增平行机制 | macOS 下 ⌘Q 能直接退出；菜单“Quit Venera-PC”显示 ⌘Q；输入/快捷键捕获中不误触发；Windows/Linux 无变化 |
+| S2 | P1 | 除 macOS 外，构建产物去掉左上角「文件」「视图」「导航」按钮（已立 change `s2-remove-nonmac-inline-menu`） | 2026-11-27 owner 反馈；与 UX1 D3 合并顶栏一致，macOS 保留系统菜单 | Windows/Linux 顶栏不再出现内联菜单；关闭窗口/全屏/导航仍有可达入口（设置页或窗口控件）；现有快捷键与 `keyboard_shortcuts_test` 断言更新后仍全绿 |
 
 B2 历史及替换状态（2026-11-02）：旧入口虽通过76项受控测试与50项analyze，owner实际搜索无结果。owner已批准移除旧作者聚合链路，以新F7「创作者的平台名称」替换；新F7与保留的F6已实现；2026-11-03 architect重新独立复跑113项测试全通过、0skip，analyze保持50=38+12且受保护文件零diff。旧/tmp证据清理后已重新留存并独立抽查F6/F7生产控件GUI（含方案编辑/切换、平台名称维护/分页/返回及窄屏）；正常生产构建已恢复。2026-11-03 owner验收通过，已提交实现c5429bb并归档至 `openspec/changes/archive/2026-11-03-search-profiles-author/`；受控来源验证不等同真实平台内容命中。
 
@@ -107,6 +107,8 @@ owner最初反馈“样式有点过于僵硬”“整体软件的UI/UX风格不�
 锚点功能不做实现，只做框架验收：其 propose 产出的 design.md 必须包含一节"框架容纳检查"——逐条核对 design-spec.md 的 token/断点/surface/壳层规则是否需要为本次功能新增例外。需要新增例外的，先改 design-system-foundation 的 spec 再实现。这样"为未来扩展做准备"是可执行、可验收的。
 
 ## 变更记录
+
+- 2026-11-27：S1、S2 分别立为 `s1-macos-cmd-q-quit`（⌘Q 退出，含原生菜单双入口核对）与 `s2-remove-nonmac-inline-menu`（非 macOS 移除内联菜单并核对可达入口），均为独立小 change，0 任务待执行。
 
 - 2026-11-27：归档 `dev-release-data-isolation`（12/12）。新增 owner 反馈 S1（macOS ⌘Q 退出）、S2（非 macOS 移除左上角内联菜单）到候选清单与 Owner 反馈 TODO，排入批次 E（小改动，可与下一轮或合并成一个 UI 细节 change）。
 

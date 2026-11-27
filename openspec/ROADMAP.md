@@ -6,7 +6,7 @@
 
 ## 执行顺序（依赖关系）
 
-**2026-11-27 状态（1.19.0 已发布；数据隔离已归档）**：活动 change 0 个；归档 28 个、正式 specs 30 份。1.19.0 已发布（Windows/macOS/Linux），macOS 安装运行已确认。`dev-release-data-isolation`（12/12）已归档——调试数据隔离到 `dev/`、Release 路径不变、路径日志、产物洁净性检查（含 deb/rpm 载荷）与干净首启验收（owner 2026-11-27 macOS 通过）；2 个新 capability 合入正式 specs。剩余已知债务：4 条 UI 跨 feature 边（BACKLOG）。
+**2026-11-27 状态（1.19.0 已发布；S1/S2 已立项）**：活动 change 2 个——`s1-macos-cmd-q-quit`（0/7）、`s2-remove-nonmac-inline-menu`（0/8）；归档 28 个、正式 specs 30 份。1.19.0 已发布，macOS 安装运行与干净环境首启已确认；`dev-release-data-isolation` 已归档。下一步并行执行 S1/S2 两个小 change，验收后归档。
 
 2026-11-21 owner指令归档并提交UX1 5A基本工作，未授权push。阶段快照：`changes/archive/2026-11-21-ux1-bookshelf-workspace-phase-4-5a-foundation/`；含审计、纠偏计划、Batch A–D已交付切片及标签布局/排序。Batch B后续项、owner GUI复核与6.x/7.x仍未完成，活动change继续保留，不整项archive或合入未实现delta。
 
@@ -48,6 +48,9 @@
 | 20 | **venera-pc-rebrand** ✅已归档 | Venera-PC 产品身份与发布命名（Windows/macOS/Linux 资产、README、元数据）；21/21 | 2026-11-27 归档 `archive/2026-11-27-venera-pc-rebrand`；delta 合入正式 specs |
 
 | 21 | **dev-release-data-isolation** ✅已归档 | 12/12：调试数据隔离到 `dev/`、Release 路径不变、启动日志暴露数据路径、发布产物禁止含用户数据（macOS/Windows/AppImage/deb/rpm）、干净环境首启验收 | 2026-11-27 归档 `archive/2026-11-27-dev-release-data-isolation`；2 个新 capability 合入正式 specs；不迁移/删除既有数据 |
+
+| 22 | **s1-macos-cmd-q-quit**（新建，0/7） | macOS 增加 ⌘Q 退出快捷键：注册表 `app.quit`、菜单显示加速键、与 `windowManager.close()` 同一路径、输入/捕获保护；核对原生 `MainMenu.xib` 与 Flutter 菜单双入口 | 独立小 change；需 macOS 实机验收 |
+| 23 | **s2-remove-nonmac-inline-menu**（新建，0/8） | 非 macOS 移除左上角内联菜单（`DesktopInlineMenuBar`），逐项核对原菜单项的可达入口并清理文案/测试；macOS 菜单不变 | 独立小 change；需 Windows/Linux 实机验收 |
 
 当前状态：**F10于2026-11-06经owner最终验收通过并授权归档推送**，实现cdce3e6，归档2026-11-06-favorite-author-manual-order，复核证据见归档review-v2.2.md；F9此前本地提交随本次推送。**B5 reader-double-page-letterbox-fix已于2026-11-06经owner验收通过并归档提交**（实现49ea8a9，tasks4/4、148通过0skip/analyze50零新增、GUI/正常main构建/清理及SHA通过，局限见归档review.md；2026-11-07随F11推送）；F11收藏侧栏分类折叠于2026-11-07经owner验收通过并归档2026-11-07-favorites-sidebar-section-collapse，实现4a886a6，tasks5/5、独立140通过0skip/analyze50零新增，GUI/真实重启/正常构建/清理及四SHA通过，本次授权推送。2026-11-07 owner确认UX1 A书架型方向及全部默认值，正式方案位于openspec/changes/ux1-bookshelf-workspace；截至2026-11-24，F1/F2 与 5.x 已分阶段交付归档，UX1 整体 47/47（owner 已验收），详见文首状态与执行表 #17–#20。
 
