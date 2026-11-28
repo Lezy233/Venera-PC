@@ -57,6 +57,7 @@ app.*.map.json
 .opencode/
 .codex/
 .agents/
+.workbuddy/
 
 # FVM Version Cache
 .fvm/

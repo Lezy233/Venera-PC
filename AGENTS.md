@@ -32,6 +32,8 @@ Venera-PC 是 PC 优先的独立 Flutter 漫画阅读器（仓库 `Lezy233/Vener
 
 ## 4. 当前状态（规划者维护，执行前核对）
 
+**2026-11-29 状态（覆盖下方历史；三个 change 已归档提交）**：owner 指令归档并提交 `s1-macos-cmd-q-quit`（7/7）、`s2-remove-nonmac-inline-menu`（8/8）、`macos-debug-run-sandbox-recovery`（14/14），归档目录 `openspec/changes/archive/2026-11-29-*`，三份 delta 合入正式 specs；归档 31 个、正式 `openspec/specs/` 33 份，活动 change 1 个——`restore-spm-dependency-strategy`（规划型，仅立项不改代码）。S1/S2 实现已由 `dbc92fa` 提交；macOS debug 修复随本次提交：项目级关闭 SPM、回退 `4667dce` 的 Xcode SPM 集成、`DebugProfile.entitlements` 关闭 debug App Sandbox、`pdfrx_engine-0.4.5` pub-cache 热补丁（不入库，清缓存后需重打）。`pubspec.lock` 零差异、`flutter analyze --fatal-infos --fatal-warnings` 0 项、`git diff --check` 通过。已知债务：S1 的 macOS ⌘Q 与 S2 的 Windows 顶栏实机证据仍待补（按 owner 归档指令视为验收通过）；CocoaPods registry 2026-12-02 转只读且 Flutter 未来不允许关闭 SPM，须按 `restore-spm-dependency-strategy` 规划回归；`shell/quit-shortcut` 的 Purpose 已补长以消除 strict warning。每次勾选/归档后须同步本节计数。本次授权归档与提交，未授权 push。
+
 **2026-11-27 状态（1.19.0 已发布；S1/S2 活跃）**：活动 change 2 个——`s1-macos-cmd-q-quit`（0/7，macOS ⌘Q 退出）、`s2-remove-nonmac-inline-menu`（0/8，非 macOS 移除左上角内联菜单）；归档 28 个、正式 `openspec/specs/` 30 份。1.19.0 已发布（Windows/macOS/Linux），macOS 安装运行与干净环境首启已确认；`dev-release-data-isolation`（12/12）已归档，`foundation/data-directory-isolation` 与 `distribution/release-artifact-hygiene` 已合入正式 specs。门禁（architect 独立复跑）：结构/架构/`flutter analyze --fatal-infos --fatal-warnings` 均 0、Python 182/0/10、全量 5791/0/150。已知债务：4 条既有 UI 跨 feature 边（BACKLOG）；S1/S2 需 macOS 与 Windows/Linux 实机验收。每次勾选/归档后须同步本节计数。
 
 2026-11-21 owner指令归档并提交UX1 5A基本工作，未授权push。阶段快照：`openspec/changes/archive/2026-11-21-ux1-bookshelf-workspace-phase-4-5a-foundation/`；含5A.1审计、5A.2纠偏计划、Batch A–D已交付切片及标签布局/排序。Batch B后续项、owner GUI复核与6.x/7.x仍未完成，活动change继续保留，不整项archive或合入未实现delta。
