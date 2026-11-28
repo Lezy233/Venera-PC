@@ -89,7 +89,8 @@ class DesktopApplicationMenuBar extends StatelessWidget {
           ),
           PlatformMenuItem(
             label: 'Quit Venera-PC'.tl,
-            onSelected: () => windowManager.close(),
+            shortcut: shortcut('app.quit'),
+            onSelected: menuAction('app.quit', () => windowManager.close()),
           ),
         ],
       ),

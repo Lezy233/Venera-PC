@@ -434,7 +434,6 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
                               )
                             else
                               const SizedBox(width: AppSpacing.sm),
-                            if (!App.isMacOS) const DesktopInlineMenuBar(),
                             if (App.isMacOS)
                               const SizedBox(width: AppSpacing.md),
                             const DesktopBookshelfToggle(),

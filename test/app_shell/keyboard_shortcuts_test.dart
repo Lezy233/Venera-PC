@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
+import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/app_shell/global_shortcuts.dart';
 import 'package:venera_next/app_shell/desktop_menus.dart';
 import 'package:venera_next/features/settings/keyboard_shortcuts.dart';
@@ -529,4 +530,175 @@ void main() {
       chrome.dispose();
     },
   );
+
+  testWidgets(
+    'macOS quit binds Cmd+Q and shares the single windowManager close path',
+    (tester) async {
+      final chrome = DesktopChromeController();
+      const channel = MethodChannel('window_manager');
+      var closed = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async {
+          if (call.method == 'close') closed++;
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+      expect(
+        AppShortcutRegistry.resolve(null, macOS: true)['app.quit']!.map(
+          ShortcutCodec.encode,
+        ),
+        ['meta+q'],
+      );
+      expect(
+        AppShortcutRegistry.resolve(null, macOS: false)['app.quit'],
+        isEmpty,
+        reason: 'Windows and Linux keep their system-provided quit paths',
+      );
+      PlatformMenuItem quit({bool macOS = true}) =>
+          DesktopApplicationMenuBar.menus(chrome, macOS: macOS)
+              .expand((m) => m.menus)
+              .firstWhere((i) => i.label == 'Quit Venera-PC');
+      expect(
+        DesktopApplicationMenuBar.menus(chrome, macOS: true)
+            .expand((m) => m.menus)
+            .where((i) => i.label == 'Quit Venera-PC'),
+        hasLength(1),
+        reason: 'One visible quit entry after the native menu is replaced',
+      );
+      expect(
+        ShortcutCodec.encode(quit().shortcut as SingleActivator),
+        'meta+q',
+      );
+      expect(quit(macOS: false).shortcut, isNull);
+      quit().onSelected!();
+      await tester.pump();
+      expect(closed, 1);
+      AppShortcutRegistry.action('app.quit').runner(
+        GlobalShortcutTarget(chrome),
+        const KeyDownEvent(
+          physicalKey: PhysicalKeyboardKey.keyQ,
+          logicalKey: LogicalKeyboardKey.keyQ,
+          timeStamp: Duration.zero,
+        ),
+      );
+      await tester.pump();
+      expect(
+        closed,
+        2,
+        reason: 'Menu and shortcut must use the same windowManager.close',
+      );
+      final capturing = quit();
+      shortcutCaptureOwner.value = Object();
+      expect(quit().shortcut, isNull);
+      capturing.onSelected!();
+      await tester.pump();
+      expect(closed, 2, reason: 'Capture suspends the native accelerator');
+      shortcutCaptureOwner.value = null;
+      final beforeTyping = quit();
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: TextField(autofocus: true))),
+      );
+      await tester.pump();
+      expect(quit().shortcut, isNull);
+      beforeTyping.onSelected!();
+      await tester.pump();
+      expect(closed, 2, reason: 'Typing must not quit via a stale accelerator');
+      quit().onSelected!();
+      await tester.pump();
+      expect(closed, 3, reason: 'An explicit menu click still quits');
+      await tester.pumpWidget(const SizedBox());
+      chrome.dispose();
+    },
+  );
+
+  testWidgets(
+    'non-macOS title bar has no inline menu and F11 keeps fullscreen reachable',
+    (tester) async {
+      const channel = MethodChannel('window_manager');
+      var fullscreen = false;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        switch (call.method) {
+          case 'isMaximized':
+            return false;
+          case 'isFullScreen':
+            return fullscreen;
+          case 'setFullScreen':
+            final args = call.arguments;
+            fullscreen = args is Map
+                ? args['isFullScreen'] as bool
+                : args as bool;
+            return null;
+        }
+        return null;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(home: WindowFrame(SizedBox())),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Application menu'), findsNothing);
+      expect(find.byType(PopupMenuButton), findsNothing);
+      expect(find.byIcon(Icons.menu), findsNothing);
+
+      final chrome = DesktopChromeController();
+      chrome.bindGlobalActions(
+        openSettings: () {},
+        openSearch: () {},
+        navigate: (_) {},
+        back: () {},
+      );
+      final focus = FocusNode();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GlobalShortcuts(
+            chrome: chrome,
+            child: Focus(
+              focusNode: focus,
+              autofocus: true,
+              child: const Scaffold(body: SizedBox()),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+      expect(
+        fullscreen,
+        true,
+        reason: 'F11 replaces the removed inline Full Screen item',
+      );
+      await tester.pumpWidget(const SizedBox());
+      focus.dispose();
+      chrome.dispose();
+    },
+  );
+
+  test('macOS MainMenu.xib keeps no competing quit accelerator', () {
+    final xib = File('macos/Runner/Base.lproj/MainMenu.xib').readAsStringSync();
+    expect(
+      xib.contains('Quit APP_NAME'),
+      false,
+      reason: 'PlatformMenuBar replaces the whole native menu bar',
+    );
+    expect(xib.contains('keyEquivalent="q"'), false);
+  });
 }

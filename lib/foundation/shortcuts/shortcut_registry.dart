@@ -28,8 +28,10 @@ enum ShortcutCommand {
   moveUp,
   moveDown,
   toggleFullscreen,
+  toggleWindowFullscreen,
   nextPage,
   prevPage,
+  quit,
 }
 
 /// The active route supplies a target at dispatch time; the table owns no State.
@@ -143,6 +145,25 @@ const shortcutActions = <ShortcutAction>[
     ShortcutContext.global,
     [SingleActivator(LogicalKeyboardKey.digit4, control: true)],
     ShortcutRunner(ShortcutCommand.goCategories),
+  ),
+  // macOS owns ⌘Q; other platforms keep the system-provided quit paths.
+  ShortcutAction(
+    'app.quit',
+    'Quit Venera-PC',
+    ShortcutContext.global,
+    [],
+    ShortcutRunner(ShortcutCommand.quit),
+    macOSBindings: [SingleActivator(LogicalKeyboardKey.keyQ, meta: true)],
+  ),
+  // The non-macOS title bar no longer carries an inline View menu, so keep a
+  // shell-level fullscreen chord. macOS uses its native Full Screen menu item.
+  ShortcutAction(
+    'app.toggleWindowFullscreen',
+    'Toggle window fullscreen',
+    ShortcutContext.global,
+    [SingleActivator(LogicalKeyboardKey.f11)],
+    ShortcutRunner(ShortcutCommand.toggleWindowFullscreen),
+    macOSBindings: [],
   ),
   ShortcutAction('reader.moveLeft', 'Move left', ShortcutContext.reader, [
     SingleActivator(LogicalKeyboardKey.arrowLeft),

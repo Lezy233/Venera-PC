@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:window_manager/window_manager.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/foundation/shortcuts/shortcut_registry.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
+import 'package:venera_next/components/desktop_top_bar.dart';
 
 class GlobalShortcutTarget implements ShortcutTarget {
   GlobalShortcutTarget(this.chrome);
@@ -37,6 +39,11 @@ class GlobalShortcutTarget implements ShortcutTarget {
         chrome.navigateTo(2);
       case ShortcutCommand.goCategories:
         chrome.navigateTo(3);
+      case ShortcutCommand.toggleWindowFullscreen:
+        toggleDesktopFullScreen();
+      case ShortcutCommand.quit:
+        // Same lifecycle as the menu item; never a second shutdown path.
+        windowManager.close();
       default:
         break;
     }

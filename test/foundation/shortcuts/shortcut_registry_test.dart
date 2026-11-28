@@ -17,7 +17,7 @@ void main() {
     () {
       for (final mac in [false, true]) {
         final bindings = AppShortcutRegistry.resolve(null, macOS: mac);
-        expect(bindings, hasLength(20));
+        expect(bindings, hasLength(22));
         expect(
           bindings.keys,
           containsAll([
@@ -29,6 +29,8 @@ void main() {
             'app.goFavorites',
             'app.goExplore',
             'app.goCategories',
+            'app.quit',
+            'app.toggleWindowFullscreen',
             'reader.moveLeft',
             'reader.moveRight',
             'reader.moveUp',
@@ -55,7 +57,17 @@ void main() {
         ]);
         expect(
           shortcutActions.where((a) => a.context == ShortcutContext.global),
-          hasLength(13),
+          hasLength(15),
+        );
+        expect(
+          bindings['app.toggleWindowFullscreen']!.map(ShortcutCodec.encode),
+          mac ? <String>[] : ['f11'],
+          reason: 'Non-macOS keeps a shell fullscreen chord; macOS uses its menu',
+        );
+        expect(
+          bindings['app.quit']!.map(ShortcutCodec.encode),
+          mac ? ['meta+q'] : <String>[],
+          reason: 'Only macOS gets a default quit chord; unbound elsewhere',
         );
         expect(bindings['app.openSettings']!.single.control, !mac);
         expect(bindings['app.openSettings']!.single.meta, mac);
