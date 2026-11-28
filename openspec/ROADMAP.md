@@ -6,6 +6,8 @@
 
 ## 执行顺序（依赖关系）
 
+**2026-11-29 04:41 状态（覆盖下方历史；SPM 规划 change 已归档）**：`restore-spm-dependency-strategy` 按 owner 指令归档至 `archive/2026-11-29-restore-spm-dependency-strategy/`，`distribution/dependency-strategy-governance` 的 4 个 Requirement 合入正式 specs；归档 31→32、正式 specs 33→34、活动 change 1→0。规划产出：1.1–3.2（8 项）完成，`decision-record.md`（一手来源、依赖盘点、环境矩阵、owner 决策）与 `implementation-contract.md`（改动集合/回滚、C1–C15 冻结验证清单、受限宿主处置、App Sandbox 独立评估）。owner 拍板路径 B、触发条件确认；按 D3 触发条件仍未完全满足，当前基线仍为 CocoaPods。归档时 tasks 9/11（3.3 另立实施 change 转后续立项、4.1 未达成全勾选），见归档 README §3。下一步：另立实施 change、CI `macos-15` 实机 probe 与条件 4 判定、owner 确认排期；本次授权归档，**未授权提交与 push**。
+
 **2026-11-29 状态（覆盖下方历史；三个 change 已归档）**：`s1-macos-cmd-q-quit`（7/7）、`s2-remove-nonmac-inline-menu`（8/8）、`macos-debug-run-sandbox-recovery`（14/14）已按 owner 指令归档至 `archive/2026-11-29-*`，三份 delta 合入正式 specs；归档 31 个、正式 specs 33 份。活动 change 1 个：`restore-spm-dependency-strategy`（规划型，保留 SPM 长期方向并治理依赖策略，仅立项不改代码）。下一步：按 #25 评估 CocoaPods registry 2026-12-02 只读期限与 Flutter 官方约束，确定迁回 SPM 的触发条件与验证清单；S1 的 macOS ⌘Q 与 S2 的 Windows 顶栏实机证据仍待补。
 
 **2026-11-27 状态（1.19.0 已发布；S1/S2 已立项）**：活动 change 2 个——`s1-macos-cmd-q-quit`（0/7）、`s2-remove-nonmac-inline-menu`（0/8）；归档 28 个、正式 specs 30 份。1.19.0 已发布，macOS 安装运行与干净环境首启已确认；`dev-release-data-isolation` 已归档。下一步并行执行 S1/S2 两个小 change，验收后归档。
@@ -54,7 +56,7 @@
 | 22 | **s1-macos-cmd-q-quit** ✅已归档 | macOS 增加 ⌘Q 退出快捷键：注册表 `app.quit`、菜单显示加速键、与 `windowManager.close()` 同一路径、输入/捕获保护；核对原生 `MainMenu.xib` 与 Flutter 菜单双入口（7/7） | 2026-11-29 归档 `archive/2026-11-29-s1-macos-cmd-q-quit`；`shell/quit-shortcut` 合入正式 specs；实现 `dbc92fa`；macOS 实机证据待补 |
 | 23 | **s2-remove-nonmac-inline-menu** ✅已归档 | 非 macOS 移除左上角内联菜单（`DesktopInlineMenuBar`），逐项核对原菜单项的可达入口并清理文案/测试；macOS 菜单不变（8/8） | 2026-11-29 归档 `archive/2026-11-29-s2-remove-nonmac-inline-menu`；`shell/inline-menu-portability` 合入正式 specs；实现 `dbc92fa`；Windows 实机证据待补 |
 | 24 | **macos-debug-run-sandbox-recovery** ✅已归档 | 受限宿主下 `fvm flutter run -d macos` 端到端恢复：项目级关闭 SPM、回退 Xcode SPM 集成、debug 关闭 App Sandbox、pub-cache 热补丁（14/14） | 2026-11-29 归档 `archive/2026-11-29-macos-debug-run-sandbox-recovery`；`distribution/macos-debug-build-environment` 合入正式 specs；`pubspec.lock` 零差异 |
-| 25 | **restore-spm-dependency-strategy**（新建，规划型） | 保留 SPM 长期方向，治理依赖生命周期：CocoaPods registry 只读期限、Flutter 官方约束、迁回触发条件与验证清单；不改代码、保留当前可运行修复 | 由 #24 的取舍引出；无硬前置，需 owner 决定触发时机；仅立项，不归入本轮实现 |
+| 25 | **restore-spm-dependency-strategy** ✅已归档（规划型，9/11） | 保留 SPM 长期方向，治理依赖生命周期：CocoaPods registry 只读期限、Flutter 官方约束、迁回触发条件与验证清单；不改代码、保留当前可运行修复 | 2026-11-29 04:41 归档 `archive/2026-11-29-restore-spm-dependency-strategy`；`distribution/dependency-strategy-governance` 合入正式 specs；owner 拍板路径 B、触发条件确认；3.3 另立实施 change 转后续立项、4.1 因 tasks 未全勾选保持未完成，见归档 README §3；实施 change 待立项，未编号 |
 
 当前状态：**F10于2026-11-06经owner最终验收通过并授权归档推送**，实现cdce3e6，归档2026-11-06-favorite-author-manual-order，复核证据见归档review-v2.2.md；F9此前本地提交随本次推送。**B5 reader-double-page-letterbox-fix已于2026-11-06经owner验收通过并归档提交**（实现49ea8a9，tasks4/4、148通过0skip/analyze50零新增、GUI/正常main构建/清理及SHA通过，局限见归档review.md；2026-11-07随F11推送）；F11收藏侧栏分类折叠于2026-11-07经owner验收通过并归档2026-11-07-favorites-sidebar-section-collapse，实现4a886a6，tasks5/5、独立140通过0skip/analyze50零新增，GUI/真实重启/正常构建/清理及四SHA通过，本次授权推送。2026-11-07 owner确认UX1 A书架型方向及全部默认值，正式方案位于openspec/changes/ux1-bookshelf-workspace；截至2026-11-24，F1/F2 与 5.x 已分阶段交付归档，UX1 整体 47/47（owner 已验收），详见文首状态与执行表 #17–#20。
 
