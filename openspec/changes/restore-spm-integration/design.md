@@ -6,10 +6,11 @@
 |---|---|
 | 当前基线 | 路径 A：`pubspec.yaml` 的 `flutter.config.enable-swift-package-manager: false`；`4667dce` 的 pbxproj(+22)/xcscheme(+19) SPM 集成已回退；CocoaPods 1.17.0 解析，`Podfile.lock` 的 trunk 依赖仅 `OrderedSet 6.0.3` 与 `sqlite3 3.52.0` |
 | entitlements | debug/profile `app-sandbox=false`；Release `true` |
-| 环境 | VSCode 内置终端 probe=0（非受限，主验收环境）；WorkBuddy 内置终端 probe=71（受限）；CI `macos-15` 未实机 probe |
+| 环境 | VSCode 内置终端 probe=0（非受限，**主验收环境**）；WorkBuddy 内置终端 probe=71（受限，仅记录预期失败）；CI GitHub-hosted `macos-15` 实机 `probe_exit=0`（`build.yml` / `Build_MacOS`，run `46256407746`，2026-11-29；`analyze.yml` 的 `apple-directory-access` 按 owner 接受的同镜像结果复用）。一次性探针 step 已于 21:02 移除，证据留存于 tasks 5.1 与 Actions 日志 |
 | 规划输入 | `archive/2026-11-29-restore-spm-dependency-strategy/` 下 `decision-record.md` 与 `implementation-contract.md`（§A–§G） |
-| owner 决策 | 路径 B（回归 SPM 为长期方向）；D3 四条触发条件确认原表述 |
-| 触发条件 | 条件 1/2/3 否；条件 4 部分满足（owner 侧成立、CI 侧待补测）→ 整体未成立 |
+| owner 决策 | 路径 B（回归 SPM 为长期方向）；D3 四条触发条件确认原表述；20:00 结论性确认条件 4「宿主沙盒不再是验收约束」；20:10 明确确认实施排期 |
+| 触发条件 | 条件 1/2/3 否；**条件 4 成立**（owner 20:00 确认）→ D3「满足任一条件即 SHALL 启动实施 change 的排期」已触发；但正式 spec `distribution/dependency-strategy-governance` Requirement 3 规定实施 change 生效前 `enable-swift-package-manager: false` SHALL 保持，故工程基线仍为 A |
+| 阶段状态 | 立项阶段结束、排期已确认（tasks 5.1 / 5.2 已勾选，**2/21**）；**实施与构建/GUI 验收仍待 owner 单独授权**，1.x–4.x 共 19 项未勾选 |
 
 ## Goals
 
@@ -19,15 +20,18 @@
 
 ## Non-Goals
 
-- 不实施工程改造、不排期、不构建/GUI 验收。
+- 立项阶段不实施工程改造、不排期、不构建/GUI 验收；**排期已于 2026-11-29 20:10 由 owner 明确确认，不再属于 Non-Goals**。实施阶段仍须 owner 单独授权并按 `implementation-contract.md` §G 派活，不得由排期确认、probe 成功或本地配置漂移隐式启动。
 - 不解决外层 Seatbelt 沙盒本身，不改变 Release 构建与发布产物校验流程。
-- 不修改已归档 change 的工件。
+- 不修改已归档 change 的工件；不新增 CI 常驻探针步骤（一次性探针已完成使命并移除）。
+- 不改写正式 specs；本 change 的 MODIFIED delta 仅在实施阶段归档时合入。
 
 ## Decisions
 
 ### D1 — 立项与实施分离，排期须 owner 确认
 
-本 change 立项阶段 tasks **全部保持未勾选**。实施启动前 MUST 同时满足：① D3 任一触发条件成立（须 owner 判定；条件 4 需 CI `macos-15` 实机 probe 补齐）；② owner 明确确认排期；③ 非受限终端（VSCode 内置，probe=0）登记为验收环境。MUST NOT 由单次构建失败、probe 成功或本地配置漂移隐式触发。
+本 change 立项阶段 tasks **全部保持未勾选**（04:50 立项时 0/21）。实施启动前 MUST 同时满足：① D3 任一触发条件成立（须 owner 判定；条件 4 需 CI `macos-15` 实机 probe 补齐）；② owner 明确确认排期；③ 非受限终端（VSCode 内置，probe=0）登记为验收环境。MUST NOT 由单次构建失败、probe 成功或本地配置漂移隐式触发。
+
+**阶段状态增补（2026-11-29 21:02；不改写上述规则）**：三项前置已全部满足——① 条件 4 于 20:00 成立（5.1 已勾选）；② 排期于 20:10 确认（5.2 已勾选）；③ 验收环境于 5.2 备注登记（VSCode 内置 0 / CI `macos-15` 0 / WorkBuddy 内置 71 受限对照）。当前 tasks 2/21。**实施仍须 owner 单独授权**，D1 的 MUST NOT 条款继续有效。
 
 理由：正式 spec `distribution/dependency-strategy-governance` Requirement 1 规定书面决策记录是回归 SPM 的唯一触发依据。
 
@@ -44,6 +48,8 @@
 
 C1–C15 为本 change 的验收下限；实施阶段只能在 owner 同意下增补，MUST NOT 删减或降低判定。每次验证 MUST 记录终端类型 + probe 退出码。验证结果 MUST 区分「非受限终端通过」与「受限终端受限」两类环境。
 
+**已知判定冲突（21:02 登记）**：C15 与 tasks 3.8 冻结了「S1 的 macOS ⌘Q 与 S2 的 Windows 顶栏实机证据仍标注『待补』，不得计为通过」；owner 于 21:02 实机验收两项通过。按本条「MUST NOT 删减或降低判定」，C15 原文保持冻结，**须由 owner 在实施阶段明确裁定**是否改写为「已验收，回归 SPM 后不得失效」；在此之前不得由本次状态变更自动改写冻结清单。
+
 ### D4 — App Sandbox 与 SPM 正交，单列评估
 
 `DebugProfile.entitlements` 的 `app-sandbox` 是否恢复 `true` 须在非受限终端单独评估，MUST NOT 与 A1–A3 捆绑提交，MUST NOT 被 C2–C4 的构建/启动通过项替代。Release `true` 始终不变。
@@ -57,12 +63,13 @@ C1–C15 为本 change 的验收下限；实施阶段只能在 owner 同意下�
 - **触发时点不确定**：Flutter 官方一手来源未给出移除关闭开关的具体版本（只有 "in the future" / "eventually"）；3.50.0 仅新增「SwiftPM disabled 时警告」，不构成硬触发。
 - **只读期限不构成压力**：CocoaPods 2026-12-02 只读仅停止接收新 Podspec，已发布版本仍可解析、构建不失效；提前回归反而引入风险。
 - **插件 SPM 支持缺口**：23 个 macOS 插件中 10 个仅随包发布 podspec，SPM 路径下是自动转换还是回退 CocoaPods 须实测（C11）。
-- **环境差异**：受限宿主（WorkBuddy 内置终端 71）与验收环境（VSCode 内置 0）并存，结果不可比，须逐次登记。
-- **既有债务**：S1 的 macOS ⌘Q 与 S2 的 Windows 顶栏实机证据仍待补，C15 明确不得计为通过。
+- **环境差异**：受限宿主（WorkBuddy 内置终端 71）与验收环境（VSCode 内置 0）并存，结果不可比，须逐次登记；CI `macos-15` 已实测 `probe_exit=0`，但证据来自一次性运行。
+- **CI 证据时效性**：一次性探针 step 已移除，CI 侧非受限结论仅有 run `46256407746` 的历史日志；若 GitHub 镜像升级，实施阶段的 C1 环境登记 MUST 重新取证，不得沿用旧结论。
+- **既有债务已结清（owner 21:02 实机验收）**：S1 的 macOS ⌘Q 与 S2 的 Windows 顶栏实机验证通过，按 owner 结论采信、无截图入库（AGENTS.md §3 图片提交规则）。C15 / tasks 3.8 的冻结判定尚未改写（见 D3 增补）；实施阶段仍须复核这两项功能不因依赖策略变更而失效。
 
-## Migration Plan（立项阶段不执行）
+## Migration Plan（实施阶段，待 owner 授权执行）
 
-1. owner 判定触发条件并确认排期（tasks 5.x）。
+1. ~~owner 判定触发条件并确认排期（tasks 5.x）~~ → **已完成**（5.1 / 5.2；20:00 / 20:10）。
 2. 按 tasks 1.x 执行 A1–A9 改动集合；按 tasks 2.x 完成 §E 独立评估。
 3. 按 tasks 3.x 执行 C1–C15 验证清单；在 `delivery.md` 单列受限宿主失败与处置（tasks 4.x）。
 4. 复核 MODIFIED delta 与正式 specs 无矛盾后，由 owner 验收并授权归档。
@@ -70,6 +77,7 @@ C1–C15 为本 change 的验收下限；实施阶段只能在 owner 同意下�
 
 ## Open Questions
 
-- CI `macos-15` 的实机 probe 退出码（D3 条件 4 的最后缺口）。
+- ~~CI `macos-15` 的实机 probe 退出码~~ → **已解答**：`probe_exit=0`（run `46256407746`，`Build_MacOS`，2026-11-29）；探针 step 已移除。
+- **C15 冻结判定的改写**：owner 21:02 已验收 S1/S2 实机证据，是否把 C15 与 tasks 3.8 改写为「已验收，回归 SPM 后不得失效」，须 owner 在实施阶段裁定（D3）。
 - Flutter 何时发布真正移除 `enable-swift-package-manager: false` 的版本（无官方时间表）。
 - 10 个仅 podspec 插件在启用 SwiftPM 后的实际解析行为。
