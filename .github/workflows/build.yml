@@ -152,6 +152,15 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 45
     steps:
+      - name: 环境探针（D3 条件 4）
+        shell: bash
+        run: |
+          set +e
+          sandbox-exec -p '(version 1)(allow default)' /usr/bin/true
+          rc=$?
+          set -e
+          echo "probe_exit=$rc"
+          echo "runner=$RUNNER_OS/$RUNNER_ARCH image=$ImageOS job=$GITHUB_JOB run=$GITHUB_RUN_ID"
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:

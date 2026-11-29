@@ -37,6 +37,7 @@
 ## 5. 排期门槛（实施启动前置，须 owner 确认）
 
 - [ ] 5.1 owner 判定 D3 四条触发条件任一成立；其中条件 4 须先补齐 CI `macos-15` 的实机 probe 退出码。
+  - 备注（2026-11-29 18:50，architect 记录 owner 授权）：owner 授权把**一次性环境探针**提到排期前置，解开「条件 4 需 CI probe / probe 列在实施阶段 C1 / 排期又需条件 4」的循环。已在 `.github/workflows/build.yml` 的 `Build_MacOS` job 首个 step 加入只读探针（输出 `probe_exit`、`runner` / image / job / run id；`set +e` 保证非零退出不中断构建）。proposal「Out of Scope」中「不新增 CI workflow 步骤」指**常驻**步骤，本次一次性探针经 owner 授权为例外；归档工件不改。probe 结果须由 owner 从 Actions 日志回报后写入本条备注，据此判定条件 4；**probe 成功本身不启动排期**，仍须 5.2 的 owner 确认。
 - [ ] 5.2 owner 明确确认实施排期，并登记验收环境（VSCode 内置终端，probe=0）。
 
 ## Workflow follow-up
