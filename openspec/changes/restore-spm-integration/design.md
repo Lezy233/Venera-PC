@@ -10,7 +10,7 @@
 | 规划输入 | `archive/2026-11-29-restore-spm-dependency-strategy/` 下 `decision-record.md` 与 `implementation-contract.md`（§A–§G） |
 | owner 决策 | 路径 B（回归 SPM 为长期方向）；D3 四条触发条件确认原表述；20:00 结论性确认条件 4「宿主沙盒不再是验收约束」；20:10 明确确认实施排期 |
 | 触发条件 | 条件 1/2/3 否；**条件 4 成立**（owner 20:00 确认）→ D3「满足任一条件即 SHALL 启动实施 change 的排期」已触发；但正式 spec `distribution/dependency-strategy-governance` Requirement 3 规定实施 change 生效前 `enable-swift-package-manager: false` SHALL 保持，故工程基线仍为 A |
-| 阶段状态 | 立项阶段结束、排期已确认（tasks 5.1 / 5.2 已勾选，**2/21**）；**实施与构建/GUI 验收仍待 owner 单独授权**，1.x–4.x 共 19 项未勾选 |
+| 阶段状态 | 立项阶段结束、排期已确认、实施已完成（tasks **21/21**）；两轮实施（22:40 受限批次 + 23:20-23:45 非受限批次）后 C1–C15 全部通过；C12/C15 两条冻结判定经 owner 裁定按等价强度改写（见 D3）；提交已授权、**归档待 owner 验收** |
 
 ## Goals
 
@@ -49,6 +49,8 @@
 C1–C15 为本 change 的验收下限；实施阶段只能在 owner 同意下增补，MUST NOT 删减或降低判定。每次验证 MUST 记录终端类型 + probe 退出码。验证结果 MUST 区分「非受限终端通过」与「受限终端受限」两类环境。
 
 **C15 判定改写（21:09 owner 裁定）**：C15 原文为「S1 的 macOS ⌘Q 与 S2 的 Windows 顶栏实机证据仍标注『待补』，不得计为通过」；owner 21:02 实机验收两项通过，并于 21:09 明确裁定改写为**「已验收，回归 SPM 后 MUST NOT 使这两项功能失效」**，见 tasks 3.8。按本条规则，该改写属事实基础变更后的**等价强度**判定，未删减 C15 条目、未降低标准，且经 owner 明确同意；归档 `implementation-contract.md` §C 保留立项时原文（归档边界不回填），本改写构成对该条目的正式覆盖，实施阶段以本 change `tasks.md` 3.8 与本条为准。
+
+**C12 判定改写（2026-11-29 深夜 owner 裁定，与 C15 同先例）**：C12 原文为「无 `swiftpm/` 残留；`Podfile.lock` 差异仅限 `FlutterMacOS` SPEC CHECKSUM」——该字面按基线 A 的「SPM 失败篡改」场景书写。实施实测（非受限终端，SPM 迁移成功）：`Podfile.lock` −106 行为 13 个已支持 SPM 插件被 Flutter 从 Pods 依赖图剪枝的设计性产物（10 个仅 podspec 插件经 `pod install` 回退 CocoaPods，A6 回退路径按设计工作），`macos/**/xcshareddata/swiftpm/`（含 `Package.resolved`）为 SPM 解析的正常存续状态而非失败残留。owner 裁定采纳**等价强度**改写：「SPM 解析失败时 MUST 无 `swiftpm/` 失败残留且 `Podfile.lock` 恢复零差异；SPM 迁移成功时 `Podfile.lock` 剪枝限于『已支持 SPM 的插件移除、回退插件保留』，`Package.resolved` 存续判为正常」；`Podfile.lock` 新状态随主提交入库，`swiftpm/` 保持未跟踪。未删减条目、未降低判定强度（失败场景的处置要求原样保留）。归档 §C 原文不回填，以 tasks 3.7 与本条为准。
 
 ### D4 — App Sandbox 与 SPM 正交，单列评估
 
