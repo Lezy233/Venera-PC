@@ -122,30 +122,83 @@ void main() {
       }
     },
   );
+  test('a folder-wide check does not derive authors from titles', () async {
+    final favorites = _CapturingFavorites([
+      _itemWithAuthor('wnacg', '1', '上传者昵称'),
+    ]);
+    ComicSourceManager().add(
+      _source(
+        'wnacg',
+        loadComicInfo: (_) async =>
+            Res(_details('wnacg', title: '[べろせ] 夜のがっこう鬼ごっこ！！')),
+      ),
+    );
+    try {
+      final job = FollowUpdateJob('folder', true, manager: favorites);
+      await job.progress.toList();
+      // A batch check rewrites many favorites, so it only uses what the
+      // source declares; title rules belong to the per-entry metadata
+      // refresh (see favorite_metadata_update.dart).
+      expect(favorites.applied.single.author, '上传者昵称');
+    } finally {
+      final resume = await FollowUpdateJob.prepareForExit();
+      resume();
+    }
+  });
 }
 
 FavoriteItemWithUpdateInfo _item(String key, String id) =>
-    FavoriteItemWithUpdateInfo(
-      FavoriteItem(
-        id: id,
-        name: id,
-        coverPath: '',
-        author: '',
-        type: ComicType.fromKey(key),
-        tags: [],
-      ),
-      null,
-      false,
-      null,
-    );
+    _itemWithAuthor(key, id, '');
 
-ComicDetails _details(String key) => ComicDetails.fromJson({
-  'title': 'New title',
-  'cover': '',
-  'tags': <String, dynamic>{},
-  'sourceKey': key,
-  'comicId': '1',
-});
+FavoriteItemWithUpdateInfo _itemWithAuthor(
+  String key,
+  String id,
+  String author,
+) => FavoriteItemWithUpdateInfo(
+  FavoriteItem(
+    id: id,
+    name: id,
+    coverPath: '',
+    author: author,
+    type: ComicType.fromKey(key),
+    tags: [],
+  ),
+  null,
+  false,
+  null,
+);
+
+ComicDetails _details(String key, {String title = 'New title'}) =>
+    ComicDetails.fromJson({
+      'title': title,
+      'cover': '',
+      'tags': <String, dynamic>{},
+      'sourceKey': key,
+      'comicId': '1',
+    });
+
+class _CapturingFavorites extends Fake implements LocalFavoritesManager {
+  _CapturingFavorites(this.comics);
+  final List<FavoriteItemWithUpdateInfo> comics;
+  final applied = <FavoriteItem>[];
+  @override
+  List<FavoriteItemWithUpdateInfo> getComicsWithUpdatesInfo(String folder) =>
+      comics;
+  @override
+  int get connectionGeneration => 1;
+  @override
+  Future<bool> applyFollowUpdate(
+    String folder,
+    FavoriteItem comic,
+    String? updateTime, {
+    required int generation,
+    required void Function() checkActive,
+  }) async {
+    checkActive();
+    applied.add(comic);
+    return updateTime != null;
+  }
+}
 
 class _Favorites extends Fake implements LocalFavoritesManager {
   _Favorites(this.comics);

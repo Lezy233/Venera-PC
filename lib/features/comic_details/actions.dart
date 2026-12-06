@@ -36,6 +36,26 @@ import 'package:venera_next/routing/page_jump_target.dart';
 import 'package:venera_next/foundation/res.dart';
 import 'package:venera_next/features/comic_details/rating_dialog.dart';
 
+/// Favorite entry recorded from the details page of [comic].
+///
+/// The author is what the source declares or what a registered source rule
+/// derives from the title. The uploader is never an author: a comic without an
+/// author keeps an empty author instead.
+FavoriteItem favoriteItemFromComic(ComicDetails comic) {
+  final tags = <String>[];
+  for (final entry in comic.tags.entries) {
+    tags.addAll(entry.value.map((tag) => '${entry.key}:$tag'));
+  }
+  return FavoriteItem(
+    id: comic.id,
+    name: comic.title,
+    coverPath: comic.cover,
+    author: comic.findAuthor() ?? comic.subTitle ?? '',
+    type: comic.comicType,
+    tags: tags,
+  );
+}
+
 abstract mixin class ComicPageActions {
   void update();
 
@@ -89,20 +109,7 @@ abstract mixin class ComicPageActions {
   /// whether the comic is favorite on the server
   bool isFavorite = false;
 
-  FavoriteItem _toFavoriteItem() {
-    var tags = <String>[];
-    for (var e in comic.tags.entries) {
-      tags.addAll(e.value.map((tag) => '${e.key}:$tag'));
-    }
-    return FavoriteItem(
-      id: comic.id,
-      name: comic.title,
-      coverPath: comic.cover,
-      author: comic.findAuthor() ?? comic.subTitle ?? comic.uploader ?? '',
-      type: comic.comicType,
-      tags: tags,
-    );
-  }
+  FavoriteItem _toFavoriteItem() => favoriteItemFromComic(comic);
 
   void openFavPanel() {
     final target = comic;

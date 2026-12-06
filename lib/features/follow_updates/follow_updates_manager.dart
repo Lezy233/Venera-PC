@@ -67,8 +67,12 @@ Future<ComicUpdateResult> updateComic(
         id: comic.id,
         name: info.title,
         coverPath: info.cover,
+        // A folder-wide check rewrites many favorites at once, so it only uses
+        // what the source declares. Title rules stay in the single-favorite
+        // metadata refresh, where the user asked for that entry to be resolved
+        // (see `favorite_metadata_update.dart`).
         author:
-            info.findAuthor() ??
+            info.findAuthorTag() ??
             info.subTitle ??
             info.tags['author']?.firstOrNull ??
             comic.author,

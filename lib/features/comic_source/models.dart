@@ -2,6 +2,8 @@ import 'package:venera_next/foundation/comic_type.dart';
 import 'package:venera_next/foundation/extensions.dart';
 import 'package:venera_next/foundation/history_contract.dart';
 
+import 'source_author_rules.dart';
+
 class Comment {
   final String userName;
   final String? avatar;
@@ -267,8 +269,20 @@ class ComicDetails with HistoryMixin {
     return res;
   }
 
-  /// Find the first author tag
+  /// Find the first author tag, then a registered source rule.
+  ///
+  /// The uploader is never an author: it stays a separate field.
   String? findAuthor() {
+    final tagAuthor = findAuthorTag();
+    if (tagAuthor != null) return tagAuthor;
+    return deriveSourceAuthor(sourceKey, title);
+  }
+
+  /// Find the first author tag declared by the source itself.
+  ///
+  /// Unlike [findAuthor] this never consults a title rule, so callers which
+  /// rewrite stored data can keep using only what the source declares.
+  String? findAuthorTag() {
     for (var entry in tags.entries) {
       if (isAuthorNamespace(entry.key) && entry.value.isNotEmpty) {
         return entry.value.first;

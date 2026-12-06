@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:venera_next/features/comic_source/comic_source_api.dart';
+import 'package:venera_next/foundation/comic_type.dart';
 import 'package:venera_next/foundation/operation_failure.dart';
 import 'package:venera_next/foundation/persistence_failure.dart';
 import 'package:venera_next/foundation/res.dart';
@@ -191,11 +192,7 @@ class FavoriteMetadataUpdate {
         time: item.time,
         name: info.title,
         coverPath: info.cover,
-        author:
-            info.findAuthor() ??
-            info.subTitle ??
-            info.tags['author']?.firstOrNull ??
-            item.author,
+        author: _author(item, info),
         tags: tags,
       );
       stage = FavoriteMetadataStage.save;
@@ -227,6 +224,29 @@ class FavoriteMetadataUpdate {
       _completed++;
       _publish();
     }
+  }
+
+  /// Author written back on a metadata refresh.
+  ///
+  /// `wnacg` reports no author, so older favorites may store its uploader in
+  /// `author`. That provable legacy error is corrected only when this refresh
+  /// still reads the same source, still reports that same uploader, and the
+  /// source author rule now names an author. Every other case keeps the stored
+  /// value: a user-maintained author is never rewritten and no batch migration
+  /// is started by a refresh.
+  String _author(FavoriteItem item, ComicDetails info) {
+    final declared =
+        info.findAuthorTag() ??
+        info.subTitle ??
+        info.tags['author']?.firstOrNull;
+    if (declared != null) return declared;
+    final derived = info.findAuthor();
+    if (derived == null) return item.author;
+    final uploader = info.uploader?.trim();
+    if (uploader == null || uploader.isEmpty) return item.author;
+    if (item.author.trim() != uploader) return item.author;
+    if (ComicType.fromKey(info.sourceKey) != item.type) return item.author;
+    return derived;
   }
 
   void _publish() {
