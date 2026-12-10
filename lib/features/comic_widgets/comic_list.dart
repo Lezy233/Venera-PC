@@ -494,6 +494,52 @@ class ComicListState extends State<ComicList> {
     setState(() {});
   }
 
+  Future<void> _showJumpToPageDialog() async {
+    final inputKey = GlobalKey<State<TextField>>();
+    var value = '';
+    await showDialog<void>(
+      context: appNavigation.rootContext,
+      builder: (context) {
+        void submit() {
+          final page = int.tryParse(value);
+          if (page == null ||
+              page <= 0 ||
+              (_maxPage != null && page > _maxPage!)) {
+            context.showMessage(message: "Invalid page".tl);
+            final inputState =
+                inputKey.currentState
+                    as TextSelectionGestureDetectorBuilderDelegate?;
+            inputState?.editableTextKey.currentState?.widget.focusNode
+                .requestFocus();
+            return;
+          }
+          Navigator.of(context).pop();
+          setState(() {
+            _error = null;
+            _changePage(page);
+          });
+        }
+
+        return ContentDialog(
+          title: "Jump to page".tl,
+          content: TextField(
+            key: inputKey,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.go,
+            decoration: InputDecoration(labelText: "Page".tl),
+            inputFormatters: <TextInputFormatter>[
+              FilteringTextInputFormatter.digitsOnly,
+            ],
+            onChanged: (text) => value = text,
+            onSubmitted: (_) => submit(),
+          ).paddingHorizontal(16),
+          actions: [Button.filled(onPressed: submit, child: Text("Jump".tl))],
+        );
+      },
+    );
+  }
+
   Widget _buildPageSelector() {
     return Row(
       children: [
@@ -515,51 +561,7 @@ class ComicListState extends State<ComicList> {
               borderRadius: BorderRadius.circular(8),
               child: ClickInkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  String value = '';
-                  showDialog(
-                    context: appNavigation.rootContext,
-                    builder: (context) {
-                      return ContentDialog(
-                        title: "Jump to page".tl,
-                        content: TextField(
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(labelText: "Page".tl),
-                          inputFormatters: <TextInputFormatter>[
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          onChanged: (v) {
-                            value = v;
-                          },
-                        ).paddingHorizontal(16),
-                        actions: [
-                          Button.filled(
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                              var page = int.tryParse(value);
-                              if (page == null) {
-                                context.showMessage(message: "Invalid page".tl);
-                              } else {
-                                if (page > 0 &&
-                                    (_maxPage == null || page <= _maxPage!)) {
-                                  setState(() {
-                                    _error = null;
-                                    _changePage(page);
-                                  });
-                                } else {
-                                  context.showMessage(
-                                    message: "Invalid page".tl,
-                                  );
-                                }
-                              }
-                            },
-                            child: Text("Jump".tl),
-                          ),
-                        ],
-                      );
-                    },
-                  );
-                },
+                onTap: _showJumpToPageDialog,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
