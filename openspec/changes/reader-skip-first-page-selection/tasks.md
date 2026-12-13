@@ -12,19 +12,19 @@
 
 ## 2. 实现
 
-- [ ] 2.1 把 `_skipFirstPage` 的写入改为复用 `_setPreference(ReaderPreferences.showSingleImageOnFirstPage, value)`：统一保存键、作用域捕获、`isCurrent`、`onChanged` 与失败反馈。验收点：该行不再出现自造保存键 `'skipFirstPage'`；`onTap` 的索引到 bool 映射（1 → true）保持。
+- [x] 2.1 把 `_skipFirstPage` 的写入改为复用 `_setPreference(ReaderPreferences.showSingleImageOnFirstPage, value)`：统一保存键、作用域捕获、`isCurrent`、`onChanged` 与失败反馈。验收点：该行不再出现自造保存键 `'skipFirstPage'`；`onTap` 的索引到 bool 映射（1 → true）保持。
 - [ ] 2.2 若 1.3 定位到 `Select` 菜单定位问题：在该行或 `Select` 内修正 `RelativeRect`（保证菜单出现在锚点下方且在视口内），并补一条点击命中用例。验收点：修复前后各一次测试记录；不扩大到全站重构。
-- [ ] 2.3 收敛双入口：移除或改造 `settings/reader.dart` 的旧开关，使该偏好只有 `reader_mode.dart` 一处可写；若旧开关承担 gallery 模式可发现性，则在 `reader_mode.dart` 放宽出现条件而不是保留两条写入路径。验收点：`grep -n "showSingleImageOnFirstPage" lib/features/settings/` 只剩一处写入。
-- [ ] 2.4 文案复核：`Skip first page`（zh_CN「跳过首页」/zh_TW「跳過首頁」）与 `Yes`/`No` 均已存在，本次不新增 key；若合并旧开关需要新文案，必须同时补 zh_CN 与 zh_TW。验收点：新增 key 为 0，或两语言均补齐。
-- [ ] 2.5 语义说明：在交付说明写清「是」= `showSingleImageOnFirstPage = true` = 首页单独成屏（与 `ReaderPageLayout` 现有行为一致），并注明若 owner 认为标签与行为不符需另立 change。验收点：说明与代码行为一致，可被 owner 直接复核。
+- [x] 2.3 收敛双入口：移除或改造 `settings/reader.dart` 的旧开关，使该偏好只有 `reader_mode.dart` 一处可写；若旧开关承担 gallery 模式可发现性，则在 `reader_mode.dart` 放宽出现条件而不是保留两条写入路径。验收点：`grep -n "showSingleImageOnFirstPage" lib/features/settings/` 只剩一处写入。
+- [x] 2.4 文案复核：`Skip first page`（zh_CN「跳过首页」/zh_TW「跳過首頁」）与 `Yes`/`No` 均已存在，本次不新增 key；若合并旧开关需要新文案，必须同时补 zh_CN 与 zh_TW。验收点：新增 key 为 0，或两语言均补齐。
+- [x] 2.5 语义说明：在交付说明写清「是」= `showSingleImageOnFirstPage = true` = 首页单独成屏（与 `ReaderPageLayout` 现有行为一致），并注明若 owner 认为标签与行为不符需另立 change。验收点：说明与代码行为一致，可被 owner 直接复核。
 
 ## 3. 回归测试
 
-- [ ] 3.1 真实控件用例：pump `ReaderModeSettings`（每屏 2 页）→ 点下拉 → 点「是」→ 断言控件回显「是」且对应层值已写入；再改回「否」同样断言。验收点：断言落在 `Select.current` 文案与持久值上，不只断言回调被调用。
-- [ ] 3.2 场景矩阵：global / device / comic 三层各一条读写回环用例；选中阅读方案时一条「写入方案且重新应用后保持」用例。验收点：四类都有用例，且与 `settings/reader-scope-model` 既有语义一致。
-- [ ] 3.3 持久等价：重建 settings/store 后读取仍为所选值（沿用仓库既有「重新读取 settings」模式）。验收点：一条用例覆盖重进页面与重启等价。
-- [ ] 3.4 联动行为：值变化后 `ReaderPageLayout` 的页数与首页范围相应变化（单元断言），证明选择有可观察效果。验收点：两条方向（是/否）各一条断言。
-- [ ] 3.5 保护回归：`test/features/settings/reader_presets_test.dart`、`reader_settings_persistence_test.dart` 以及 `test/features/reader/` 中涉及 `showSingleImageOnFirstPage` 的既有用例全绿，零新增 skip。验收点：命令与计数写入交付说明。
+- [x] 3.1 真实控件用例：pump `ReaderModeSettings`（每屏 2 页）→ 点下拉 → 点「是」→ 断言控件回显「是」且对应层值已写入；再改回「否」同样断言。验收点：断言落在 `Select.current` 文案与持久值上，不只断言回调被调用。
+- [x] 3.2 场景矩阵：global / device / comic 三层各一条读写回环用例；选中阅读方案时一条「写入方案且重新应用后保持」用例。验收点：四类都有用例，且与 `settings/reader-scope-model` 既有语义一致。
+- [x] 3.3 持久等价：重建 settings/store 后读取仍为所选值（沿用仓库既有「重新读取 settings」模式）。验收点：一条用例覆盖重进页面与重启等价。
+- [x] 3.4 联动行为：值变化后 `ReaderPageLayout` 的页数与首页范围相应变化（单元断言），证明选择有可观察效果。验收点：两条方向（是/否）各一条断言。
+- [x] 3.5 保护回归：`test/features/settings/reader_presets_test.dart`、`reader_settings_persistence_test.dart` 以及 `test/features/reader/` 中涉及 `showSingleImageOnFirstPage` 的既有用例全绿，零新增 skip。验收点：命令与计数写入交付说明。
 
 ## 4. 自检与交付
 
