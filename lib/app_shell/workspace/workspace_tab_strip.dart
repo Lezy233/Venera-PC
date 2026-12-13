@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:venera_next/design_system/breakpoints.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
@@ -11,8 +10,18 @@ final workspaceTabDragActive = ValueNotifier<bool>(false);
 final workspaceTabPointerOver = ValueNotifier<bool>(false);
 
 class WorkspaceWindowDragArea extends StatelessWidget {
-  const WorkspaceWindowDragArea({super.key, required this.child});
+  const WorkspaceWindowDragArea({
+    super.key,
+    required this.child,
+    this.onDoubleTap,
+  });
   final Widget child;
+
+  /// Handles a double tap on the blank area. Passing this deliberately gives
+  /// up [DragToMoveArea]'s double-tap-to-maximize: the title bar keeps window
+  /// sizing through its controls and the system menu instead.
+  final VoidCallback? onDoubleTap;
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: Listenable.merge([
@@ -20,11 +29,19 @@ class WorkspaceWindowDragArea extends StatelessWidget {
       workspaceTabPointerOver,
     ]),
     builder: (context, child) {
-      final blocked =
-          workspaceTabDragActive.value || workspaceTabPointerOver.value;
-      return blocked
-          ? IgnorePointer(child: child)
-          : DragToMoveArea(child: child!);
+      if (workspaceTabDragActive.value) {
+        return IgnorePointer(child: child);
+      }
+      return GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        // Pointer-over a tab suppresses only the window move; the double tap
+        // must stay live so hovering a tab does not disable new-tab creation.
+        onPanStart: workspaceTabPointerOver.value
+            ? null
+            : (details) => windowManager.startDragging(),
+        onDoubleTap: onDoubleTap,
+        child: child,
+      );
     },
     child: child,
   );
@@ -112,49 +129,70 @@ class WorkspaceTabStrip extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: MouseRegion(
-                      onEnter: (_) => workspaceTabPointerOver.value = true,
-                      onExit: (_) => workspaceTabPointerOver.value = false,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (
-                              var index = 0;
-                              index < record.tabs.length;
-                              index++
-                            )
-                              _ComicDropTarget(
-                                index: index,
-                                openBackgroundAt: openBackgroundAt,
-                                child: _ReorderableTab(
-                                  key: ValueKey(record.tabs[index].id),
-                                  index: index,
-                                  maxIndex: record.tabs.length - 1,
-                                  reorder: reorder,
-                                  child: _Tab(
-                                    title: workspaceTitle(
-                                      record.tabs[index].current,
-                                    ),
-                                    active:
-                                        record.activeId ==
-                                        record.tabs[index].id,
-                                    activate: () =>
-                                        activate(record.tabs[index].id),
-                                    close: () => close(record.tabs[index].id),
-                                    scale: scale,
-                                    inline: inline,
-                                  ),
-                                ),
-                              ),
-                            _ComicDropTarget(
-                              index: record.tabs.length,
-                              openBackgroundAt: openBackgroundAt,
-                              child: const SizedBox(width: 8),
-                            ),
-                          ],
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // Background layer: dragging anywhere the tabs do not
+                        // cover moves the window; a double tap creates a tab.
+                        WorkspaceWindowDragArea(
+                          onDoubleTap: newTab,
+                          child: const SizedBox.expand(),
                         ),
-                      ),
+                        // Foreground layer: only the tabs themselves (and the
+                        // trailing append drop target) are hit-testable, so
+                        // blank space falls through to the layer below. The
+                        // hover region wraps the tab row, not the viewport:
+                        // an opaque region over the viewport would swallow the
+                        // background's blank-area taps.
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          hitTestBehavior: HitTestBehavior.deferToChild,
+                          child: MouseRegion(
+                            onEnter: (_) =>
+                                workspaceTabPointerOver.value = true,
+                            onExit: (_) =>
+                                workspaceTabPointerOver.value = false,
+                            child: Row(
+                              children: [
+                                for (
+                                  var index = 0;
+                                  index < record.tabs.length;
+                                  index++
+                                )
+                                  _ComicDropTarget(
+                                    index: index,
+                                    openBackgroundAt: openBackgroundAt,
+                                    child: _ReorderableTab(
+                                      key: ValueKey(record.tabs[index].id),
+                                      index: index,
+                                      maxIndex: record.tabs.length - 1,
+                                      reorder: reorder,
+                                      child: _Tab(
+                                        title: workspaceTitle(
+                                          record.tabs[index].current,
+                                        ),
+                                        active:
+                                            record.activeId ==
+                                            record.tabs[index].id,
+                                        activate: () =>
+                                            activate(record.tabs[index].id),
+                                        close: () =>
+                                            close(record.tabs[index].id),
+                                        scale: scale,
+                                        inline: inline,
+                                      ),
+                                    ),
+                                  ),
+                                _ComicDropTarget(
+                                  index: record.tabs.length,
+                                  openBackgroundAt: openBackgroundAt,
+                                  child: const SizedBox(width: 8),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   _AllTabsButton(
@@ -167,10 +205,6 @@ class WorkspaceTabStrip extends StatelessWidget {
                     onPressed: newTab,
                     icon: const Icon(Icons.add),
                   ),
-                  // Keep the trailing window-drag blank only when the row has
-                  // room for it; compact/150% text must not overflow.
-                  if (!Breakpoints.isCompact(context))
-                    const SizedBox(width: 96),
                 ],
               ),
             ),
