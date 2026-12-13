@@ -71,6 +71,7 @@ class DesktopApplicationMenuBar extends StatelessWidget {
     ];
 
     final reader = chrome.readerActions;
+    final forward = chrome.workspaceActions?.forward;
     return [
       PlatformMenu(
         label: 'Venera-PC',
@@ -161,7 +162,17 @@ class DesktopApplicationMenuBar extends StatelessWidget {
                     )
                   : null,
             ),
-          PlatformMenuItem(label: 'Back'.tl, onSelected: chrome.goBack),
+          PlatformMenuItem(
+            label: 'Back'.tl,
+            onSelected: chrome.canGoBack ? chrome.goBack : null,
+          ),
+          PlatformMenuItem(
+            label: 'Go forward'.tl,
+            shortcut: shortcut('workspace.forward'),
+            onSelected: chrome.canForward && forward != null
+                ? menuAction('workspace.forward', forward)
+                : null,
+          ),
         ],
       ),
       if (reader != null)

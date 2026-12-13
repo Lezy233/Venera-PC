@@ -130,6 +130,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
         ? TraversalEdgeBehavior.closedLoop
         : TraversalEdgeBehavior.parentScope;
     final scheme = Theme.of(context).colorScheme;
+    final forward = chrome?.workspaceActions?.forward;
     final immersive = chrome?.readerActions?.immersive == true;
     final scale =
         MediaQuery.textScalerOf(context).scale(AppFontSize.body) /
@@ -186,12 +187,35 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
                                   icon: const Icon(Icons.view_sidebar_outlined),
                                 ),
                               ),
-                              if (chrome != null)
+                              if (chrome != null) ...[
                                 IconButton(
                                   tooltip: 'Back'.tl,
-                                  onPressed: chrome!.goBack,
-                                  icon: const Icon(Icons.arrow_back),
+                                  onPressed: chrome!.canGoBack
+                                      ? chrome!.goBack
+                                      : null,
+                                  icon: Icon(
+                                    Icons.arrow_back,
+                                    color: chrome!.canGoBack
+                                        ? null
+                                        : scheme.disabledForeground,
+                                  ),
                                 ),
+                                // Forward stays mounted while unavailable so
+                                // the toolbar keeps a stable layout (2.4).
+                                IconButton(
+                                  tooltip: 'Go forward'.tl,
+                                  onPressed:
+                                      chrome!.canForward && forward != null
+                                      ? forward
+                                      : null,
+                                  icon: Icon(
+                                    Icons.arrow_forward,
+                                    color: chrome!.canForward
+                                        ? null
+                                        : scheme.disabledForeground,
+                                  ),
+                                ),
+                              ],
                               const Expanded(
                                 child: Align(
                                   alignment: Alignment.centerLeft,

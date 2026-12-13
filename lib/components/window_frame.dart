@@ -393,6 +393,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
 
     final scheme = Theme.of(context).colorScheme;
     final chrome = DesktopChromeScope.maybeOf(context);
+    final forward = chrome?.workspaceActions?.forward;
     Widget body = Stack(
       children: [
         Positioned.fill(
@@ -437,12 +438,34 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
                             if (App.isMacOS)
                               const SizedBox(width: AppSpacing.md),
                             const DesktopBookshelfToggle(),
-                            if (chrome != null)
+                            if (chrome != null) ...[
                               IconButton(
                                 tooltip: 'Back'.tl,
-                                onPressed: chrome.goBack,
-                                icon: const Icon(Icons.arrow_back),
+                                onPressed: chrome.canGoBack
+                                    ? chrome.goBack
+                                    : null,
+                                icon: Icon(
+                                  Icons.arrow_back,
+                                  color: chrome.canGoBack
+                                      ? null
+                                      : scheme.disabledForeground,
+                                ),
                               ),
+                              // Forward stays mounted while unavailable so the
+                              // title bar keeps a stable layout (2.4).
+                              IconButton(
+                                tooltip: 'Go forward'.tl,
+                                onPressed: chrome.canForward && forward != null
+                                    ? forward
+                                    : null,
+                                icon: Icon(
+                                  Icons.arrow_forward,
+                                  color: chrome.canForward
+                                      ? null
+                                      : scheme.disabledForeground,
+                                ),
+                              ),
+                            ],
                             if (chrome?.favoritesActive == true)
                               const DesktopLayoutControls(),
                             if (chrome?.workspaceTabsBuilder != null)
