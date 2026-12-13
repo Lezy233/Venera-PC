@@ -19,13 +19,19 @@ void showToast({
   Widget? trailing,
   int? seconds,
 }) {
-  var state = context.findAncestorStateOfType<OverlayWidgetState>();
-
-  state?.showToast(
+  final state = context.findAncestorStateOfType<OverlayWidgetState>();
+  if (state == null) {
+    return;
+  }
+  // Prefer the root navigator's overlay so the toast is painted above every
+  // route (including dialogs) instead of inside the page subtree.
+  final rootOverlay = Navigator.maybeOf(context, rootNavigator: true)?.overlay;
+  state.showToast(
     message: message,
     icon: icon,
     trailing: trailing,
     seconds: seconds,
+    overlay: rootOverlay,
   );
 }
 
@@ -50,28 +56,36 @@ class _ToastStack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    var bottom = App.isMobile
-        ? MediaQuery.of(context).size.height * 0.25 +
-              MediaQuery.of(context).viewPadding.bottom
-        : 24 + MediaQuery.of(context).viewInsets.bottom;
+    // Offsets are derived from the app viewport instead of the hosting
+    // Overlay's local size, so a nested or resized host cannot shift the toast
+    // out of the visible area.
+    final viewport = MediaQuery.sizeOf(context);
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+    final bottom = App.isMobile
+        ? viewport.height * 0.25 + MediaQuery.viewPaddingOf(context).bottom
+        : 24 + viewInsets.bottom;
     return Positioned(
       bottom: bottom,
       left: 0,
       right: 0,
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < toasts.length; i++)
-              Padding(
-                key: toasts[i].key,
-                padding: EdgeInsets.only(
-                  bottom: i == toasts.length - 1 ? 0 : 8,
+      // The stack must never intercept pointer events, steal focus or swallow
+      // shortcuts such as Escape from the page below.
+      child: IgnorePointer(
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < toasts.length; i++)
+                Padding(
+                  key: toasts[i].key,
+                  padding: EdgeInsets.only(
+                    bottom: i == toasts.length - 1 ? 0 : 8,
+                  ),
+                  child: _ToastOverlay(toast: toasts[i]),
                 ),
-                child: _ToastOverlay(toast: toasts[i]),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -97,7 +111,9 @@ class _ToastOverlay extends StatelessWidget {
         child: IntrinsicWidth(
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
-            constraints: BoxConstraints(maxWidth: context.width - 32),
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width - 32,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -139,6 +155,8 @@ class OverlayWidgetState extends State<OverlayWidget> {
 
   OverlayEntry? _toastEntry;
 
+  OverlayState? _toastHost;
+
   final _toasts = <_ToastRecord>[];
 
   @override
@@ -152,8 +170,10 @@ class OverlayWidgetState extends State<OverlayWidget> {
     Widget? icon,
     Widget? trailing,
     int? seconds,
+    OverlayState? overlay,
   }) {
-    if (overlayKey.currentState == null) {
+    final host = overlay ?? overlayKey.currentState;
+    if (host == null || !host.mounted) {
       return;
     }
     final toast = _ToastRecord(
@@ -166,30 +186,57 @@ class OverlayWidgetState extends State<OverlayWidget> {
       () => _removeToast(toast),
     );
     _toasts.add(toast);
-    _ensureToastEntry();
+    _ensureToastEntry(host);
     _toastEntry?.markNeedsBuild();
   }
 
-  void _ensureToastEntry() {
-    if (_toastEntry != null) {
-      return;
+  void _ensureToastEntry(OverlayState host) {
+    final existing = _toastEntry;
+    if (existing != null) {
+      if (identical(_toastHost, host)) {
+        return;
+      }
+      // The hosting overlay changed (for example the root navigator was
+      // rebuilt). Drop the stale entry before inserting a fresh one.
+      _toastEntry = null;
+      _toastHost = null;
+      _detachEntry(existing);
     }
-    _toastEntry = OverlayEntry(
+    final entry = OverlayEntry(
       builder: (context) => _ToastStack(toasts: List.of(_toasts)),
     );
-    overlayKey.currentState!.insert(_toastEntry!);
+    _toastEntry = entry;
+    _toastHost = host;
+    host.insert(entry);
+  }
+
+  void _detachEntry(OverlayEntry entry) {
+    try {
+      entry.remove();
+    } catch (_) {
+      // The host overlay may already be torn down; a repeated removal must
+      // stay silent.
+    }
+    try {
+      entry.dispose();
+    } catch (_) {
+      // Double dispose can only happen after a partially failed detach.
+    }
   }
 
   void _removeToast(_ToastRecord toast) {
     toast.timer?.cancel();
+    toast.timer = null;
     if (!_toasts.remove(toast)) {
       return;
     }
     if (_toasts.isEmpty) {
       final entry = _toastEntry;
       _toastEntry = null;
-      entry?.remove();
-      entry?.dispose();
+      _toastHost = null;
+      if (entry != null) {
+        _detachEntry(entry);
+      }
     } else {
       _toastEntry?.markNeedsBuild();
     }
