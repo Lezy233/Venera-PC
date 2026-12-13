@@ -204,10 +204,19 @@ class _ReaderModeSettingsState extends SettingsSaveState<ReaderModeSettings> {
     );
   }
 
-  ReaderPreferenceScope _thumbnailScope(String? cid, String? source) =>
-      cid != null && source != null
-      ? ReaderPreferenceScope.comic
-      : widget.scope;
+  /// The scope a write through [_setPreference] would land in: the active
+  /// preset's scope when one is captured, otherwise the widget scope.
+  ///
+  /// Reading with a different scope than we write to makes a control look
+  /// "stuck" — the value is saved, the row keeps showing the old one. Both the
+  /// pages-per-screen heuristic and the skip-first-page row must read through
+  /// this so they always reflect what the write path produced.
+  ReaderPreferenceScope _writeScope(String? cid, String? source) =>
+      ReaderPresetStore(
+        scope: widget.scope,
+        comicId: cid,
+        sourceKey: source,
+      ).capture().scope;
 
   /// The old entry lived in the thumbnail settings and only showed for gallery
   /// modes with more than one image per screen. Keep that discoverability here,
@@ -216,7 +225,7 @@ class _ReaderModeSettingsState extends SettingsSaveState<ReaderModeSettings> {
   bool _showsSkipFirstPage(String? cid, String? source) {
     final store = ReaderPreferenceStore(
       settings: appdata.settings,
-      scope: _thumbnailScope(cid, source),
+      scope: _writeScope(cid, source),
       comicId: cid,
       sourceKey: source,
     );
@@ -232,7 +241,7 @@ class _ReaderModeSettingsState extends SettingsSaveState<ReaderModeSettings> {
 
   Widget _skipFirstPage({String? cid, String? source}) {
     final scoped = cid != null && source != null;
-    final scope = _thumbnailScope(cid, source);
+    final scope = _writeScope(cid, source);
     final store = ReaderPreferenceStore(
       settings: appdata.settings,
       scope: scope,
