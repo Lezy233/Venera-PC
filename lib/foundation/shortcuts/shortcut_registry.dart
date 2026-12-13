@@ -15,6 +15,7 @@ enum ShortcutCommand {
   nextTab,
   previousTab,
   goBack,
+  forward,
   openSettings,
   openSearch,
   toggleLeftSidebar,
@@ -107,6 +108,11 @@ const shortcutActions = <ShortcutAction>[
   ShortcutAction('workspace.back', 'Go back', ShortcutContext.global, [
     SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true),
   ], ShortcutRunner(ShortcutCommand.goBack)),
+  // Alt is kept on macOS: the global adapter only swaps control for meta, so
+  // both platforms resolve this to the same Alt+Right chord.
+  ShortcutAction('workspace.forward', 'Go forward', ShortcutContext.global, [
+    SingleActivator(LogicalKeyboardKey.arrowRight, alt: true),
+  ], ShortcutRunner(ShortcutCommand.forward)),
   ShortcutAction('app.openSettings', 'Open settings', ShortcutContext.global, [
     SingleActivator(LogicalKeyboardKey.comma, control: true),
   ], ShortcutRunner(ShortcutCommand.openSettings)),

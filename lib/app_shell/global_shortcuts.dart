@@ -23,6 +23,8 @@ class GlobalShortcutTarget implements ShortcutTarget {
         chrome.workspaceActions?.previousTab();
       case ShortcutCommand.goBack:
         chrome.workspaceActions?.back();
+      case ShortcutCommand.forward:
+        chrome.workspaceActions?.forward();
       case ShortcutCommand.openSettings:
         chrome.openSettingsAction();
       case ShortcutCommand.openSearch:

@@ -17,7 +17,7 @@ void main() {
     () {
       for (final mac in [false, true]) {
         final bindings = AppShortcutRegistry.resolve(null, macOS: mac);
-        expect(bindings, hasLength(22));
+        expect(bindings, hasLength(23));
         expect(
           bindings.keys,
           containsAll([
@@ -56,8 +56,13 @@ void main() {
           'alt+arrowleft',
         ]);
         expect(
+          bindings['workspace.forward']!.map(ShortcutCodec.encode),
+          ['alt+arrowright'],
+          reason: 'Alt survives the macOS control-to-meta adapter',
+        );
+        expect(
           shortcutActions.where((a) => a.context == ShortcutContext.global),
-          hasLength(15),
+          hasLength(16),
         );
         expect(
           bindings['app.toggleWindowFullscreen']!.map(ShortcutCodec.encode),
