@@ -56,16 +56,10 @@ class TrackpadSwipeDetector extends StatefulWidget {
 class _TrackpadSwipeDetectorState extends State<TrackpadSwipeDetector> {
   Offset _pan = Offset.zero;
   double _startX = 0;
-  double _windowWidth = 0;
+  double _boxWidth = 0;
   bool _tracking = false;
   bool _cancelled = false;
   bool _fired = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _windowWidth = MediaQuery.sizeOf(context).width;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +77,17 @@ class _TrackpadSwipeDetectorState extends State<TrackpadSwipeDetector> {
     _cancelled = !_tracking;
     _fired = false;
     _pan = Offset.zero;
-    _startX = event.position.dx;
+    // Edges are measured in this widget's own coordinates. Using the global
+    // position against the MediaQuery width breaks as soon as the window is not
+    // at the screen origin, or when the detector starts after a sidebar.
+    final box = context.findRenderObject() as RenderBox?;
+    if (box != null && box.hasSize) {
+      _startX = box.globalToLocal(event.position).dx;
+      _boxWidth = box.size.width;
+    } else {
+      _startX = event.position.dx;
+      _boxWidth = MediaQuery.sizeOf(context).width;
+    }
   }
 
   void _update(PointerPanZoomUpdateEvent event) {
@@ -113,7 +117,7 @@ class _TrackpadSwipeDetectorState extends State<TrackpadSwipeDetector> {
     if (widget.isReaderRoute()) return;
     final edgeStart =
         _startX <= widget.edgeWidth ||
-        (_windowWidth > 0 && _windowWidth - _startX <= widget.edgeWidth);
+        (_boxWidth > 0 && _boxWidth - _startX <= widget.edgeWidth);
     if (!edgeStart) return;
     _fired = true;
     if (dx > 0) {
