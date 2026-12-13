@@ -71,3 +71,32 @@ flutter test --no-pub test/features/settings/reader_first_page_setting_test.dart
 ## 5. 局限与待 owner 验收
 
 真实应用内入口走查、真实进程重启及方案切换由 owner 按 tasks 5.1–5.2 验收；自动化仅覆盖真实 Flutter 控件与持久化重启等价路径。
+
+## 6. 实施与门禁（2026-12-13/14）
+
+**改动文件**
+
+| 文件 | 内容 |
+|---|---|
+| `lib/features/settings/reader_mode.dart` | §2.1 复用 `_setPreference`（删自造键 `'skipFirstPage'` 与手写 scope/isCurrent）；§2.3 显示条件由「每屏页数 == 2」放宽为「任一方向 > 1」；读写作用域统一到 `_writeScope`（修复「全部设置」里选了不生效） |
+| `lib/features/settings/reader.dart` | §2.3 删除旧的 `SwitchSetting.reader`（与阅读模式设置写同一偏好） |
+| `test/features/settings/reader_skip_first_page_matrix_test.dart` | §3.1–3.4 新增 8 条：真实控件双向回显与持久值、global/device/comic 三层回环、阅读方案写入后重放保持、重建 store 等价、ReaderPageLayout 联动 |
+| `assets/translation.json` | 未改（新增 key = 0，见 §4.1） |
+
+**命令与计数**
+
+- `fvm flutter analyze --fatal-infos --fatal-warnings` → **No issues found（0 项）**
+- `test/features/settings/reader_skip_first_page_matrix_test.dart` → **8 通过 / 0 失败 / 0 跳过**
+- `reader_first_page_setting_test.dart` + `reader_presets_test.dart` + `reader_settings_persistence_test.dart` → **26 通过 / 0 失败**
+- `test/features/reader/` 保护回归（含 `page_layout`、`gallery_*`、`automatic_reader_mode`、`reader_exit_integration`）→ **254 通过 / 0 失败 / 23 跳过**（skip 全部来自既有的 `!Platform.isWindows` 门控，非新增）
+- `git diff --check` 干净；`pubspec.lock` 零差异
+
+**修复的额外缺陷（owner 实机发现）**
+
+「阅读页 → 设置 → 全部设置 → 跳过首页」选「是/否」不生效：该行读 `_thumbnailScope`（漫画层），而 `_setPreference` 写入方案捕获后的 scope，两者在 reader 路径必然不一致。已改为读写同源（`_writeScope`）。
+
+**未完成**
+
+- §2.2（`Select` 菜单 `RelativeRect`）保持未勾：1.3 判定「未能复现」，按 change 契约不得凭猜测改代码。
+- §5.1/§5.2 待 owner 在 macOS 复验（每屏 2 页 →「跳过首页」选「是」→ 首屏变化 / 重开回显 / 重启保持 / 切方案不串）。
+- §4.3 即本节。

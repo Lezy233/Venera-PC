@@ -28,9 +28,9 @@
 
 ## 4. 自检与交付
 
-- [ ] 4.1 `fvm flutter analyze --fatal-infos --fatal-warnings` 保持 0 项（先在 `tool/code_audit` 执行 `dart pub get --enforce-lockfile`）。验收点：0 项。
-- [ ] 4.2 `git diff --check` 干净；`pubspec.lock` 零差异。验收点：两项均为空/零差异。
-- [ ] 4.3 编写 `delivery.md`：复现记录与根因证据、改动文件、命令与计数、语义说明、局限（真实重启与实机走查待 owner）。验收点：含以上五节，且根因条目逐条有结论。
+- [x] 4.1 `fvm flutter analyze --fatal-infos --fatal-warnings` 保持 0 项（先在 `tool/code_audit` 执行 `dart pub get --enforce-lockfile`）。验收点：0 项。
+- [x] 4.2 `git diff --check` 干净；`pubspec.lock` 零差异。验收点：两项均为空/零差异。
+- [x] 4.3 编写 `delivery.md`：复现记录与根因证据、改动文件、命令与计数、语义说明、局限（真实重启与实机走查待 owner）。验收点：含以上五节，且根因条目逐条有结论。
 
 ## 5. 真实入口验收（待 owner）
 
