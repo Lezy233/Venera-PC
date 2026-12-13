@@ -209,18 +209,25 @@ class _ReaderModeSettingsState extends SettingsSaveState<ReaderModeSettings> {
       ? ReaderPreferenceScope.comic
       : widget.scope;
 
-  int _pagesPerUnit(String? cid, String? source) {
-    final landscape =
-        MediaQuery.orientationOf(context) == Orientation.landscape;
-    final preference = landscape
-        ? ReaderPreferences.readerScreenPicNumberForLandscape
-        : ReaderPreferences.readerScreenPicNumberForPortrait;
-    return ReaderPreferenceStore(
+  /// The old entry lived in the thumbnail settings and only showed for gallery
+  /// modes with more than one image per screen. Keep that discoverability here,
+  /// based on either orientation, so the row does not disappear when the
+  /// current orientation shows a single image.
+  bool _showsSkipFirstPage(String? cid, String? source) {
+    final store = ReaderPreferenceStore(
       settings: appdata.settings,
       scope: _thumbnailScope(cid, source),
       comicId: cid,
       sourceKey: source,
-    ).read(preference).toInt();
+    );
+    return store
+                .read(ReaderPreferences.readerScreenPicNumberForPortrait)
+                .toInt() >
+            1 ||
+        store
+                .read(ReaderPreferences.readerScreenPicNumberForLandscape)
+                .toInt() >
+            1;
   }
 
   Widget _skipFirstPage({String? cid, String? source}) {
@@ -287,7 +294,7 @@ class _ReaderModeSettingsState extends SettingsSaveState<ReaderModeSettings> {
                 : null,
           ),
           _pagesPerScreen(),
-          if (_pagesPerUnit(null, null) == 2) _skipFirstPage(),
+          if (_showsSkipFirstPage(null, null)) _skipFirstPage(),
         ],
       );
       return withSettingsSaveFeedback(body);
@@ -366,7 +373,7 @@ class _ReaderModeSettingsState extends SettingsSaveState<ReaderModeSettings> {
           ),
         ),
         _pagesPerScreen(cid: cid, source: source),
-        if (_pagesPerUnit(cid, source) == 2)
+        if (_showsSkipFirstPage(cid, source))
           _skipFirstPage(cid: cid, source: source),
         if (auto) ...[
           ListTile(

@@ -707,24 +707,6 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
               useDeviceSettings: _usesDeviceScope,
             ),
           ),
-          SliverAnimatedVisibility(
-            visible:
-                _usesMode((mode) => mode.startsWith('gallery')) &&
-                (_value(ReaderPreferences.readerScreenPicNumberForLandscape) >
-                        1 ||
-                    _value(ReaderPreferences.readerScreenPicNumberForPortrait) >
-                        1),
-            child: SwitchSetting.reader(
-              title: "Show single image on first page".tl,
-              preference: ReaderPreferences.showSingleImageOnFirstPage,
-              onChanged: () {
-                widget.onChanged?.call("showSingleImageOnFirstPage");
-              },
-              comicId: _scopeComicId,
-              comicSource: _scopeComicSource,
-              useDeviceSettings: _usesDeviceScope,
-            ),
-          ),
           SwitchSetting.reader(
             title: 'Limit image width'.tl,
             subtitle: 'When using Continuous(Top to Bottom) mode'.tl,
