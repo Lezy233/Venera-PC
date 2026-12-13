@@ -32,8 +32,9 @@ class DesktopWorkspaceActions {
     required this.nextTab,
     required this.previousTab,
     required this.back,
+    required this.forward,
   });
-  final VoidCallback newTab, closeTab, nextTab, previousTab, back;
+  final VoidCallback newTab, closeTab, nextTab, previousTab, back, forward;
 }
 
 /// Shell-level state shared by the custom title bar, menus and shortcuts.
@@ -101,6 +102,8 @@ class DesktopChromeController extends ChangeNotifier {
   VoidCallback? _openSearch;
   void Function(int index)? _navigate;
   VoidCallback? _back;
+  bool _canGoBack = false;
+  bool _canForward = false;
 
   bool get favoritesActive => _favoritesActive;
   bool get leftAvailable => _leftAvailable;
@@ -108,6 +111,8 @@ class DesktopChromeController extends ChangeNotifier {
   bool get rightAvailable => _rightAvailable;
   bool get rightExpanded => _rightExpanded;
   DesktopReaderActions? get readerActions => _readerActions;
+  bool get canGoBack => _canGoBack;
+  bool get canForward => _canForward;
 
   void setFavoritesActive(bool value) {
     if (value == _favoritesActive) return;
@@ -263,6 +268,19 @@ class DesktopChromeController extends ChangeNotifier {
   void navigateTo(int index) => _navigate?.call(index);
 
   void goBack() => _back?.call();
+
+  /// Publishes the active tab's navigation availability. The workspace always
+  /// recomputes it from the active tab, so switching tabs cannot leak another
+  /// tab's state into the title bar or menus.
+  void setNavigationAvailability({
+    required bool canGoBack,
+    required bool canForward,
+  }) {
+    if (canGoBack == _canGoBack && canForward == _canForward) return;
+    _canGoBack = canGoBack;
+    _canForward = canForward;
+    notifyListeners();
+  }
 
   bool get canNavigate => _navigate != null;
 }

@@ -71,6 +71,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
         nextTab: () => _cycle(1),
         previousTab: () => _cycle(-1),
         back: back,
+        forward: forward,
       );
   void _cycle(int direction) {
     if (record.tabs.isEmpty) return;
@@ -228,6 +229,20 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
       builder: _workspaceTabsBuilder,
     );
     if (tab != null) appNavigation.mainNavigatorKey = tab.navigator;
+    _refreshNavigationAvailability();
+  }
+
+  /// Recomputes Back/Forward availability from the active tab only. It is
+  /// called after route mutations ([_changed]/[_scheduleSync]) and on tab
+  /// activation so the shell never shows a hidden tab's state.
+  void _refreshNavigationAvailability() {
+    final chrome = _chrome;
+    if (chrome == null) return;
+    final tab = _tabs[record.activeId];
+    chrome.setNavigationAvailability(
+      canGoBack: tab?.navigator.currentState?.canPop() ?? false,
+      canForward: tab?.forward.isNotEmpty ?? false,
+    );
   }
 
   void _navigateRoot(int index) {
@@ -294,6 +309,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     final tab = _tabs[id]!;
     tab.mountedOnce = true;
     appNavigation.mainNavigatorKey = tab.navigator;
+    _refreshNavigationAvailability();
     for (final item in _tabs.values) {
       item.updateActivity(item == tab);
     }
@@ -397,6 +413,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
       tab.pushingForward = false;
     }
     _changed();
+    _refreshNavigationAvailability();
   }
 
   Future<void> close(String id) async {
@@ -582,6 +599,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     _chrome?.setLeftSidebar(available: false, expanded: true);
     _chrome?.setRightSidebar(available: false, expanded: false);
     _chrome?.setFavoritesSearchQuery(null);
+    _chrome?.setNavigationAvailability(canGoBack: false, canForward: false);
     _chrome?.setWorkspaceTabs(builder: null, visible: false);
     DesktopChromeScope.setReaderActions(_chrome, null);
     _chrome?.setWorkspaceActions(null);
