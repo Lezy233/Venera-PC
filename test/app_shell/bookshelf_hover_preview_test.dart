@@ -1,0 +1,443 @@
+import 'dart:io';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_next/components/bookshelf_preview.dart';
+import 'package:venera_next/components/bookshelf_workspace.dart';
+import 'package:venera_next/components/desktop_chrome.dart';
+import 'package:venera_next/components/navigation_bar.dart';
+import 'package:venera_next/components/window_frame.dart';
+import 'package:venera_next/design_system/tokens.dart';
+import 'package:venera_next/foundation/app.dart';
+import 'package:venera_next/foundation/appdata.dart';
+
+import '../components/sidebar_presentation_test.dart' show settleSidebarWork;
+
+const _previewKey = ValueKey('bookshelf-hover-preview');
+const _contentKey = ValueKey('hover-preview-content');
+const _previewSearchKey = ValueKey('hover-preview-search');
+
+void _noop() {}
+
+/// Per-test global state: app data directory, language, implicit preferences,
+/// view metrics and the window_manager channel.
+///
+/// The preview claims live in process-wide singletons (`bookshelf_preview.dart`),
+/// so every case resets them before mounting and after unmounting.
+class _Environment {
+  _Environment._(
+    this.tester,
+    this.root,
+    this.previousImplicit,
+    this.previousLanguage,
+  );
+
+  factory _Environment.begin(
+    WidgetTester tester, {
+    required bool expanded,
+    Size size = const Size(1400, 900),
+  }) {
+    final root = Directory.systemTemp.createTempSync('bookshelf-preview-');
+    final environment = _Environment._(
+      tester,
+      root,
+      Map<String, dynamic>.of(appdata.implicitData),
+      appdata.settings['language'],
+    );
+    App.dataPath = root.path;
+    appdata.settings['language'] = 'en-US';
+    appdata.implicitData
+      ..clear()
+      ..['bookshelfExpanded'] = expanded;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('window_manager'),
+      (_) async => false,
+    );
+    resetBookshelfPreview();
+    return environment;
+  }
+
+  final WidgetTester tester;
+  final Directory root;
+  final Map<String, dynamic> previousImplicit;
+  final dynamic previousLanguage;
+
+  Future<void> dispose({DesktopChromeController? chrome}) async {
+    await tester.pumpWidget(const SizedBox());
+    resetBookshelfPreview();
+    chrome?.dispose();
+    appdata.implicitData = previousImplicit;
+    appdata.settings['language'] = previousLanguage;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('window_manager'),
+      null,
+    );
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+    root.deleteSync(recursive: true);
+  }
+}
+
+/// Production shell: merged top-bar switch + real `NaviPane` bookshelf
+/// navigation, so hover/click/keyboard exercise the actual widgets.
+class _Shell {
+  _Shell(this.environment, this.chrome);
+
+  final _Environment environment;
+  final DesktopChromeController chrome;
+  final GlobalKey<NavigatorState> navigator = GlobalKey<NavigatorState>();
+  int searchCalls = 0;
+
+  WidgetTester get tester => environment.tester;
+  Finder get preview => find.byKey(_previewKey);
+  Finder get content => find.byKey(_contentKey);
+  Finder get toggle => find.byTooltip('Toggle bookshelf');
+  double get contentLeft => tester.getTopLeft(content).dx;
+  File get implicitFile => File('${environment.root.path}/implicitData.json');
+
+  Future<void> dispose() => environment.dispose(chrome: chrome);
+}
+
+Future<_Shell> _pumpShell(
+  WidgetTester tester, {
+  required bool expanded,
+  Size size = const Size(1400, 900),
+}) async {
+  final environment = _Environment.begin(
+    tester,
+    expanded: expanded,
+    size: size,
+  );
+  final shell = _Shell(environment, DesktopChromeController());
+  addTearDown(shell.dispose);
+  shell.chrome.bindGlobalActions(
+    openSettings: _noop,
+    openSearch: () => shell.searchCalls++,
+    navigate: (_) {},
+    back: _noop,
+  );
+  await tester.pumpWidget(
+    MaterialApp(
+      home: DesktopChromeScope(
+        controller: shell.chrome,
+        child: WindowFrame(
+          NaviPane(
+            bookshelf: true,
+            paneItems: [
+              PaneItemEntry(
+                label: 'Favorites',
+                icon: Icons.book_outlined,
+                activeIcon: Icons.book,
+              ),
+            ],
+            paneActions: const [],
+            observer: NaviObserver(),
+            navigatorKey: shell.navigator,
+            pageBuilder: (_) => const SizedBox.expand(key: _contentKey),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return shell;
+}
+
+/// Isolated workspace for keyboard traversal. No chrome scope, so the local
+/// toolbar contains only the switch (the command center needs `chrome`), which
+/// keeps Tab order deterministic: switch -> preview Search -> Escape.
+class _KeyboardShell {
+  _KeyboardShell(this.environment);
+
+  final _Environment environment;
+  WidgetTester get tester => environment.tester;
+  Finder get preview => find.byKey(_previewKey);
+  Finder get search => find.byKey(_previewSearchKey);
+
+  Future<void> dispose() => environment.dispose();
+}
+
+Future<_KeyboardShell> _pumpKeyboardShell(
+  WidgetTester tester, {
+  bool expanded = false,
+}) async {
+  final environment = _Environment.begin(tester, expanded: expanded);
+  final shell = _KeyboardShell(environment);
+  addTearDown(shell.dispose);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: BookshelfWorkspace(
+          navigation: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                child: TextButton.icon(
+                  key: _previewSearchKey,
+                  onPressed: _noop,
+                  icon: const Icon(Icons.search),
+                  label: const Text('Search'),
+                ),
+              ),
+              const ListTile(title: Text('Favorites')),
+            ],
+          ),
+          child: const SizedBox.expand(key: _contentKey),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return shell;
+}
+
+/// A mouse pointer parked away from the switch so `moveTo` delivers a real
+/// `MouseRegion.onEnter` instead of starting inside the region.
+Future<TestGesture> _mouse(WidgetTester tester) async {
+  final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+  await gesture.addPointer(location: const Offset(1000, 700));
+  addTearDown(gesture.removePointer);
+  await tester.pump();
+  return gesture;
+}
+
+bool _focusIsInside(WidgetTester tester, Finder ancestor) {
+  final primary = FocusManager.instance.primaryFocus;
+  final context = primary?.context;
+  if (context is! Element) return false;
+  final target = tester.element(ancestor);
+  if (identical(context, target)) return true;
+  var inside = false;
+  context.visitAncestorElements((element) {
+    if (identical(element, target)) {
+      inside = true;
+      return false;
+    }
+    return true;
+  });
+  return inside;
+}
+
+void main() {
+  testWidgets(
+    'hover preview shows after the debounce and hides after leaving the panel '
+    'without shifting the content',
+    (tester) async {
+      final shell = await _pumpShell(tester, expanded: false);
+      final before = shell.contentLeft;
+      expect(shell.preview, findsNothing);
+
+      final mouse = await _mouse(tester);
+      await mouse.moveTo(tester.getCenter(shell.toggle));
+      await tester.pump();
+      // Entering the switch only starts the debounce; nothing renders yet.
+      expect(shell.preview, findsNothing);
+      expect(shell.contentLeft, before);
+
+      await tester.pump(AppMotion.fast);
+      expect(shell.preview, findsOneWidget);
+      expect(shell.contentLeft, before);
+
+      // The pointer crosses into the panel: the preview stays and still does
+      // not move the content.
+      await mouse.moveTo(tester.getCenter(shell.preview));
+      await tester.pump();
+      expect(shell.preview, findsOneWidget);
+      expect(shell.contentLeft, before);
+
+      // Leaving the panel starts the hide delay; it closes after that delay.
+      await mouse.moveTo(const Offset(1200, 700));
+      await tester.pump();
+      expect(shell.preview, findsOneWidget);
+      await tester.pump(AppMotion.fast);
+      expect(shell.preview, findsNothing);
+      expect(shell.contentLeft, before);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('hovering the bookshelf switch never writes the bookshelfExpanded '
+      'preference', (tester) async {
+    final shell = await _pumpShell(tester, expanded: false);
+    final before = appdata.implicitData['bookshelfExpanded'];
+    expect(before, isFalse);
+    // `saveSetting` is the only path that persists the preference, and it
+    // writes implicitData.json. No file after the hover is a zero-write proof.
+    expect(shell.implicitFile.existsSync(), isFalse);
+
+    final mouse = await _mouse(tester);
+    await mouse.moveTo(tester.getCenter(shell.toggle));
+    await tester.pump(AppMotion.fast);
+    expect(shell.preview, findsOneWidget);
+    await mouse.moveTo(const Offset(1200, 700));
+    await tester.pump(AppMotion.fast);
+    expect(shell.preview, findsNothing);
+
+    expect(appdata.implicitData['bookshelfExpanded'], before);
+    expect(shell.implicitFile.existsSync(), isFalse);
+
+    // Control: clicking the switch is the real save path, proving the probe
+    // above would have observed a write.
+    await tester.tap(shell.toggle);
+    await tester.pump();
+    await settleSidebarWork(tester, () => appdata.writeImplicitData());
+    expect(appdata.implicitData['bookshelfExpanded'], isTrue);
+    expect(shell.implicitFile.existsSync(), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'hover preview survives the gap when the pointer enters the panel within '
+    'the grace period',
+    (tester) async {
+      final shell = await _pumpShell(tester, expanded: false);
+      final mouse = await _mouse(tester);
+      await mouse.moveTo(tester.getCenter(shell.toggle));
+      await tester.pump(AppMotion.fast);
+      expect(shell.preview, findsOneWidget);
+
+      // Leaving the switch starts the grace timer; entering the panel cancels
+      // it before it fires.
+      await mouse.moveTo(tester.getCenter(shell.preview));
+      await tester.pump();
+      await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      expect(shell.preview, findsOneWidget);
+
+      // Once the pointer leaves the panel the grace period applies again and
+      // the preview closes.
+      await mouse.moveTo(const Offset(1200, 700));
+      await tester.pump();
+      await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      expect(shell.preview, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'hover preview closes when the pointer leaves the switch and never enters '
+    'the panel',
+    (tester) async {
+      final shell = await _pumpShell(tester, expanded: false);
+      final mouse = await _mouse(tester);
+      await mouse.moveTo(tester.getCenter(shell.toggle));
+      await tester.pump(AppMotion.fast);
+      expect(shell.preview, findsOneWidget);
+
+      await mouse.moveTo(const Offset(1200, 700));
+      await tester.pump();
+      // Still inside the grace period.
+      expect(shell.preview, findsOneWidget);
+      await tester.pump(AppMotion.fast);
+      expect(shell.preview, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'clicking Search inside the hover preview opens global search and closes '
+    'the preview',
+    (tester) async {
+      final shell = await _pumpShell(tester, expanded: false);
+      final mouse = await _mouse(tester);
+      await mouse.moveTo(tester.getCenter(shell.toggle));
+      await tester.pump(AppMotion.fast);
+      expect(shell.preview, findsOneWidget);
+
+      final search = find.descendant(
+        of: shell.preview,
+        matching: find.byType(TextButton),
+      );
+      expect(search, findsOneWidget);
+      await tester.tap(search);
+      await tester.pump();
+
+      expect(shell.searchCalls, 1);
+      expect(shell.preview, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'keyboard: Tab opens the preview on the switch, Tab enters it, Escape '
+    'closes and returns focus to the switch',
+    (tester) async {
+      final shell = await _pumpKeyboardShell(tester);
+      expect(shell.preview, findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'bookshelf toolbar toggle',
+      );
+      expect(shell.preview, findsOneWidget);
+      // Focus entry is immediate and does not move focus into the panel.
+      expect(_focusIsInside(tester, shell.preview), isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(_focusIsInside(tester, shell.preview), isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump();
+      expect(shell.preview, findsNothing);
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'bookshelf toolbar toggle',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('compact layout never shows the hover preview', (tester) async {
+    final shell = await _pumpShell(
+      tester,
+      expanded: false,
+      size: const Size(600, 900),
+    );
+    final mouse = await _mouse(tester);
+    await mouse.moveTo(tester.getCenter(shell.toggle));
+    await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+    expect(shell.preview, findsNothing);
+    // The compact overlay behaviour is unchanged: no scrim until the switch is
+    // clicked.
+    expect(find.byKey(const ValueKey('bookshelf-scrim')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pinned expanded bookshelf never shows the hover preview', (
+    tester,
+  ) async {
+    final shell = await _pumpShell(tester, expanded: true);
+    final mouse = await _mouse(tester);
+    await mouse.moveTo(tester.getCenter(shell.toggle));
+    await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+    expect(shell.preview, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('immersive reader never shows the hover preview', (tester) async {
+    final shell = await _pumpShell(tester, expanded: false);
+    shell.chrome.setReaderActions(
+      const DesktopReaderActions(
+        openSettings: _noop,
+        openChapters: _noop,
+        toggleThumbnails: _noop,
+        immersive: true,
+      ),
+    );
+    await tester.pump();
+
+    final mouse = await _mouse(tester);
+    await mouse.moveTo(tester.getCenter(shell.toggle));
+    await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+    expect(shell.preview, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+}
