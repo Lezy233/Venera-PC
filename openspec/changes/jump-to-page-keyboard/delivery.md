@@ -35,3 +35,28 @@ owner 裁定原文：「采纳；owner 已明确拍板采纳工作树未提交�
 - 以上证据来自代码路径核查和 Flutter 真实控件测试，不替代 macOS 真实窗口中的搜索入口走查。
 - 真实搜索结果分页列表、操作系统键盘行为、窄窗与 150% 文本缩放下的布局仍待 owner 按 tasks 5.1/5.2 验收并记录；本交付未勾选这两项。
 - 未执行 commit、push 或 archive，提交与归档仍待 owner 单独授权。
+
+## 六、2026-12-13 GUI 走查（Linux，niri-stage 隔离桌面）
+
+**环境**：`fvm flutter build linux --debug` 产物 `build/linux/x64/debug/bundle/venera-pc`；`niri-stage up gui --slot 1600x1000` 起嵌套 niri，`spawn` 拉起应用，`grim` 截图、`wlptr` 点击、`wtype` 键入。应用窗口 762×952（内容区约 530px），未触碰 owner 会话的焦点与剪贴板。
+
+**数据面**：dev 数据目录 `~/.local/share/com.github.lezy233.veneranext/dev/comic_source` 原本为空（`搜索` 页报「没有可用的搜索源」）。为产生真实分页列表，在该目录放入离线桩源 `MockPaging.js`（`search.load` 返回 12 条/页、`maxPage = 5`，无网络请求），经 `设置 → 搜索源 → 添加` 导入。UI 走的是真实 `ComicList` 分页链路，不是测试 fixture。
+
+**结果**
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 打开对话框即聚焦，无需点击输入框 | 通过 | `tmp/shots/g1-13-dialog.png` 打开后光标已在输入框内 |
+| 直接键入 `3` + Enter 跳转 | 通过 | `g1-14-jump3.png`：`第 3 / 5 页`，条目 25–36，对话框关闭 |
+| 按钮提交与 Enter 等价 | 通过 | `g1-19-button.png`：输入 `2` 点「跳转」→ `第 2 / 5 页`，条目 13–24，对话框关闭 |
+| 非法输入不关闭对话框、页码不变、输入保留 | 通过 | `g1-15-invalid0.png`（`0`）、`g1-16-toast.png` / `g1-18-state.png`（`9`）对话框保持、仍为 `第 3 / 5 页` |
+| 非法输入出现**可见** Toast | **未观察到** | 对 `0` 与 `9` 分别做 400 帧 / 200 帧连续 `grim`（间隔约 0.06–0.15s，覆盖 ≥60s），逐帧像素差最大 2578（按钮 hover 级），无 Toast 帧；对照：同一次连拍期间点击合法值会立刻改变页面 |
+| 窄窗不溢出 | 通过 | 应用窗口本身仅 762×952，对话框完整显示无裁切 |
+| 150% 文本缩放不溢出 | **未验证** | `GDK_DPI_SCALE=1.5` 对 Flutter 渲染无效（重启后字号未变）；真实文本缩放需 `gsettings set org.gnome.desktop.interface text-scaling-factor 1.5`，属 owner 全局会话设置，未擅自修改 |
+
+**待裁定（不勾 5.1/5.2 的原因）**
+
+1. 「可见 Toast」在 GUI 里不成立：`submit()` 的非法分支调用 `context.showMessage` → `showToast` → `context.findAncestorStateOfType<OverlayWidgetState>()`，若取不到则静默返回（`lib/components/message.dart:26`）。而 `comic_list_test.dart` 里的通过用例注入的是 `registerShowMessageHandler` 回调，只验证「消息被发出」，不覆盖「消息被渲染」。需要一条独立 change 判断是对话框 context 拿不到 `OverlayWidgetState`，还是 toast 层在桌面壳下不可见。
+2. 150% 文本缩放需 owner 授权改全局 `text-scaling-factor` 后才可复验。
+
+**清理**：`niri-stage down gui` 已拆除虚拟桌面；桩源 `MockPaging.js` 留在 dev 数据目录供后续 GUI 复验（不在仓库内，不影响 `git status`）。
