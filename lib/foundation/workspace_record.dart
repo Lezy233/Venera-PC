@@ -144,13 +144,17 @@ class WorkspaceRecord {
     if (!background) activate(tab.id);
   }
 
+  /// Moves the tab at [oldIndex] to [newIndex], where [newIndex] is the
+  /// tab's final position in the list (not a pre-removal insertion slot).
+  /// Callers pass the target position directly: adjacent moves are
+  /// `reorder(i, i + 1)` / `reorder(i, i - 1)`. Out-of-range indices are
+  /// ignored, so drag handlers and menus need no pre-validation.
   void reorder(int oldIndex, int newIndex) {
     if (oldIndex < 0 || oldIndex >= tabs.length) return;
-    if (newIndex < 0 || newIndex > tabs.length) return;
-    if (oldIndex < newIndex) newIndex -= 1;
+    if (newIndex < 0 || newIndex >= tabs.length) return;
     if (oldIndex == newIndex) return;
     final tab = tabs.removeAt(oldIndex);
-    tabs.insert(newIndex.clamp(0, tabs.length), tab);
+    tabs.insert(newIndex, tab);
   }
 
   void close(String id, {String target = 'recent'}) {

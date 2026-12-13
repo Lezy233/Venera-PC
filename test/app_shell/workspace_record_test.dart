@@ -52,6 +52,95 @@ void main() {
       expect(copy.tabs.single.id, b.id);
     },
   );
+  group('reorder takes the final position of the moved tab', () {
+    late Map<String, WorkspaceTabRecord> byId;
+    late List<String> ids;
+    late WorkspaceRecord record;
+
+    List<String> order() => record.tabs.map((t) => t.id).toList();
+
+    setUp(() {
+      final tabs = [tab('a'), tab('b'), tab('c'), tab('d')];
+      byId = {for (final t in tabs) t.id: t};
+      ids = tabs.map((t) => t.id).toList();
+      record = WorkspaceRecord(
+        directory: '/isolated',
+        tabs: List.of(tabs),
+        activeId: ids[1],
+        recent: [ids[3], ids[1]],
+      );
+    });
+
+    test(
+      'first to last and last to first keep active, recent and tab objects',
+      () {
+        record.reorder(0, 3);
+        expect(order(), [ids[1], ids[2], ids[3], ids[0]]);
+        expect(record.tabs.last, same(byId[ids[0]]));
+        expect(record.activeId, ids[1]);
+        expect(record.recent, [ids[3], ids[1]]);
+        expect(record.active!.id, ids[1]);
+
+        record.reorder(3, 0);
+        expect(order(), ids);
+        expect(record.tabs.first, same(byId[ids[0]]));
+        expect(record.activeId, ids[1]);
+        expect(record.recent, [ids[3], ids[1]]);
+      },
+    );
+
+    test('adjacent nudges swap one neighbour in both directions', () {
+      // These are the exact calls the tab strip drag handler makes:
+      // reorder(i, i + 1) nudging right and reorder(i, i - 1) nudging left.
+      record.reorder(0, 1);
+      expect(order(), [ids[1], ids[0], ids[2], ids[3]]);
+      record.reorder(1, 0);
+      expect(order(), ids);
+
+      record.reorder(1, 2);
+      expect(order(), [ids[0], ids[2], ids[1], ids[3]]);
+      record.reorder(2, 1);
+      expect(order(), ids);
+
+      record.reorder(3, 2);
+      expect(order(), [ids[0], ids[1], ids[3], ids[2]]);
+      record.reorder(2, 3);
+      expect(order(), ids);
+
+      for (final id in ids) {
+        expect(record.tabs.map((t) => t.id), contains(id));
+      }
+      expect(record.activeId, ids[1]);
+      expect(record.recent, [ids[3], ids[1]]);
+    });
+
+    test('invalid indices and no-op moves leave the order untouched', () {
+      for (final (oldIndex, newIndex) in [
+        (-1, 0),
+        (0, -1),
+        (0, 4),
+        (4, 0),
+        (-1, 4),
+        (5, 5),
+        (0, 0),
+        (2, 2),
+      ]) {
+        record.reorder(oldIndex, newIndex);
+        expect(order(), ids, reason: 'reorder($oldIndex, $newIndex)');
+      }
+    });
+
+    test('JSON round trip preserves the reordered tabs and active tab', () {
+      record.reorder(0, 3);
+      final frozen = record.freeze();
+      expect(frozen.keys, ['version', 'directory', 'tabs', 'active', 'recent']);
+      final copy = WorkspaceRecord.fromJson(frozen, directory: '/isolated');
+      expect(copy.tabs.map((t) => t.id), [ids[1], ids[2], ids[3], ids[0]]);
+      expect(copy.activeId, ids[1]);
+      expect(copy.recent, [ids[3], ids[1]]);
+      expect(copy.toJson(), record.toJson());
+    });
+  });
   test(
     'unknown version, foreign directory, malformed and duplicate identities reject safely',
     () {
