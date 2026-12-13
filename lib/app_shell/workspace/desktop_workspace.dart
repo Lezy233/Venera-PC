@@ -358,12 +358,45 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
   }
 
   void back() {
-    final navigator = _tabs[record.activeId]?.navigator.currentState;
-    if (navigator != null &&
-        NavigationAdmission.allows(navigator.context) &&
-        navigator.canPop()) {
-      navigator.maybePop();
+    final tab = _tabs[record.activeId];
+    final navigator = tab?.navigator.currentState;
+    if (tab == null ||
+        navigator == null ||
+        !NavigationAdmission.allows(navigator.context) ||
+        !navigator.canPop()) {
+      return;
     }
+    // Only a pop caused by this back() may seed the forward stack. The
+    // observer consumes the marker in didPop and the frame-end callback clears
+    // it when a PopScope rejects the pop (no didPop happens).
+    tab.pendingBack = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      tab.pendingBack = false;
+    });
+    unawaited(
+      navigator.maybePop().then((popped) {
+        if (!popped) tab.pendingBack = false;
+      }),
+    );
+  }
+
+  void forward() {
+    final tab = _tabs[record.activeId];
+    if (tab == null || tab.forward.isEmpty) return;
+    final navigator = tab.navigator.currentState;
+    if (navigator == null || !NavigationAdmission.allows(navigator.context)) {
+      return;
+    }
+    final target = tab.forward.last;
+    // The push below is the only one allowed to keep the forward stack.
+    tab.pushingForward = true;
+    try {
+      navigator.push(tab.route(target));
+      tab.forward.removeLast();
+    } finally {
+      tab.pushingForward = false;
+    }
+    _changed();
   }
 
   Future<void> close(String id) async {
@@ -381,6 +414,9 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
           appdata.settings,
         ).read(WorkspacePreferences.closeTarget),
       );
+      // Closing a tab discards its session-only forward history.
+      tab.forward.clear();
+      tab.pendingBack = false;
       _tabs.remove(id);
       // Unmount the removed subtree in the next frame before its owned
       // chrome/bindings are released by the post-frame callback below.
@@ -574,6 +610,15 @@ class _RuntimeTab {
   final tracked = <Route<dynamic>, WorkspaceRouteRecord>{};
   final liveRoutes = <Route<dynamic>>[];
   final auxiliaryRoutes = <Route<dynamic>>{};
+
+  /// Session-only forward history; never written to [WorkspaceTabRecord].
+  final forward = <WorkspaceRouteRecord>[];
+
+  /// Set by [DesktopWorkspaceState.back] so only that pop seeds [forward].
+  bool pendingBack = false;
+
+  /// True while [DesktopWorkspaceState.forward] pushes its own route.
+  bool pushingForward = false;
   WorkspaceRouteRecord? get activeRouteRecord =>
       liveRoutes.isEmpty ? null : tracked[liveRoutes.last];
   WorkspaceRouteRecord? get presentationRouteRecord =>
@@ -616,6 +661,10 @@ class _WorkspaceObserver extends NavigatorObserver {
   final _RuntimeTab tab;
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    // Any navigation other than forward()'s own push invalidates the stack.
+    if (!tab.pushingForward) {
+      tab.forward.clear();
+    }
     tab.bindings[tab.activeRouteRecord?.id]?.rememberFocus();
     tab.liveRoutes.add(route);
     _observe(route);
@@ -623,6 +672,8 @@ class _WorkspaceObserver extends NavigatorObserver {
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    // Replacement rewrites the stack; there is no route to go forward to.
+    tab.forward.clear();
     tab.bindings[tab.activeRouteRecord?.id]?.rememberFocus();
     final index = tab.liveRoutes.indexOf(oldRoute!);
     if (index < 0 || newRoute == null) return;
@@ -692,14 +743,32 @@ class _WorkspaceObserver extends NavigatorObserver {
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _remove(route);
+      _remove(route, fromPop: true);
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      _remove(route);
-  void _remove(Route<dynamic> route) {
+      _remove(route, fromPop: false);
+  void _remove(Route<dynamic> route, {required bool fromPop}) {
     tab.liveRoutes.remove(route);
     tab.auxiliaryRoutes.remove(route);
     final record = tab.tracked.remove(route);
+    final wasPendingBack = tab.pendingBack;
+    if (wasPendingBack) tab.pendingBack = false;
+    if (fromPop) {
+      if (record != null) {
+        if (wasPendingBack) {
+          // The page this back() just left is the forward target.
+          tab.forward.add(record);
+        } else {
+          // Programmatic pops (e.g. popUntil) are not user back navigation.
+          tab.forward.clear();
+        }
+      }
+      // Auxiliary/temporary routes have no tracked record: they never seed or
+      // clear the forward stack.
+    } else {
+      // didRemove never seeds forward and invalidates the retained targets.
+      tab.forward.clear();
+    }
     if (record != null) {
       tab.record.routes.removeWhere((r) => r.id == record.id);
     }
