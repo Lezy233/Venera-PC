@@ -1,3 +1,4 @@
+import 'package:venera_next/components/deferred_tap.dart';
 import 'package:venera_next/components/file_save_task.dart';
 import 'dart:async';
 
@@ -31,6 +32,9 @@ class ComicCoverViewer extends StatefulWidget {
 class _ComicCoverViewerState extends State<ComicCoverViewer> {
   bool isAppBarShow = true;
 
+  /// A double tap zooms; it must not also toggle the bar twice.
+  final _tap = DeferredTap();
+
   late final _saves = ImageSaveWork(
     deliver: (bytes, filename, checkStop) => saveFileForWindow(
       context,
@@ -43,6 +47,12 @@ class _ComicCoverViewerState extends State<ComicCoverViewer> {
       if (mounted) context.showMessage(message: 'Error'.tl);
     },
   );
+
+  @override
+  void dispose() {
+    _tap.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,8 +85,11 @@ class _ComicCoverViewerState extends State<ComicCoverViewer> {
                     ),
                   ),
                   onTapUp: (context, details, controllerValue) {
-                    setState(() {
-                      isAppBarShow = !isAppBarShow;
+                    _tap.onTap(() {
+                      if (!mounted) return;
+                      setState(() {
+                        isAppBarShow = !isAppBarShow;
+                      });
                     });
                   },
                   heroAttributes: PhotoViewHeroAttributes(tag: widget.heroTag),

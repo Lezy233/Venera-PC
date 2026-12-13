@@ -19,6 +19,7 @@ import 'package:venera_next/foundation/image_save_work.dart';
 import 'package:venera_next/foundation/log.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
+import 'package:venera_next/components/deferred_tap.dart';
 
 class ImageFavoritesPhotoView extends StatefulWidget {
   const ImageFavoritesPhotoView({
@@ -48,6 +49,9 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView>
   late PageController controller;
   Map<ImageFavorite, bool> cancelImageFavorites = {};
 
+  /// A double tap zooms; it must not also toggle the bar twice.
+  final _tap = DeferredTap();
+
   var images = <ImageFavorite>[];
 
   int currentPage = 0;
@@ -69,6 +73,7 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView>
 
   @override
   void dispose() {
+    _tap.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -124,8 +129,11 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView>
       minScale: PhotoViewComputedScale.contained * 1.0,
       maxScale: PhotoViewComputedScale.covered * 10.0,
       onTapUp: (context, details, controllerValue) {
-        setState(() {
-          isAppBarShow = !isAppBarShow;
+        _tap.onTap(() {
+          if (!mounted) return;
+          setState(() {
+            isAppBarShow = !isAppBarShow;
+          });
         });
       },
       heroAttributes: PhotoViewHeroAttributes(
