@@ -245,32 +245,8 @@ class _ReaderModeSettingsState extends SettingsSaveState<ReaderModeSettings> {
             return;
           }
           final value = index == 1;
-          final owner = ReaderPresetStore(
-            scope: scope,
-            comicId: cid,
-            sourceKey: source,
-          ).capture();
-          final selected = appdata.settings.readerPresetId(owner.selectionKey);
           unawaited(
-            saveSetting(
-              (cid, source, 'skipFirstPage'),
-              () => appdata.updateSettings((draft) {
-                ReaderPreferenceStore(
-                  settings: draft,
-                  scope: owner.scope,
-                  comicId: cid,
-                  sourceKey: source,
-                ).write(ReaderPreferences.showSingleImageOnFirstPage, value);
-              }),
-              onSaved: () => widget.onChanged?.call(),
-              requireCurrentForFeedback: true,
-              isCurrent: () =>
-                  owner.isCurrent &&
-                  appdata.settings.readerPresetId(owner.selectionKey) ==
-                      selected &&
-                  (!scoped ||
-                      (cid == widget.comicId && source == widget.sourceKey)),
-            ),
+            _setPreference(ReaderPreferences.showSingleImageOnFirstPage, value),
           );
         },
       ),
