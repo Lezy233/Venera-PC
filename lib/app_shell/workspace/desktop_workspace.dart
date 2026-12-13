@@ -12,6 +12,7 @@ import 'package:venera_next/foundation/global_preference_store.dart';
 import 'package:venera_next/foundation/app_page_route.dart';
 import 'package:venera_next/foundation/navigation_admission.dart';
 import 'package:venera_next/foundation/selection_operation.dart';
+import 'package:venera_next/foundation/trackpad_swipe.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/routing/app_navigation.dart';
 import 'package:venera_next/design_system/tokens.dart';
@@ -245,6 +246,33 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     );
   }
 
+  /// Trackpad swipes only start when the active tab can navigate, no modal is
+  /// open and no tab is being dragged.
+  bool _trackpadSwipeEnabled() {
+    final chrome = _chrome;
+    if (chrome == null || !(chrome.canGoBack || chrome.canForward)) {
+      return false;
+    }
+    if (workspaceTabDragActive.value) return false;
+    final tab = _tabs[record.activeId];
+    final navigator = tab?.navigator.currentState;
+    if (tab == null || navigator == null) return false;
+    // Dialogs cover the workspace; never start navigation underneath one.
+    final host = ModalRoute.of(navigator.context);
+    if (host != null && !host.isCurrent) return false;
+    // Popup routes on this tab's own navigator cover its pages as well.
+    if (tab.liveRoutes.isNotEmpty && tab.liveRoutes.last is! AppPageRoute) {
+      return false;
+    }
+    return NavigationAdmission.allows(navigator.context);
+  }
+
+  /// The reader (and its gallery/zoom surfaces) keeps horizontal pan-zoom for
+  /// itself, so it is excluded from navigation swipes.
+  bool _trackpadSwipeBlockedByRoute() =>
+      _tabs[record.activeId]?.activeRouteRecord?.kind ==
+      WorkspacePageKind.reader;
+
   void _navigateRoot(int index) {
     final kind = [
       WorkspacePageKind.home,
@@ -466,63 +494,69 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
   Widget build(BuildContext context) {
     // Workspace feedback/empty states sit outside the individual page routes.
     // Give them the same Material typography as the surrounding shell.
-    final content = Material(
-      color: Theme.of(context).colorScheme.shellSurface,
-      child: Column(
-        children: [
-          if (recoveryMessage != null)
-            Row(
-              children: [
-                Expanded(child: Text(recoveryMessage!)),
-                IconButton(
-                  tooltip: 'Dismiss'.tl,
-                  onPressed: () => setState(() => recoveryMessage = null),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-          if (closeError != null)
-            Row(
-              children: [
-                Expanded(child: Text('Could not close tab. Try again.'.tl)),
-                TextButton(
-                  onPressed: () => close(_failedClose!),
-                  child: Text('Retry'.tl),
-                ),
-              ],
-            ),
-          Expanded(
-            child: Stack(
-              children: [
-                for (final tab in _tabs.values)
-                  if (tab.mountedOnce)
-                    Positioned.fill(
-                      key: ValueKey(tab.record.id),
-                      child: Offstage(
-                        offstage: tab.record.id != record.activeId,
-                        child: TickerMode(
-                          enabled: tab.record.id == record.activeId,
-                          child: ExcludeFocus(
-                            excluding: tab.record.id != record.activeId,
-                            child: SelectionTasksScope(
-                              registry: tab.tasks,
-                              child: DesktopChromeScope(
-                                controller: tab.chrome,
-                                child: HeroControllerScope(
-                                  controller: tab.heroes,
-                                  child: Navigator(
-                                    key: tab.navigator,
-                                    observers: [tab.observer],
-                                    routeTraversalEdgeBehavior:
-                                        TraversalEdgeBehavior.parentScope,
-                                    onGenerateInitialRoutes: (_, _) => [
-                                      for (final route
-                                          in List<WorkspaceRouteRecord>.of(
-                                            tab.record.routes,
-                                          ))
-                                        tab.route(route),
-                                    ],
-                                    onGenerateRoute: (_) => null,
+    final content = TrackpadSwipeDetector(
+      enabled: _trackpadSwipeEnabled,
+      isReaderRoute: _trackpadSwipeBlockedByRoute,
+      onBack: back,
+      onForward: forward,
+      child: Material(
+        color: Theme.of(context).colorScheme.shellSurface,
+        child: Column(
+          children: [
+            if (recoveryMessage != null)
+              Row(
+                children: [
+                  Expanded(child: Text(recoveryMessage!)),
+                  IconButton(
+                    tooltip: 'Dismiss'.tl,
+                    onPressed: () => setState(() => recoveryMessage = null),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            if (closeError != null)
+              Row(
+                children: [
+                  Expanded(child: Text('Could not close tab. Try again.'.tl)),
+                  TextButton(
+                    onPressed: () => close(_failedClose!),
+                    child: Text('Retry'.tl),
+                  ),
+                ],
+              ),
+            Expanded(
+              child: Stack(
+                children: [
+                  for (final tab in _tabs.values)
+                    if (tab.mountedOnce)
+                      Positioned.fill(
+                        key: ValueKey(tab.record.id),
+                        child: Offstage(
+                          offstage: tab.record.id != record.activeId,
+                          child: TickerMode(
+                            enabled: tab.record.id == record.activeId,
+                            child: ExcludeFocus(
+                              excluding: tab.record.id != record.activeId,
+                              child: SelectionTasksScope(
+                                registry: tab.tasks,
+                                child: DesktopChromeScope(
+                                  controller: tab.chrome,
+                                  child: HeroControllerScope(
+                                    controller: tab.heroes,
+                                    child: Navigator(
+                                      key: tab.navigator,
+                                      observers: [tab.observer],
+                                      routeTraversalEdgeBehavior:
+                                          TraversalEdgeBehavior.parentScope,
+                                      onGenerateInitialRoutes: (_, _) => [
+                                        for (final route
+                                            in List<WorkspaceRouteRecord>.of(
+                                              tab.record.routes,
+                                            ))
+                                          tab.route(route),
+                                      ],
+                                      onGenerateRoute: (_) => null,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -530,24 +564,24 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
                           ),
                         ),
                       ),
+                  if (record.activeId == null)
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('No tabs open'.tl),
+                          TextButton(
+                            onPressed: newTab,
+                            child: Text('Open favorites'.tl),
+                          ),
+                        ],
+                      ),
                     ),
-                if (record.activeId == null)
-                  Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('No tabs open'.tl),
-                        TextButton(
-                          onPressed: newTab,
-                          child: Text('Open favorites'.tl),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     return WorkspaceNavigationScope(
