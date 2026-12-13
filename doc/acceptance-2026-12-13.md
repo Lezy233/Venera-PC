@@ -147,3 +147,21 @@ GestureBinding.instance.pointerRouter.addGlobalRoute((event) {
 - `test/features/settings` 相关 → **321 通过 / 9 跳过 / 0 失败**
 - `test/foundation/shortcuts` → **5 通过**
 - 已知环境缺口：`js_input_native_ownership_test.dart` 与 `js_ui_callback_native_test.dart` 需要 `libflutter_qjs_plugin.so`，本机不存在，属既有环境问题，与本轮改动无关。
+
+---
+
+## 8. 追加：触控板手势（nav-history tasks 5.2）
+
+手势组件（`lib/foundation/trackpad_swipe.dart`）已实现，规则按你回传的 pan-zoom 数据定稿。**这条只能 macOS 触控板验。**
+
+| # | 步骤 | 期望 |
+|---|---|---|
+| 8.1 | 在非阅读器页面，指针停在**窗口左边缘 24 像素内**，两指右滑 | 后退一次 |
+| 8.2 | 指针停在**右边缘 24 像素内**，两指左滑 | 前进一次 |
+| 8.3 | 指针停在**窗口中间**，同样两指右滑 | **不触发**导航（这是刻意的：中间区域要留给内容） |
+| 8.4 | 阅读器内两指左右滑（任何位置，含边缘） | **不触发**导航——阅读器自己用 pan-zoom |
+| 8.5 | gallery 横向翻页时两指滑动 | 只翻页，**不触发**前进/后退 |
+| 8.6 | 双指上下滚动、双指捏合缩放 | 都不触发导航 |
+| 8.7 | 一次滑动只触发一次 | 不会连跳两页 |
+
+如果 8.1/8.2 在边缘也不灵，是阈值（80px）或边缘判定（24px）需要调，把实际手感告我；8.3 若你觉得太难用，我们可以改成「整个非阅读器页面都认，但提高阈值」，只是那样 gallery 之外的横向滚动控件会有冲突风险。
