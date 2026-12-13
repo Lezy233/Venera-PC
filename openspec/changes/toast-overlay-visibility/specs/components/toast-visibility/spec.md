@@ -51,5 +51,9 @@
 #### Scenario: 结构级断言
 
 - **WHEN** 测试触发一条提示消息
-- **THEN** 该消息的 element 树中不存在 `Navigator` 祖先
+- **THEN** 该消息的宿主 `Overlay` 就是根导航器（`Navigator.of(context, rootNavigator: true)`）的 `Overlay`
+- **AND** 该消息不在页面的 `Scaffold` 子树内
+- **AND** 其 element 树中只存在一个 `Navigator` 祖先，且该祖先即根导航器（出现第二个说明落进了嵌套/路由导航器）
 - **AND** 其渲染矩形落在视口矩形内
+
+> 说明：「零个 `Navigator` 祖先」与「插入根导航器 Overlay」在 Flutter 里互斥——`Overlay` 本身就是 `Navigator` 的子节点。因此本要求以「宿主 Overlay 身份 + 不在页面子树 + 唯一 Navigator 祖先是根」来等价表达「绘制在路由内容之上」。

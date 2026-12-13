@@ -18,7 +18,7 @@
 
 ## 3. 测试
 
-- [ ] 3.1 结构断言：toast 的 element 树中**没有** `Navigator` 祖先。验收点：`find.ancestor(of: toast, matching: find.byType(Navigator))` 为空。
+- [ ] 3.1 结构断言：toast 的宿主 `Overlay` 是根导航器的 `Overlay`，且不在页面 `Scaffold` 子树内；element 树中**只有一个** `Navigator` 祖先（即根导航器）。验收点：三条断言同时成立。（原写法「零个 Navigator 祖先」与方案 B 互斥——`Overlay` 本身就是 `Navigator` 的子节点，2026-12-13 实施时由 agent 指出并改判。）
 - [ ] 3.2 视口断言：`tester.getRect(toast)` 的 left/right/bottom 均在视口内。验收点：一条用例，阈值取视口矩形。
 - [ ] 3.3 两条来源：普通页面 `context.showMessage` 与 `showDialog` 内 `context.showMessage` 各一条用例。验收点：两条都能找到 toast 文本。
 - [ ] 3.4 生命周期：`pump(2s)` 后消失；连续两条纵向堆叠且顺序正确。验收点：两条时间/顺序用例。

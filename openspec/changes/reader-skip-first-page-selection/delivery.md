@@ -58,6 +58,16 @@ flutter test --no-pub test/features/settings/reader_first_page_setting_test.dart
 
 「是」对应 `showSingleImageOnFirstPage = true`，即 `ReaderPageLayout` 将首页单独成屏，后续图片再按每屏页数配对；「否」对应 `false`，首页直接与后续图片配对。本 change 不实现「真正跳过第 1 张图」。若 owner 认为标签与该行为不符，需另立 change 调整文案或行为。
 
+## 4.1 文案复核（2026-12-13）
+
+按 `assets/translation.json` 逐语言核对，三个词条在 zh_CN 与 zh_TW 均已存在，本次**新增 key 为 0**：
+
+| key | zh_CN | zh_TW |
+|---|---|---|
+| `Skip first page` | 跳过首页 | 跳過首頁 |
+| `Yes` | 是 | 是 |
+| `No` | 否 | 否 |
+
 ## 5. 局限与待 owner 验收
 
 真实应用内入口走查、真实进程重启及方案切换由 owner 按 tasks 5.1–5.2 验收；自动化仅覆盖真实 Flutter 控件与持久化重启等价路径。

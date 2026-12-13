@@ -52,11 +52,11 @@ owner 裁定原文：「采纳；owner 已明确拍板采纳工作树未提交�
 | 非法输入不关闭对话框、页码不变、输入保留 | 通过 | `g1-15-invalid0.png`（`0`）、`g1-16-toast.png` / `g1-18-state.png`（`9`）对话框保持、仍为 `第 3 / 5 页` |
 | 非法输入出现**可见** Toast | **未观察到** | 对 `0` 与 `9` 分别做 400 帧 / 200 帧连续 `grim`（间隔约 0.06–0.15s，覆盖 ≥60s），逐帧像素差最大 2578（按钮 hover 级），无 Toast 帧；对照：同一次连拍期间点击合法值会立刻改变页面 |
 | 窄窗不溢出 | 通过 | 应用窗口本身仅 762×952，对话框完整显示无裁切 |
-| 150% 文本缩放不溢出 | **未验证** | `GDK_DPI_SCALE=1.5` 对 Flutter 渲染无效（重启后字号未变）；真实文本缩放需 `gsettings set org.gnome.desktop.interface text-scaling-factor 1.5`，属 owner 全局会话设置，未擅自修改 |
+| 150% 文本缩放不溢出 | 通过（2026-12-13 复验） | 临时 `gsettings set org.gnome.desktop.interface text-scaling-factor 1.5` 后重启应用（`GDK_DPI_SCALE` 对 Flutter 无效，已验证），字号明显放大；侧栏收起、窗口 762×952 下打开对话框，标题「跳转到页面」、`页面` 标签、`跳转` 按钮均完整显示，无裁切无滚动。证据 `tmp/shots/scale-01.png`～`scale-05-dialog.png`；复验后已还原为 `1.0` |
 
 **待裁定（不勾 5.1/5.2 的原因）**
 
 1. 「可见 Toast」在 GUI 里不成立：`submit()` 的非法分支调用 `context.showMessage` → `showToast` → `context.findAncestorStateOfType<OverlayWidgetState>()`，若取不到则静默返回（`lib/components/message.dart:26`）。而 `comic_list_test.dart` 里的通过用例注入的是 `registerShowMessageHandler` 回调，只验证「消息被发出」，不覆盖「消息被渲染」。需要一条独立 change 判断是对话框 context 拿不到 `OverlayWidgetState`，还是 toast 层在桌面壳下不可见。
-2. 150% 文本缩放需 owner 授权改全局 `text-scaling-factor` 后才可复验。
+2. ~~150% 文本缩放需 owner 授权改全局 `text-scaling-factor` 后才可复验~~ —— 2026-12-13 已复验通过（见上表），系统设置已还原为 `1.0`。
 
 **清理**：`niri-stage down gui` 已拆除虚拟桌面；桩源 `MockPaging.js` 留在 dev 数据目录供后续 GUI 复验（不在仓库内，不影响 `git status`）。
