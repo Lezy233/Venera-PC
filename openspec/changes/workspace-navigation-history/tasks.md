@@ -18,8 +18,8 @@
 - [x] 2.4 顶栏与工具栏按钮：`window_frame.dart` 与 `bookshelf_workspace.dart` 的 Back 旁增加 Forward `IconButton`（tooltip「Go forward」），不可用时 `onPressed: null` 且颜色走 `disabledForeground`；Back 同步接入禁用态。验收点：不可用时按钮仍占位可见，不出现 `SizedBox.shrink`。
 - [x] 2.5 菜单：`desktop_menus.dart` 的导航组增加「Go forward」，Back/Forward 不可用时 `onSelected: null`（与既有「Left sidebar」同样的禁用写法）；加速键用 `shortcut('workspace.forward')`，输入/捕获保护沿用 `menuAction`。验收点：菜单项在不可用时呈禁用且不响应加速键。
 - [x] 2.6 快捷键：`shortcut_registry.dart` 新增 `workspace.forward`（global、默认 Alt+Right、macOS 同键），`ShortcutCommand.forward` + `global_shortcuts.dart` 分发到 `chrome.workspaceActions?.forward()`；同步更新 `test/foundation/shortcuts/shortcut_registry_test.dart` 的动作计数与绑定断言。验收点：非 macOS 与 macOS 解析一致；计数断言同步更新而非放松。
-- [ ] 2.7 手势组件：新增 `lib/foundation/trackpad_swipe.dart`，规则以 design §9.2 为准（只处理 pan-zoom；`|scale-1| > 0.02` 取消；`|dy| >= |dx|` 不触发；`|dx| >= 80` 且水平主导为候选；**新增排他条件：非阅读器路由 + 边缘 24px 内起手**），在工作区内容区包裹，`enabled` 绑定可用性与「无模态/无标签拖拽」。验收点：不监听 `PointerScrollEvent`；回调每次手势最多一次；gallery 横向翻页（实测 pan.x 可达 399）不得触发导航。
-- [ ] 2.8 文案：新增「Go forward」词条，`assets/translation.json` 补 zh_CN「前进」与 zh_TW「前進」；确认「Back」（zh_CN「后退」/zh_TW「後退」）已存在、不重复添加。验收点：两语言同时存在；无硬编码中英文。
+- [x] 2.7 手势组件：新增 `lib/foundation/trackpad_swipe.dart`，规则以 design §9.2 为准（只处理 pan-zoom；`|scale-1| > 0.02` 取消；`|dy| >= |dx|` 不触发；`|dx| >= 80` 且水平主导为候选；**新增排他条件：非阅读器路由 + 边缘 24px 内起手**），在工作区内容区包裹，`enabled` 绑定可用性与「无模态/无标签拖拽」。验收点：不监听 `PointerScrollEvent`；回调每次手势最多一次；gallery 横向翻页（实测 pan.x 可达 399）不得触发导航。
+- [x] 2.8 文案：新增「Go forward」词条，`assets/translation.json` 补 zh_CN「前进」与 zh_TW「前進」；确认「Back」（zh_CN「后退」/zh_TW「後退」）已存在、不重复添加。验收点：两语言同时存在；无硬编码中英文。
 
 ## 3. 测试
 
@@ -29,13 +29,13 @@
 - [x] 3.4 可用性 UI：栈底时 Back 置灰、未后退时 Forward 置灰；后退一次后 Forward 变为可用；菜单项与按钮状态一致。验收点：断言 `IconButton.onPressed == null` 与菜单 `onSelected == null`，并断言控件未被移除。
 - [x] 3.5 快捷键：Alt+Right 触发前进、Alt+Left 仍后退；输入框聚焦/捕获时都不触发；动作计数测试更新后全绿。验收点：四条断言。
 - [ ] 3.6 手势单元/widget：pan-zoom 右滑触发一次后退、左滑触发一次前进；`|dx| < 80` 或水平非主导不触发；`scale != 1` 不触发；手势期间出现横向滚动不触发；`PointerScrollEvent` 不触发；标签拖拽中不触发。验收点：覆盖 6 类仲裁，每类一条用例。
-- [ ] 3.7 保护回归：`workspace_history_test.dart`、`workspace_keyboard_test.dart`、`keyboard_shortcuts_test.dart`、`bookshelf_workspace_test.dart`、`desktop_top_bar_test.dart`、`test/foundation/edge_back_gesture_test.dart`（确保单指针边缘手势未被影响）全绿，零新增 skip。验收点：命令与计数写入交付说明。
+- [x] 3.7 保护回归：`workspace_history_test.dart`、`workspace_keyboard_test.dart`、`keyboard_shortcuts_test.dart`、`bookshelf_workspace_test.dart`、`desktop_top_bar_test.dart`、`test/foundation/edge_back_gesture_test.dart`（确保单指针边缘手势未被影响）全绿，零新增 skip。验收点：命令与计数写入交付说明。
 
 ## 4. 自检与交付
 
-- [ ] 4.1 `fvm flutter analyze --fatal-infos --fatal-warnings` 保持 0 项（先在 `tool/code_audit` 执行 `dart pub get --enforce-lockfile`）。验收点：0 项。
-- [ ] 4.2 `git diff --check` 干净；`pubspec.lock` 零差异；`WorkspaceTabRecord`/`WorkspaceRecord` 的 JSON 字段零变化（前进历史不持久化）。验收点：三项均确认。
-- [ ] 4.3 编写 `delivery.md`：现状与事件证据、改动文件、命令与计数、平台限制（Windows/Linux 触控板未验证/不生效）、手势仲裁实际观察。验收点：含以上五节。
+- [x] 4.1 `fvm flutter analyze --fatal-infos --fatal-warnings` 保持 0 项（先在 `tool/code_audit` 执行 `dart pub get --enforce-lockfile`）。验收点：0 项。
+- [x] 4.2 `git diff --check` 干净；`pubspec.lock` 零差异；`WorkspaceTabRecord`/`WorkspaceRecord` 的 JSON 字段零变化（前进历史不持久化）。验收点：三项均确认。
+- [x] 4.3 编写 `delivery.md`：现状与事件证据、改动文件、命令与计数、平台限制（Windows/Linux 触控板未验证/不生效）、手势仲裁实际观察。验收点：含以上五节。
 
 ## 5. 真实入口验收（待 owner）
 
