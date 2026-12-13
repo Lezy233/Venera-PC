@@ -181,12 +181,36 @@ class WorkspaceTabStrip extends StatelessWidget {
   }
 }
 
-/// Opens the "All N" tab list from the merged title bar.
+/// Resolves the root-navigator context and the [RelativeRect] covering
+/// [anchor]'s render box in the root overlay.
 ///
-/// [PopupMenuButton] resolves [Navigator] from its own context, but the title
-/// bar lives above the app's Navigator. The menu is therefore shown through
-/// the root navigator context while keeping the standard popup route, items
-/// and keyboard semantics.
+/// The tab strip lives above the app's Navigator, so menus cannot use the
+/// local context directly. Callers show their menu through the returned root
+/// context while keeping the standard popup route, items and keyboard
+/// semantics.
+({BuildContext context, RelativeRect position})? _menuAnchor(
+  BuildContext anchor,
+) {
+  final navigator = appNavigation.rootNavigatorKey.currentState;
+  final rootContext = navigator?.context;
+  final box = anchor.findRenderObject() as RenderBox?;
+  final overlay = navigator?.overlay?.context.findRenderObject() as RenderBox?;
+  if (rootContext == null || box == null || !box.hasSize || overlay == null) {
+    return null;
+  }
+  return (
+    context: rootContext,
+    position: RelativeRect.fromRect(
+      Rect.fromPoints(
+        box.localToGlobal(Offset.zero, ancestor: overlay),
+        box.localToGlobal(box.size.bottomRight(Offset.zero), ancestor: overlay),
+      ),
+      Offset.zero & overlay.size,
+    ),
+  );
+}
+
+/// Opens the "All N" tab list from the merged title bar.
 class _AllTabsButton extends StatelessWidget {
   const _AllTabsButton({
     required this.record,
@@ -214,25 +238,11 @@ class _AllTabsButton extends StatelessWidget {
   ];
 
   Future<void> _showMenu(BuildContext buttonContext) async {
-    final navigator = appNavigation.rootNavigatorKey.currentState;
-    final rootContext = navigator?.context;
-    final box = buttonContext.findRenderObject() as RenderBox?;
-    final overlayEntry = navigator?.overlay?.context;
-    if (rootContext == null || box == null || !box.hasSize) return;
-    final overlay = overlayEntry?.findRenderObject() as RenderBox?;
-    if (overlay == null) return;
+    final anchor = _menuAnchor(buttonContext);
+    if (anchor == null) return;
     final selected = await showMenu<String>(
-      context: rootContext,
-      position: RelativeRect.fromRect(
-        Rect.fromPoints(
-          box.localToGlobal(Offset.zero, ancestor: overlay),
-          box.localToGlobal(
-            box.size.bottomRight(Offset.zero),
-            ancestor: overlay,
-          ),
-        ),
-        Offset.zero & overlay.size,
-      ),
+      context: anchor.context,
+      position: anchor.position,
       items: _items(),
     );
     if (selected != null) activate(selected);
@@ -310,11 +320,46 @@ class _ReorderableTab extends StatefulWidget {
   State<_ReorderableTab> createState() => _ReorderableTabState();
 }
 
+enum _TabMenuAction { moveLeft, moveRight }
+
 class _ReorderableTabState extends State<_ReorderableTab> {
   bool dragging = false;
   double lastX = 0;
+
+  /// Right-click entry point for reordering. It calls the same [reorder]
+  /// callback as the long-press drag and never touches the drag notifier.
+  Future<void> _showMenu() async {
+    final anchor = _menuAnchor(context);
+    if (anchor == null) return;
+    final selected = await showMenu<_TabMenuAction>(
+      context: anchor.context,
+      position: anchor.position,
+      items: [
+        PopupMenuItem(
+          value: _TabMenuAction.moveLeft,
+          enabled: widget.index > 0,
+          child: Text('Move left'.tl),
+        ),
+        PopupMenuItem(
+          value: _TabMenuAction.moveRight,
+          enabled: widget.index < widget.maxIndex,
+          child: Text('Move right'.tl),
+        ),
+      ],
+    );
+    switch (selected) {
+      case _TabMenuAction.moveLeft:
+        widget.reorder(widget.index, widget.index - 1);
+      case _TabMenuAction.moveRight:
+        widget.reorder(widget.index, widget.index + 1);
+      case null:
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) => GestureDetector(
+    onSecondaryTapUp: (_) => _showMenu(),
     onLongPressStart: (details) {
       dragging = true;
       lastX = details.globalPosition.dx;
