@@ -28,7 +28,7 @@
 - [x] 3.3 拦截场景：模拟页面拦截后退（无 pop 发生）→ 前进历史不增加，随后一次正常后退仍能正确记录。验收点：覆盖 `_pendingBack` 泄漏。
 - [x] 3.4 可用性 UI：栈底时 Back 置灰、未后退时 Forward 置灰；后退一次后 Forward 变为可用；菜单项与按钮状态一致。验收点：断言 `IconButton.onPressed == null` 与菜单 `onSelected == null`，并断言控件未被移除。
 - [x] 3.5 快捷键：Alt+Right 触发前进、Alt+Left 仍后退；输入框聚焦/捕获时都不触发；动作计数测试更新后全绿。验收点：四条断言。
-- [ ] 3.6 手势单元/widget：pan-zoom 右滑触发一次后退、左滑触发一次前进；`|dx| < 80` 或水平非主导不触发；`scale != 1` 不触发；手势期间出现横向滚动不触发；`PointerScrollEvent` 不触发；标签拖拽中不触发。验收点：覆盖 6 类仲裁，每类一条用例。
+- [x] 3.6 手势单元/widget：pan-zoom 右滑触发一次后退、左滑触发一次前进；`|dx| < 80` 或水平非主导不触发；`scale != 1` 不触发；手势期间出现横向滚动不触发；`PointerScrollEvent` 不触发；标签拖拽中不触发。验收点：覆盖 6 类仲裁，每类一条用例。
 - [x] 3.7 保护回归：`workspace_history_test.dart`、`workspace_keyboard_test.dart`、`keyboard_shortcuts_test.dart`、`bookshelf_workspace_test.dart`、`desktop_top_bar_test.dart`、`test/foundation/edge_back_gesture_test.dart`（确保单指针边缘手势未被影响）全绿，零新增 skip。验收点：命令与计数写入交付说明。
 
 ## 4. 自检与交付
