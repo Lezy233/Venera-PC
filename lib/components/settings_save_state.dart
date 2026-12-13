@@ -21,7 +21,9 @@ class SettingsSaveScope extends InheritedWidget {
     required this.work,
     required super.child,
   });
-  final ImageWork work;
+  /// Retained image work for hosts whose exit must drain reads. Reader
+  /// settings pass null so a popup-triggered hold cannot reject their writes.
+  final ImageWork? work;
   @override
   bool updateShouldNotify(covariant SettingsSaveScope oldWidget) =>
       !identical(work, oldWidget.work);
@@ -119,6 +121,13 @@ abstract class SettingsSaveState<W extends StatefulWidget> extends State<W> {
     }
   }
 
+  /// A rejected write must not look like a successful no-op. The page may
+  /// already be detaching, so only notify while there is still a live host.
+  void _notifySettingsRejected() {
+    if (!mounted || _disposed || !context.mounted) return;
+    context.showMessage(message: 'Setting not saved'.tl);
+  }
+
   Future<bool> saveSetting(
     // Keys identify the persisted target and field, not just the UI control.
     Object key,
@@ -128,13 +137,19 @@ abstract class SettingsSaveState<W extends StatefulWidget> extends State<W> {
     bool showSavedFeedback = true,
     bool requireCurrentForFeedback = false,
   }) async {
-    if (!acceptsSettingsChanges) return false;
+    if (!acceptsSettingsChanges) {
+      _notifySettingsRejected();
+      return false;
+    }
     final owner = _owner;
     final registry = _registry;
     final window = _window;
     final work = _work;
     final task = work?.start();
-    if (work != null && task == null) return false;
+    if (work != null && task == null) {
+      _notifySettingsRejected();
+      return false;
+    }
     if (!identical(owner, _owner) || !acceptsSettingsChanges) {
       task?.finish();
       return false;

@@ -27,7 +27,7 @@ class ReaderSettingsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SettingsSaveScope(
-    work: work,
+    work: null,
     child: ReaderQuickSettingsPanel(
       key: ValueKey((request.comicId, request.sourceKey)),
       comicId: request.comicId,
@@ -39,7 +39,7 @@ class ReaderSettingsPanel extends StatelessWidget {
         if (!isCurrent()) return;
         await context.to(
           () => SettingsSaveScope(
-            work: work,
+            work: null,
             child: ReaderSettings(
               comicId: request.comicId,
               comicSource: request.sourceKey,

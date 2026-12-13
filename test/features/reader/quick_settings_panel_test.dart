@@ -13,6 +13,7 @@ import 'package:venera_next/features/reader/settings_effects.dart';
 import 'package:venera_next/features/reader/settings_panel.dart';
 import 'package:venera_next/features/settings/reader.dart';
 import 'package:venera_next/features/settings/reader_presets.dart';
+import 'package:venera_next/features/settings/setting_components.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/app_data_operations.dart';
 import 'package:venera_next/foundation/appdata.dart';
@@ -22,6 +23,8 @@ import 'package:venera_next/foundation/log.dart';
 import 'package:venera_next/foundation/reader_preference_store.dart';
 import 'package:venera_next/foundation/reader_preferences.dart';
 import 'package:venera_next/foundation/reader_presets.dart';
+import 'package:venera_next/foundation/selection_operation.dart';
+import 'package:venera_next/components/window_selection_task.dart';
 
 ReaderPreferenceStore _store([String comic = 'book']) => ReaderPreferenceStore(
   settings: appdata.settings,
@@ -58,6 +61,10 @@ Future<Directory> _open(
   WidgetTester tester, {
   bool Function()? isCurrent,
   ValueChanged<String>? onChanged,
+  bool holdWork = false,
+  bool pushRoute = false,
+  SelectionTaskRegistry? registry,
+  void Function(String message)? onMessage,
 }) async {
   final root = Directory.systemTemp.createTempSync('quick-settings-');
   final oldPath = App.dataPath, oldCache = App.cachePath;
@@ -74,7 +81,10 @@ Future<Directory> _open(
   appdata.settings['readerBrightness'] = 50;
   final preview = ReaderBrightnessPreview();
   final work = ImageWork();
-  registerShowMessageHandler((_, _) {});
+  // A sidebar pushed over the reader (PopupRoute) makes the workspace observer
+  // hold the image work for exit; settings saves must survive that state.
+  if (holdWork) work.holdForExit();
+  registerShowMessageHandler((_, message) => onMessage?.call(message));
   tester.view.physicalSize = const Size(400, 700);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -90,26 +100,43 @@ Future<Directory> _open(
     Log.isMuted = muted;
     root.deleteSync(recursive: true);
   });
-  await tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
-        body: ReaderSettingsPanel(
-          request: ReaderSettingsRequest(
-            comicId: 'book',
-            sourceKey: 'local',
-            isCurrent: isCurrent ?? () => true,
-            currentMode: () => _store().read(ReaderPreferences.readerMode),
-            isDetectingLayout: () => false,
-            detectLayout: () async {},
-            applyReaderEffect: (_) {},
-          ),
-          work: work,
-          brightnessPreview: preview,
-          onChanged: onChanged ?? (_) {},
-          isCurrent: isCurrent ?? () => true,
-        ),
-      ),
+  final panelBody = ReaderSettingsPanel(
+    request: ReaderSettingsRequest(
+      comicId: 'book',
+      sourceKey: 'local',
+      isCurrent: isCurrent ?? () => true,
+      currentMode: () => _store().read(ReaderPreferences.readerMode),
+      isDetectingLayout: () => false,
+      detectLayout: () async {},
+      applyReaderEffect: (_) {},
     ),
+    work: work,
+    brightnessPreview: preview,
+    onChanged: onChanged ?? (_) {},
+    isCurrent: isCurrent ?? () => true,
+  );
+  final panel = MaterialApp(
+    home: pushRoute
+        ? Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => Scaffold(body: panelBody),
+                    ),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          )
+        : Scaffold(body: panelBody),
+  );
+  await tester.pumpWidget(
+    registry == null
+        ? panel
+        : SelectionTasksScope(registry: registry, child: panel),
   );
   await tester.pumpAndSettle();
   return root;
@@ -149,6 +176,108 @@ void main() {
     expect(slider.top, greaterThan(0));
     expect(slider.bottom, lessThan(700));
     expect(tester.getRect(find.text('All settings')).bottom, lessThan(700));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('held reader work still persists a quick setting', (
+    tester,
+  ) async {
+    final root = await _open(tester, holdWork: true);
+    final toggle = find.widgetWithText(
+      SwitchListTile,
+      'Reverse tap to turn Pages',
+    );
+    final before = tester.widget<SwitchListTile>(toggle).value;
+    final expected = !before;
+    tester.widget<SwitchListTile>(toggle).onChanged!(expected);
+    await _flush(tester, _owner(tester).waitForSettingsSave());
+    expect(_store().read(ReaderPreferences.reverseTapToTurnPages), expected);
+    expect(tester.widget<SwitchListTile>(toggle).value, expected);
+    await tester.runAsync(() => appdata.saveData(false));
+    final saved =
+        jsonDecode(File('${root.path}/appdata.json').readAsStringSync()) as Map;
+    final comic = ((saved['settings'] as Map)['comicSpecificSettings'] as Map)
+        ['book@local'] as Map;
+    expect(comic['reverseTapToTurnPages'], expected);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('held reader work still persists in all settings', (
+    tester,
+  ) async {
+    await _open(tester, holdWork: true);
+    await tester.tap(find.text('All settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderSettings), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Page animation'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ReaderSettings),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SwitchSetting), findsWidgets);
+    final setting = find.ancestor(
+      of: find.text('Page animation'),
+      matching: find.byType(SwitchSetting),
+    );
+    expect(setting, findsOneWidget);
+    final switchFinder = find.descendant(
+      of: setting,
+      matching: find.byType(Switch),
+    );
+    final before = tester.widget<Switch>(switchFinder).value;
+    final expected = !before;
+    tester.widget<Switch>(switchFinder).onChanged!(expected);
+    await _flush(
+      tester,
+      tester.state<SettingsSaveState>(setting).waitForSettingsSave(),
+    );
+    expect(_store().read(ReaderPreferences.enablePageAnimation), expected);
+    expect(tester.widget<Switch>(switchFinder).value, expected);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('rejected settings save is never silent', (tester) async {
+    final registry = SelectionTaskRegistry();
+    await registry.closeAndWait();
+    final messages = <String>[];
+    await _open(tester, registry: registry, onMessage: messages.add);
+    final owner = _owner(tester);
+    expect(owner.acceptsSettingsChanges, isFalse);
+    expect(
+      await owner.saveSetting('probe', () async => fail('save must not run')),
+      isFalse,
+    );
+    expect(messages, ['Setting not saved']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('leaving while a save is pending waits for it', (tester) async {
+    await _open(tester, pushRoute: true);
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final release = Completer<void>();
+    final exclusive = AppDataOperations.instance.run(() => release.future);
+    addTearDown(() {
+      if (!release.isCompleted) release.complete();
+    });
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(70);
+    await tester.pump();
+    final owner = _owner(tester);
+    expect(owner.savingSettings, isTrue);
+    final leaving = owner.leaveSettings();
+    await tester.pump();
+    expect(find.byType(ReaderQuickSettingsPanel), findsOneWidget);
+    release.complete();
+    await _flush(tester, Future.wait([exclusive, leaving]));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderQuickSettingsPanel), findsNothing);
+    expect(find.text('open'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
