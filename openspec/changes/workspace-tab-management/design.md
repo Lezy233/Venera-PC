@@ -98,3 +98,13 @@ Expanded(
 ## Migration Plan
 
 无数据迁移。`WorkspaceRecord` 结构不变；仅新增 UI 入口与命中层。回滚只需移除菜单项与背景层，拖动重排与持久化仍在。
+
+## 附录 A：2026-12-14 现状核查（tasks 1.1–1.3）
+
+- **重排存在既有缺陷**：`WorkspaceRecord.reorder` 是槽位语义（`oldIndex < newIndex` 时 `newIndex -= 1`），而 `WorkspaceTabStrip` 右拖调用的是 `reorder(i, i+1)`，相减后等于 `reorder(i, i)` → **右移一格是空操作**；只有左拖有效。§2.1 的右键菜单若沿用同一调用方式，会继承该缺陷。
+  - 处置：本 change 必须先统一 reorder 语义并修正两处调用，再实现菜单；否则菜单「向右移动」点了没反应，验收会直接失败。
+- 右键菜单、快捷键、可见提示：三项均确认**不存在**（`workspace_tab_strip.dart` 无 `onSecondaryTap*`，唯一 `showMenu` 在 `_AllTabsButton`）。
+- 行尾 `SizedBox(width: 96)`（仅宽度 ≥720 渲染）无任何手势；`WorkspaceWindowDragArea` 全仓零调用点（死代码）；`window_frame.dart` 在标签行存在时不包 `DragToMoveArea`，故整行目前没有窗口拖动区。
+- `workspaceTabPointerOver` 写在包住整个 `Expanded` 的 MouseRegion，唯一读者是死代码；原样启用会让空白区也 `IgnorePointer`，同时废掉拖动与将加的 `onDoubleTap`——§2.4 必须拆分阻塞条件。
+- `_Tab` 用 `InkWell(onTap: activate)`，双击只会激活（幂等），不会新建；关闭按钮仅在 `active || hover || focus` 时可点。
+- 词条 `Move left` / `Move right` / `New tab` / `Close tab` 在 zh_CN 与 zh_TW 均已存在。

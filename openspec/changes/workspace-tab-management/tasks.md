@@ -11,7 +11,7 @@
 
 ## 2. 实现
 
-- [ ] 2.1 非拖动入口：为标签增加右键菜单（`showMenu` 相对定位，参照 `_AllTabsButton._showMenu`），菜单项 `Move left` / `Move right` 复用既有词条，端点禁用；选择后调用与拖动相同的 `reorder` 回调。验收点：菜单不新增词条；索引换算与拖动一致（复用 `WorkspaceRecord.reorder`）。
+- [ ] 2.1 非拖动入口：先修正 `WorkspaceRecord.reorder` 的槽位语义与 `WorkspaceTabStrip` 右拖的 `reorder(i, i+1)` 空操作（见 design 附录 A），再为标签增加右键菜单（`showMenu` 相对定位，参照 `_AllTabsButton._showMenu`），菜单项 `Move left` / `Move right` 复用既有词条，端点禁用；选择后调用与拖动相同的 `reorder` 回调。验收点：左右拖动都能真正换位；菜单不新增词条；索引换算与拖动一致。
 - [ ] 2.2 顺序无副作用：确认 `record.reorder` 不改 `activeId`/`recent`/`routes`，`_RuntimeTab` 以 id 为键保持子树身份；不做额外的「重建标签」动作。验收点：代码层面无新增重建/重载路径。
 - [ ] 2.3 空白区背景层：`Expanded` 内改为 `Stack`（底层拖拽+双击背景，上层横向滚动标签），移除或收进背景的行尾 `SizedBox(96)`。验收点：点击标签仍被标签吸收；空白落到底层。
 - [ ] 2.4 `WorkspaceWindowDragArea` 启用并扩展：增加可选 `onDoubleTap`（`newTab`），把 `workspaceTabPointerOver` 的屏蔽范围收窄到「仅拖动」，避免悬停标签时双击失效；保留 `workspaceTabDragActive` 时的 `IgnorePointer`。验收点：死代码要么被使用、要么删除，不留未使用声明。
