@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:venera_next/design_system/breakpoints.dart';
 import 'package:venera_next/design_system/tokens.dart';
@@ -80,6 +81,7 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
   @override
   void initState() {
     super.initState();
+    registerBookshelfPreviewTriggerFocus(this, _focusNode);
     _focusNode.addListener(_syncFocus);
   }
 
@@ -128,19 +130,32 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
       return const SizedBox.shrink();
     }
     _available = true;
-    return MouseRegion(
-      onEnter: (_) => _setPointer(true),
-      onExit: (_) => _setPointer(false),
-      child: Semantics(
-        toggled: chrome!.bookshelfExpanded,
-        child: IconButton(
-          focusNode: _focusNode,
-          tooltip: 'Toggle bookshelf'.tl,
-          icon: const Icon(
-            Icons.view_sidebar_outlined,
-            size: AppSizes.shellIconSize,
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (_, event) {
+        // Only consume Escape when a preview is actually open; every other
+        // Escape semantic keeps working because the request reports false.
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.escape &&
+            dismissBookshelfPreview()) {
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: MouseRegion(
+        onEnter: (_) => _setPointer(true),
+        onExit: (_) => _setPointer(false),
+        child: Semantics(
+          toggled: chrome!.bookshelfExpanded,
+          child: IconButton(
+            focusNode: _focusNode,
+            tooltip: 'Toggle bookshelf'.tl,
+            icon: const Icon(
+              Icons.view_sidebar_outlined,
+              size: AppSizes.shellIconSize,
+            ),
+            onPressed: chrome.toggleBookshelf,
           ),
-          onPressed: chrome.toggleBookshelf,
         ),
       ),
     );

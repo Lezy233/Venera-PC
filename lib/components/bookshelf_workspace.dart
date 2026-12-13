@@ -44,13 +44,31 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   late final VoidCallback toggle = _toggle;
   bool _toolbarToggleFocused = false;
 
+  // Hover/focus preview: trigger claims are debounced into `_previewVisible`.
+  // The delay keeps a pointer sweeping across the top bar from flashing the
+  // panel, and the same-length grace period covers the gap between the switch
+  // and the panel. Both timers are cancelled in `dispose`; every callback also
+  // re-checks `mounted` so a closed preview can never call `setState`.
+  Timer? _previewShowTimer;
+  Timer? _previewHideTimer;
+  bool _previewVisible = false;
+  bool _pointerOnPreview = false;
+  bool _focusInPreview = false;
+  bool _previewSuppressed = false;
+  bool _previewPointerClaim = false;
+  FocusNode? _suppressedFocusNode;
+
   @override
   void initState() {
     super.initState();
     expanded = appdata.implicitData[preferenceKey] != false;
     toolbarToggleFocus.addListener(_syncToggleFocus);
-    bookshelfPreviewPointer.addListener(_handlePreviewTriggerChanged);
-    bookshelfPreviewFocus.addListener(_handlePreviewTriggerChanged);
+    if (widget.showToolbar) {
+      registerBookshelfPreviewTriggerFocus(this, toolbarToggleFocus);
+    }
+    registerBookshelfPreviewDismissRequest(_handleDismissPreviewRequest);
+    bookshelfPreviewPointer.addListener(_syncPreviewFromTriggers);
+    bookshelfPreviewFocus.addListener(_syncPreviewFromTriggers);
   }
 
   void _syncToggleFocus() {
@@ -60,8 +78,145 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     setBookshelfPreviewFocus(this, active: focused);
   }
 
-  void _handlePreviewTriggerChanged() {
-    if (mounted) setState(() {});
+  bool get _previewEligible =>
+      !compact && !expanded && chrome?.readerActions?.immersive != true;
+
+  bool get _triggerClaimsActive =>
+      bookshelfPreviewPointer.value || bookshelfPreviewFocus.value;
+
+  void _cancelPreviewTimers() {
+    _previewShowTimer?.cancel();
+    _previewShowTimer = null;
+    _previewHideTimer?.cancel();
+    _previewHideTimer = null;
+  }
+
+  /// Drops the visible flag and the pointer/focus region state without
+  /// scheduling a rebuild (callers either rebuild anyway or are already in
+  /// `setState`).
+  void _resetPreviewState() {
+    _cancelPreviewTimers();
+    _pointerOnPreview = false;
+    _focusInPreview = false;
+    _previewVisible = false;
+  }
+
+  void _hidePreviewNow() {
+    final wasVisible = _previewVisible;
+    _resetPreviewState();
+    if (wasVisible && mounted) setState(() {});
+  }
+
+  void _showPreviewNow() {
+    _cancelPreviewTimers();
+    if (_previewVisible || !mounted || !_previewEligible) return;
+    setState(() => _previewVisible = true);
+  }
+
+  /// Debounces trigger claims into the visible preview.
+  ///
+  /// Pointer entry waits [AppMotion.fast] so sweeping across the top bar does
+  /// not flash the panel; focus entry is immediate because keyboard intent is
+  /// explicit. Leaving every trigger starts the same-length grace period, which
+  /// the panel's own `MouseRegion` cancels when the pointer arrives (`2.4`).
+  void _syncPreviewFromTriggers() {
+    if (!mounted) return;
+    final pointerClaim = bookshelfPreviewPointer.value;
+    if (pointerClaim && !_previewPointerClaim) {
+      // A fresh hover after Escape reopens the panel; the suppression only
+      // exists to stop the focus hand-back from instantly reopening it.
+      _previewSuppressed = false;
+      _suppressedFocusNode = null;
+    }
+    _previewPointerClaim = pointerClaim;
+    if (!_previewEligible) {
+      _hidePreviewNow();
+      return;
+    }
+    if (_previewSuppressed) {
+      // The suppression only lasts while focus still sits where Escape left
+      // it; a deliberate focus move (or a fresh hover, handled above) ends it.
+      final focused = FocusManager.instance.primaryFocus;
+      if (focused == null || !identical(focused, _suppressedFocusNode)) {
+        _previewSuppressed = false;
+        _suppressedFocusNode = null;
+      } else {
+        _previewShowTimer?.cancel();
+        _previewShowTimer = null;
+        return;
+      }
+    }
+    if (bookshelfPreviewFocus.value) {
+      _showPreviewNow();
+      return;
+    }
+    if (pointerClaim) {
+      _previewHideTimer?.cancel();
+      _previewHideTimer = null;
+      if (_previewVisible || _previewShowTimer != null) return;
+      _previewShowTimer = Timer(AppMotion.fast, () {
+        _previewShowTimer = null;
+        if (!mounted || !_previewEligible || _previewSuppressed) return;
+        if (!_triggerClaimsActive) return;
+        _showPreviewNow();
+      });
+      return;
+    }
+    _previewShowTimer?.cancel();
+    _previewShowTimer = null;
+    if (_pointerOnPreview || _focusInPreview) return;
+    _schedulePreviewHide();
+  }
+
+  void _schedulePreviewHide() {
+    if (!_previewVisible || _previewHideTimer != null) return;
+    _previewHideTimer = Timer(AppMotion.fast, () {
+      _previewHideTimer = null;
+      if (!mounted) return;
+      if (_triggerClaimsActive || _pointerOnPreview || _focusInPreview) return;
+      _hidePreviewNow();
+    });
+  }
+
+  /// Escape closes the preview and hands focus back to the switch.
+  ///
+  /// The suppression flag keeps the focus hand-back from reopening the panel
+  /// immediately; it lasts while focus stays on the switch and is dropped on a
+  /// deliberate focus move or a fresh hover (`2.5`).
+  void _dismissPreview() {
+    if (!_previewVisible) return;
+    _previewSuppressed = true;
+    _suppressedFocusNode = FocusManager.instance.primaryFocus;
+    _hidePreviewNow();
+    final returned = focusBookshelfPreviewTrigger();
+    if (returned != null) _suppressedFocusNode = returned;
+  }
+
+  bool _handleDismissPreviewRequest() {
+    if (!_previewVisible) return false;
+    _dismissPreview();
+    return true;
+  }
+
+  void _handlePreviewPointerEnter() {
+    _pointerOnPreview = true;
+    _previewHideTimer?.cancel();
+    _previewHideTimer = null;
+  }
+
+  void _handlePreviewPointerExit() {
+    _pointerOnPreview = false;
+    _syncPreviewFromTriggers();
+  }
+
+  void _handlePreviewFocusChange(bool focused) {
+    _focusInPreview = focused;
+    if (focused) {
+      _previewHideTimer?.cancel();
+      _previewHideTimer = null;
+      return;
+    }
+    _syncPreviewFromTriggers();
   }
 
   @override
@@ -78,6 +233,10 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
       chrome?.setBookshelf();
       chrome = next;
     }
+    // Compact, expanded and immersive all own their own branches (`2.7`); the
+    // preview must never linger into them, and a pending debounce timer must
+    // not resurrect it afterwards.
+    if (!_previewEligible) _resetPreviewState();
     _scheduleSync();
   }
 
@@ -112,7 +271,12 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
         if (mounted && overlay) overlayFocus.requestFocus();
       });
     } else {
-      setState(() => expanded = !expanded);
+      setState(() {
+        expanded = !expanded;
+        // Clicking the switch still toggles the pinned sidebar (`2.7`); an open
+        // preview would otherwise cover the now-fixed sidebar.
+        if (expanded) _resetPreviewState();
+      });
       final value = expanded;
       final path = App.dataPath;
       unawaited(
@@ -136,9 +300,11 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
 
   @override
   void dispose() {
+    _cancelPreviewTimers();
+    registerBookshelfPreviewDismissRequest(null);
     toolbarToggleFocus.removeListener(_syncToggleFocus);
-    bookshelfPreviewPointer.removeListener(_handlePreviewTriggerChanged);
-    bookshelfPreviewFocus.removeListener(_handlePreviewTriggerChanged);
+    bookshelfPreviewPointer.removeListener(_syncPreviewFromTriggers);
+    bookshelfPreviewFocus.removeListener(_syncPreviewFromTriggers);
     clearBookshelfPreviewClaims(this);
     toolbarToggleFocus.dispose();
     chrome?.setBookshelf();
@@ -163,21 +329,25 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     );
     // Hover/focus preview for the collapsed bookshelf. Mutually exclusive with
     // the fixed sidebar (expanded) and the compact overlay (compact), so
-    // `widget.navigation` is never mounted twice.
-    final showPreview =
-        !immersive &&
-        !compact &&
-        !expanded &&
-        (bookshelfPreviewPointer.value || bookshelfPreviewFocus.value);
+    // `widget.navigation` is never mounted twice. `_previewVisible` already
+    // follows those forms, the extra conditions are a guard (`2.7`).
+    final showPreview = _previewVisible && !immersive && !compact && !expanded;
     return Focus(
       canRequestFocus: false,
       onKeyEvent: (_, event) {
-        if (compact &&
-            overlay &&
-            event is KeyDownEvent &&
+        if (event is KeyDownEvent &&
             event.logicalKey == LogicalKeyboardKey.escape) {
-          _closeOverlay();
-          return KeyEventResult.handled;
+          if (compact && overlay) {
+            _closeOverlay();
+            return KeyEventResult.handled;
+          }
+          // Escape belongs to the preview only while it is visible; other
+          // global Escape semantics (dialogs, overlays) never reach this node
+          // because their focus lives above this subtree.
+          if (_previewVisible) {
+            _dismissPreview();
+            return KeyEventResult.handled;
+          }
         }
         return KeyEventResult.ignored;
       },
@@ -329,30 +499,45 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
               // trigger closes it). FocusTraversalGroup stays inside the
               // Positioned and outside the Material so Tab order covers the
               // preview's Search entry and navigation items.
+              //
+              // The panel keeps the preview alive while the pointer or focus
+              // is inside it, and any completed click (Search/navigation) both
+              // runs the shared entry's own callback and closes the preview.
               Positioned(
                 key: const ValueKey('bookshelf-hover-preview'),
                 left: 0,
                 top: 0,
                 bottom: 0,
                 width: width,
-                child: FocusTraversalGroup(
-                  policy: ReadingOrderTraversalPolicy(),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      boxShadow: AppShadows.floating(scheme),
-                    ),
-                    child: Material(
-                      color: scheme.shellSurface,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            right: BorderSide(
-                              color: scheme.shellBorder,
-                              width: AppSizes.hairline,
+                child: MouseRegion(
+                  onEnter: (_) => _handlePreviewPointerEnter(),
+                  onExit: (_) => _handlePreviewPointerExit(),
+                  child: Focus(
+                    canRequestFocus: false,
+                    onFocusChange: _handlePreviewFocusChange,
+                    child: BookshelfPreviewActivationDismiss(
+                      onActivated: _hidePreviewNow,
+                      child: FocusTraversalGroup(
+                        policy: ReadingOrderTraversalPolicy(),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            boxShadow: AppShadows.floating(scheme),
+                          ),
+                          child: Material(
+                            color: scheme.shellSurface,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  right: BorderSide(
+                                    color: scheme.shellBorder,
+                                    width: AppSizes.hairline,
+                                  ),
+                                ),
+                              ),
+                              child: widget.navigation,
                             ),
                           ),
                         ),
-                        child: widget.navigation,
                       ),
                     ),
                   ),
