@@ -6,6 +6,7 @@ import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/routing/app_navigation.dart';
 
+import 'bookshelf_preview.dart';
 import 'desktop_chrome.dart';
 
 class DesktopLayoutControls extends StatelessWidget {
@@ -61,21 +62,86 @@ class DesktopLayoutControls extends StatelessWidget {
   }
 }
 
-class DesktopBookshelfToggle extends StatelessWidget {
+class DesktopBookshelfToggle extends StatefulWidget {
   const DesktopBookshelfToggle({super.key});
+
+  @override
+  State<DesktopBookshelfToggle> createState() => _DesktopBookshelfToggleState();
+}
+
+class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
+  final FocusNode _focusNode = FocusNode(
+    debugLabel: 'bookshelf top bar toggle',
+  );
+  bool _available = true;
+  bool _pointerActive = false;
+  bool _focusActive = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_syncFocus);
+  }
+
+  void _syncFocus() {
+    final active = _focusNode.hasFocus;
+    if (active == _focusActive) return;
+    _focusActive = active;
+    setBookshelfPreviewFocus(this, active: active);
+  }
+
+  void _setPointer(bool active) {
+    if (active == _pointerActive) return;
+    _pointerActive = active;
+    setBookshelfPreviewPointer(this, active: active);
+  }
+
+  // `chrome.setBookshelf()` without arguments unregisters the toggle for a
+  // frame, which removes the MouseRegion without delivering `onExit`. Release
+  // the claims after the frame so a stationary pointer cannot strand the
+  // preview open.
+  void _releaseWhenStillUnavailable() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _available) return;
+      clearBookshelfPreviewClaims(this);
+    });
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_syncFocus);
+    clearBookshelfPreviewClaims(this);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final chrome = DesktopChromeScope.maybeOf(context);
-    if (chrome?.bookshelfAvailable != true) return const SizedBox.shrink();
-    return Semantics(
-      toggled: chrome!.bookshelfExpanded,
-      child: IconButton(
-        tooltip: 'Toggle bookshelf'.tl,
-        icon: const Icon(
-          Icons.view_sidebar_outlined,
-          size: AppSizes.shellIconSize,
+    if (chrome?.bookshelfAvailable != true) {
+      if (_available || _pointerActive || _focusActive) {
+        _available = false;
+        _pointerActive = false;
+        _focusActive = false;
+        _releaseWhenStillUnavailable();
+      }
+      return const SizedBox.shrink();
+    }
+    _available = true;
+    return MouseRegion(
+      onEnter: (_) => _setPointer(true),
+      onExit: (_) => _setPointer(false),
+      child: Semantics(
+        toggled: chrome!.bookshelfExpanded,
+        child: IconButton(
+          focusNode: _focusNode,
+          tooltip: 'Toggle bookshelf'.tl,
+          icon: const Icon(
+            Icons.view_sidebar_outlined,
+            size: AppSizes.shellIconSize,
+          ),
+          onPressed: chrome.toggleBookshelf,
         ),
-        onPressed: chrome.toggleBookshelf,
       ),
     );
   }

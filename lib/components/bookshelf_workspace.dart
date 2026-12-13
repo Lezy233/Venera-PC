@@ -10,6 +10,7 @@ import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'desktop_chrome.dart';
 import 'desktop_top_bar.dart';
+import 'bookshelf_preview.dart';
 
 /// Keeps the navigator at a fixed position in the tree across width changes.
 /// Compact overlay state never becomes the user's wide-window preference.
@@ -38,13 +39,29 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   bool compact = false;
   DesktopChromeController? chrome;
   final overlayFocus = FocusScopeNode(debugLabel: 'bookshelf overlay');
+  final toolbarToggleFocus = FocusNode(debugLabel: 'bookshelf toolbar toggle');
   FocusNode? returnFocus;
   late final VoidCallback toggle = _toggle;
+  bool _toolbarToggleFocused = false;
 
   @override
   void initState() {
     super.initState();
     expanded = appdata.implicitData[preferenceKey] != false;
+    toolbarToggleFocus.addListener(_syncToggleFocus);
+    bookshelfPreviewPointer.addListener(_handlePreviewTriggerChanged);
+    bookshelfPreviewFocus.addListener(_handlePreviewTriggerChanged);
+  }
+
+  void _syncToggleFocus() {
+    final focused = toolbarToggleFocus.hasFocus;
+    if (focused == _toolbarToggleFocused) return;
+    _toolbarToggleFocused = focused;
+    setBookshelfPreviewFocus(this, active: focused);
+  }
+
+  void _handlePreviewTriggerChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -119,6 +136,11 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
 
   @override
   void dispose() {
+    toolbarToggleFocus.removeListener(_syncToggleFocus);
+    bookshelfPreviewPointer.removeListener(_handlePreviewTriggerChanged);
+    bookshelfPreviewFocus.removeListener(_handlePreviewTriggerChanged);
+    clearBookshelfPreviewClaims(this);
+    toolbarToggleFocus.dispose();
     chrome?.setBookshelf();
     overlayFocus.dispose();
     super.dispose();
@@ -139,6 +161,14 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
       AppSizes.bookshelfWidth,
       MediaQuery.sizeOf(context).width - AppSizes.navItemSize,
     );
+    // Hover/focus preview for the collapsed bookshelf. Mutually exclusive with
+    // the fixed sidebar (expanded) and the compact overlay (compact), so
+    // `widget.navigation` is never mounted twice.
+    final showPreview =
+        !immersive &&
+        !compact &&
+        !expanded &&
+        (bookshelfPreviewPointer.value || bookshelfPreviewFocus.value);
     return Focus(
       canRequestFocus: false,
       onKeyEvent: (_, event) {
@@ -181,10 +211,23 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
                             children: [
                               Semantics(
                                 toggled: compact ? overlay : expanded,
-                                child: IconButton(
-                                  tooltip: 'Toggle bookshelf'.tl,
-                                  onPressed: _toggle,
-                                  icon: const Icon(Icons.view_sidebar_outlined),
+                                child: MouseRegion(
+                                  onEnter: (_) => setBookshelfPreviewPointer(
+                                    this,
+                                    active: true,
+                                  ),
+                                  onExit: (_) => setBookshelfPreviewPointer(
+                                    this,
+                                    active: false,
+                                  ),
+                                  child: IconButton(
+                                    focusNode: toolbarToggleFocus,
+                                    tooltip: 'Toggle bookshelf'.tl,
+                                    onPressed: _toggle,
+                                    icon: const Icon(
+                                      Icons.view_sidebar_outlined,
+                                    ),
+                                  ),
                                 ),
                               ),
                               if (chrome != null) ...[
@@ -276,6 +319,41 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
                         ),
                       ),
                       child: widget.navigation,
+                    ),
+                  ),
+                ),
+              ),
+            if (showPreview)
+              // Floating preview: overlays the content without shifting it and
+              // deliberately has no ModalBarrier (the pointer leaving the
+              // trigger closes it). FocusTraversalGroup stays inside the
+              // Positioned and outside the Material so Tab order covers the
+              // preview's Search entry and navigation items.
+              Positioned(
+                key: const ValueKey('bookshelf-hover-preview'),
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: width,
+                child: FocusTraversalGroup(
+                  policy: ReadingOrderTraversalPolicy(),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      boxShadow: AppShadows.floating(scheme),
+                    ),
+                    child: Material(
+                      color: scheme.shellSurface,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border(
+                            right: BorderSide(
+                              color: scheme.shellBorder,
+                              width: AppSizes.hairline,
+                            ),
+                          ),
+                        ),
+                        child: widget.navigation,
+                      ),
                     ),
                   ),
                 ),
