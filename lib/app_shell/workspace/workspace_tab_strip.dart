@@ -391,30 +391,45 @@ class _ReorderableTabState extends State<_ReorderableTab> {
     }
   }
 
+  void _beginDrag(Offset globalPosition) {
+    dragging = true;
+    lastX = globalPosition.dx;
+    workspaceTabDragActive.value = true;
+    setState(() {});
+  }
+
+  void _moveDrag(Offset globalPosition) {
+    final delta = globalPosition.dx - lastX;
+    if (delta > 72 && widget.index < widget.maxIndex) {
+      widget.reorder(widget.index, widget.index + 1);
+      lastX = globalPosition.dx;
+    } else if (delta < -72 && widget.index > 0) {
+      widget.reorder(widget.index, widget.index - 1);
+      lastX = globalPosition.dx;
+    }
+  }
+
+  void _endDrag() {
+    if (!dragging) return;
+    dragging = false;
+    workspaceTabDragActive.value = false;
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) => GestureDetector(
     onSecondaryTapUp: (_) => _showMenu(),
-    onLongPressStart: (details) {
-      dragging = true;
-      lastX = details.globalPosition.dx;
-      workspaceTabDragActive.value = true;
-      setState(() {});
-    },
-    onLongPressMoveUpdate: (details) {
-      final delta = details.globalPosition.dx - lastX;
-      if (delta > 72 && widget.index < widget.maxIndex) {
-        widget.reorder(widget.index, widget.index + 1);
-        lastX = details.globalPosition.dx;
-      } else if (delta < -72 && widget.index > 0) {
-        widget.reorder(widget.index, widget.index - 1);
-        lastX = details.globalPosition.dx;
-      }
-    },
-    onLongPressEnd: (_) {
-      dragging = false;
-      workspaceTabDragActive.value = false;
-      setState(() {});
-    },
+    // Desktop pointers start reordering as soon as the drag clears the slop:
+    // waiting for a long press loses the gesture to the window's own title-bar
+    // drag on macOS, which is exactly the reported "dragging a tab moves the
+    // window" behaviour.
+    onHorizontalDragStart: (details) => _beginDrag(details.globalPosition),
+    onHorizontalDragUpdate: (details) => _moveDrag(details.globalPosition),
+    onHorizontalDragEnd: (_) => _endDrag(),
+    onHorizontalDragCancel: _endDrag,
+    onLongPressStart: (details) => _beginDrag(details.globalPosition),
+    onLongPressMoveUpdate: (details) => _moveDrag(details.globalPosition),
+    onLongPressEnd: (_) => _endDrag(),
     child: AnimatedOpacity(
       opacity: dragging ? .55 : 1,
       duration: AppMotion.fast,
