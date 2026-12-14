@@ -129,4 +129,59 @@ void main() {
     expect(order(record), ['One', 'Two', 'Three']);
     expect(workspaceTabDragActive.value, isFalse);
   });
+
+  Future<void> dragTab(
+    WidgetTester tester,
+    WorkspaceRecord record,
+    int index,
+    double dx,
+  ) async {
+    final gesture = await tester.startGesture(
+      tester.getCenter(tabFor(record, index)),
+    );
+    await tester.pump();
+    expect(workspaceTabDragActive.value, isTrue);
+    const steps = 10;
+    for (var step = 0; step < steps; step++) {
+      await gesture.moveBy(Offset(dx / steps, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(workspaceTabDragActive.value, isFalse);
+  }
+
+  testWidgets('drag right swaps adjacent tabs and keeps the active tab', (
+    tester,
+  ) async {
+    final record = await pumpStrip(tester, ['One', 'Two', 'Three']);
+    final activeId = record.activeId;
+
+    await dragTab(tester, record, 0, 240);
+    expect(order(record), ['Two', 'One', 'Three']);
+    expect(record.activeId, activeId);
+  });
+
+  testWidgets('drag left swaps adjacent tabs and keeps the active tab', (
+    tester,
+  ) async {
+    final record = await pumpStrip(tester, ['One', 'Two', 'Three']);
+    final activeId = record.activeId;
+
+    await dragTab(tester, record, 2, -240);
+    expect(order(record), ['One', 'Three', 'Two']);
+    expect(record.activeId, activeId);
+  });
+
+  testWidgets('drag across multiple tabs lands at the final position', (
+    tester,
+  ) async {
+    final record = await pumpStrip(tester, ['One', 'Two', 'Three']);
+    final activeId = record.activeId;
+
+    await dragTab(tester, record, 0, 600);
+    expect(order(record), ['Two', 'Three', 'One']);
+    expect(record.activeId, activeId);
+  });
 }

@@ -414,6 +414,10 @@ void main() {
           await tester.sendKeyEvent(LogicalKeyboardKey.escape);
           await tester.pumpAndSettle();
         }
+        // ReorderableListView.builder builds tabs lazily, so the trailing tab
+        // must be inside the build window before it can be looked up.
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pumpAndSettle();
         final longTab = tabFor(created.last);
         // The merged top bar gives the tab viewport less width than the former
         // full-width row, so scroll the real tab into view and hover a point

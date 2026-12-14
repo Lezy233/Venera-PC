@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/translations.dart';
@@ -138,57 +139,76 @@ class WorkspaceTabStrip extends StatelessWidget {
                           onDoubleTap: newTab,
                           child: const SizedBox.expand(),
                         ),
-                        // Foreground layer: only the tabs themselves (and the
-                        // trailing append drop target) are hit-testable, so
-                        // blank space falls through to the layer below. The
-                        // hover region wraps the tab row, not the viewport:
-                        // an opaque region over the viewport would swallow the
-                        // background's blank-area taps.
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          hitTestBehavior: HitTestBehavior.deferToChild,
+                        // Foreground layer: the framework reorderable list
+                        // wraps the tabs themselves (and the trailing append
+                        // drop target), so blank space falls through to the
+                        // layer below. Shrink-wrapping keeps the list and its
+                        // hover region as wide as their content instead of the
+                        // whole viewport; an opaque region over the viewport
+                        // would swallow the background's blank-area taps.
+                        Align(
+                          alignment: Alignment.centerLeft,
                           child: MouseRegion(
                             onEnter: (_) =>
                                 workspaceTabPointerOver.value = true,
                             onExit: (_) =>
                                 workspaceTabPointerOver.value = false,
-                            child: Row(
-                              children: [
-                                for (
-                                  var index = 0;
-                                  index < record.tabs.length;
-                                  index++
-                                )
-                                  _ComicDropTarget(
+                            child: ReorderableListView.builder(
+                              shrinkWrap: true,
+                              scrollDirection: Axis.horizontal,
+                              buildDefaultDragHandles: false,
+                              padding: EdgeInsets.zero,
+                              itemCount: record.tabs.length,
+                              footer: _ComicDropTarget(
+                                index: record.tabs.length,
+                                openBackgroundAt: openBackgroundAt,
+                                child: const SizedBox(width: 8),
+                              ),
+                              // ignore: deprecated_member_use
+                              onReorder: (oldIndex, newIndex) {
+                                final target = newIndex > oldIndex
+                                    ? newIndex - 1
+                                    : newIndex;
+                                reorder(oldIndex, target);
+                              },
+                              itemBuilder: (context, index) {
+                                final tab = record.tabs[index];
+                                return Listener(
+                                  key: ValueKey(tab.id),
+                                  onPointerDown: (event) {
+                                    if (event.buttons & kPrimaryButton == 0) {
+                                      return;
+                                    }
+                                    workspaceTabDragActive.value = true;
+                                  },
+                                  onPointerUp: (_) =>
+                                      workspaceTabDragActive.value = false,
+                                  onPointerCancel: (_) =>
+                                      workspaceTabDragActive.value = false,
+                                  child: _ComicDropTarget(
                                     index: index,
                                     openBackgroundAt: openBackgroundAt,
-                                    child: _ReorderableTab(
-                                      key: ValueKey(record.tabs[index].id),
+                                    child: ReorderableDragStartListener(
                                       index: index,
-                                      maxIndex: record.tabs.length - 1,
-                                      reorder: reorder,
                                       child: _Tab(
-                                        title: workspaceTitle(
-                                          record.tabs[index].current,
-                                        ),
-                                        active:
-                                            record.activeId ==
-                                            record.tabs[index].id,
-                                        activate: () =>
-                                            activate(record.tabs[index].id),
-                                        close: () =>
-                                            close(record.tabs[index].id),
+                                        title: workspaceTitle(tab.current),
+                                        active: record.activeId == tab.id,
+                                        activate: () => activate(tab.id),
+                                        close: () => close(tab.id),
                                         scale: scale,
                                         inline: inline,
+                                        onSecondaryTap: (anchor) =>
+                                            _showTabMenu(
+                                              anchor,
+                                              index: index,
+                                              maxIndex: record.tabs.length - 1,
+                                              reorder: reorder,
+                                            ),
                                       ),
                                     ),
                                   ),
-                                _ComicDropTarget(
-                                  index: record.tabs.length,
-                                  openBackgroundAt: openBackgroundAt,
-                                  child: const SizedBox(width: 8),
-                                ),
-                              ],
+                                );
+                              },
                             ),
                           ),
                         ),
@@ -338,104 +358,42 @@ class _ComicDropTarget extends StatelessWidget {
   );
 }
 
-class _ReorderableTab extends StatefulWidget {
-  const _ReorderableTab({
-    super.key,
-    required this.index,
-    required this.maxIndex,
-    required this.reorder,
-    required this.child,
-  });
-  final int index;
-  final int maxIndex;
-  final void Function(int, int) reorder;
-  final Widget child;
-  @override
-  State<_ReorderableTab> createState() => _ReorderableTabState();
-}
-
 enum _TabMenuAction { moveLeft, moveRight }
 
-class _ReorderableTabState extends State<_ReorderableTab> {
-  bool dragging = false;
-  double lastX = 0;
-
-  /// Right-click entry point for reordering. It calls the same [reorder]
-  /// callback as the long-press drag and never touches the drag notifier.
-  Future<void> _showMenu() async {
-    final anchor = _menuAnchor(context);
-    if (anchor == null) return;
-    final selected = await showMenu<_TabMenuAction>(
-      context: anchor.context,
-      position: anchor.position,
-      items: [
-        PopupMenuItem(
-          value: _TabMenuAction.moveLeft,
-          enabled: widget.index > 0,
-          child: Text('Move left'.tl),
-        ),
-        PopupMenuItem(
-          value: _TabMenuAction.moveRight,
-          enabled: widget.index < widget.maxIndex,
-          child: Text('Move right'.tl),
-        ),
-      ],
-    );
-    switch (selected) {
-      case _TabMenuAction.moveLeft:
-        widget.reorder(widget.index, widget.index - 1);
-      case _TabMenuAction.moveRight:
-        widget.reorder(widget.index, widget.index + 1);
-      case null:
-        break;
-    }
-  }
-
-  void _beginDrag(Offset globalPosition) {
-    dragging = true;
-    lastX = globalPosition.dx;
-    workspaceTabDragActive.value = true;
-    setState(() {});
-  }
-
-  void _moveDrag(Offset globalPosition) {
-    final delta = globalPosition.dx - lastX;
-    if (delta > 72 && widget.index < widget.maxIndex) {
-      widget.reorder(widget.index, widget.index + 1);
-      lastX = globalPosition.dx;
-    } else if (delta < -72 && widget.index > 0) {
-      widget.reorder(widget.index, widget.index - 1);
-      lastX = globalPosition.dx;
-    }
-  }
-
-  void _endDrag() {
-    if (!dragging) return;
-    dragging = false;
-    workspaceTabDragActive.value = false;
-    setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onSecondaryTapUp: (_) => _showMenu(),
-    // Desktop pointers start reordering as soon as the drag clears the slop:
-    // waiting for a long press loses the gesture to the window's own title-bar
-    // drag on macOS, which is exactly the reported "dragging a tab moves the
-    // window" behaviour.
-    onHorizontalDragStart: (details) => _beginDrag(details.globalPosition),
-    onHorizontalDragUpdate: (details) => _moveDrag(details.globalPosition),
-    onHorizontalDragEnd: (_) => _endDrag(),
-    onHorizontalDragCancel: _endDrag,
-    onLongPressStart: (details) => _beginDrag(details.globalPosition),
-    onLongPressMoveUpdate: (details) => _moveDrag(details.globalPosition),
-    onLongPressEnd: (_) => _endDrag(),
-    child: AnimatedOpacity(
-      opacity: dragging ? .55 : 1,
-      duration: AppMotion.fast,
-      child: widget.child,
-    ),
+/// Right-click entry point for reordering. It calls the same [reorder]
+/// callback as the framework drag and never touches the drag notifier.
+Future<void> _showTabMenu(
+  BuildContext anchorContext, {
+  required int index,
+  required int maxIndex,
+  required void Function(int oldIndex, int newIndex) reorder,
+}) async {
+  final anchor = _menuAnchor(anchorContext);
+  if (anchor == null) return;
+  final selected = await showMenu<_TabMenuAction>(
+    context: anchor.context,
+    position: anchor.position,
+    items: [
+      PopupMenuItem(
+        value: _TabMenuAction.moveLeft,
+        enabled: index > 0,
+        child: Text('Move left'.tl),
+      ),
+      PopupMenuItem(
+        value: _TabMenuAction.moveRight,
+        enabled: index < maxIndex,
+        child: Text('Move right'.tl),
+      ),
+    ],
   );
+  switch (selected) {
+    case _TabMenuAction.moveLeft:
+      reorder(index, index - 1);
+    case _TabMenuAction.moveRight:
+      reorder(index, index + 1);
+    case null:
+      break;
+  }
 }
 
 class _Tab extends StatefulWidget {
@@ -446,12 +404,14 @@ class _Tab extends StatefulWidget {
     required this.close,
     required this.scale,
     required this.inline,
+    this.onSecondaryTap,
   });
   final String title;
   final bool active;
   final VoidCallback activate, close;
   final double scale;
   final bool inline;
+  final void Function(BuildContext anchor)? onSecondaryTap;
   @override
   State<_Tab> createState() => _TabState();
 }
@@ -462,68 +422,72 @@ class _TabState extends State<_Tab> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final showClose = widget.active || hover || focus;
-    return MouseRegion(
-      onEnter: (_) => setState(() => hover = true),
-      onExit: (_) => setState(() => hover = false),
-      child: Focus(
-        onFocusChange: (value) => setState(() => focus = value),
-        child: Semantics(
-          selected: widget.active,
-          button: true,
-          label: widget.title,
-          child: Tooltip(
-            message: widget.title,
-            waitDuration: AppMotion.tooltipWait,
-            child: Material(
-              color: widget.active
-                  ? scheme.accentContainer.withValues(alpha: .55)
-                  : scheme.shellSurface,
-              child: Container(
-                decoration: BoxDecoration(
-                  border: Border(
-                    right: BorderSide(
-                      color: scheme.outlineVariant.withValues(alpha: .45),
-                      width: AppSizes.hairline,
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapUp: (_) => widget.onSecondaryTap?.call(context),
+      child: MouseRegion(
+        onEnter: (_) => setState(() => hover = true),
+        onExit: (_) => setState(() => hover = false),
+        child: Focus(
+          onFocusChange: (value) => setState(() => focus = value),
+          child: Semantics(
+            selected: widget.active,
+            button: true,
+            label: widget.title,
+            child: Tooltip(
+              message: widget.title,
+              waitDuration: AppMotion.tooltipWait,
+              child: Material(
+                color: widget.active
+                    ? scheme.accentContainer.withValues(alpha: .55)
+                    : scheme.shellSurface,
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      right: BorderSide(
+                        color: scheme.outlineVariant.withValues(alpha: .45),
+                        width: AppSizes.hairline,
+                      ),
                     ),
                   ),
-                ),
-                child: InkWell(
-                  onTap: widget.activate,
-                  child: SizedBox(
-                    width: AppSizes.workspaceTabWidth * widget.scale,
-                    child: Row(
-                      children: [
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Text(
-                            widget.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                  child: InkWell(
+                    onTap: widget.activate,
+                    child: SizedBox(
+                      width: AppSizes.workspaceTabWidth * widget.scale,
+                      child: Row(
+                        children: [
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Text(
+                              widget.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                        ExcludeSemantics(
-                          excluding: !showClose,
-                          child: IgnorePointer(
-                            ignoring: !showClose,
-                            child: Opacity(
-                              opacity: showClose ? 1 : 0,
-                              child: SizedBox.square(
-                                dimension: widget.inline
-                                    ? AppSizes.titleBarHeight
-                                    : AppSizes.workspaceTabHeight,
-                                child: IconButton(
-                                  tooltip: 'Close tab'.tl,
-                                  onPressed: showClose ? widget.close : null,
-                                  icon: const Icon(
-                                    Icons.close,
-                                    size: AppSizes.shellIconSize,
+                          ExcludeSemantics(
+                            excluding: !showClose,
+                            child: IgnorePointer(
+                              ignoring: !showClose,
+                              child: Opacity(
+                                opacity: showClose ? 1 : 0,
+                                child: SizedBox.square(
+                                  dimension: widget.inline
+                                      ? AppSizes.titleBarHeight
+                                      : AppSizes.workspaceTabHeight,
+                                  child: IconButton(
+                                    tooltip: 'Close tab'.tl,
+                                    onPressed: showClose ? widget.close : null,
+                                    icon: const Icon(
+                                      Icons.close,
+                                      size: AppSizes.shellIconSize,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
