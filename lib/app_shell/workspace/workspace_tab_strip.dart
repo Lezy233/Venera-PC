@@ -7,10 +7,6 @@ import 'package:venera_next/routing/app_navigation.dart';
 import 'package:venera_next/components/workspace_comic_drag.dart';
 import 'package:window_manager/window_manager.dart';
 
-/// TEMP-PROBE: when true, the blank-area window drag is disabled entirely.
-/// Lets us tell "our own pan moves the window" apart from "macOS moves it".
-const _kDisableWindowDragProbe = true;
-
 final workspaceTabDragActive = ValueNotifier<bool>(false);
 final workspaceTabPointerOver = ValueNotifier<bool>(false);
 
@@ -35,9 +31,6 @@ class WorkspaceWindowDragArea extends StatelessWidget {
     ]),
     builder: (context, child) {
       if (workspaceTabDragActive.value) {
-        return IgnorePointer(child: child);
-      }
-      if (_kDisableWindowDragProbe) {
         return IgnorePointer(child: child);
       }
       return GestureDetector(
@@ -186,11 +179,6 @@ class WorkspaceTabStrip extends StatelessWidget {
                                     if (event.buttons & kPrimaryButton == 0) {
                                       return;
                                     }
-                                    // TEMP-PROBE: tells us whether the OS let the
-                                    // press reach Flutter at all.
-                                    debugPrint(
-                                      '[tab-drag] pointer down at ${event.position}',
-                                    );
                                     workspaceTabDragActive.value = true;
                                   },
                                   onPointerUp: (_) =>
