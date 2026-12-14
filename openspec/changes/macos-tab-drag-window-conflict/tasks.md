@@ -20,3 +20,12 @@
 - [ ] 4.1 macOS：按住标签拖动 → 只重排、窗口不动。
 - [ ] 4.2 macOS：空白处拖动 → 窗口移动；双击空白 → 新建标签（回归）。
 - [ ] 4.3 Linux：长按拖动仍可用（回归）。
+
+## 5. 复验失败后的追加调查（2026-12-14）
+
+owner 在 macOS 复验：**拖动标签时窗口依然移动**，说明 `isMovableByWindowBackground = false` 未生效或被覆盖。
+
+- [ ] 5.1 排查覆盖点：`windowManager.setTitleBarStyle(TitleBarStyle.hidden)` 在 `waitUntilReadyToShow` 之后执行，插件可能在此把 `isMovableByWindowBackground` 设回 true；`awakeFromNib` 里的赋值早于它。
+- [ ] 5.2 备选方案：在 Dart 侧 `setTitleBarStyle` 之后再通过原生通道补一次 `isMovableByWindowBackground = false`（需要加一个最小 MethodChannel，或改用窗口子类在 `setStyleMask` 后重设）。
+- [ ] 5.3 若原生始终不可控：改为在标签上显式吞掉 `mouseDown`（`GestureDetector` 已做，需确认事件确实到达 Flutter；若事件根本没到，则问题在原生层，无法用 Dart 解决）。
+- [ ] 5.4 诊断证据：请在 macOS 上确认拖动标签时「标签栏是否滚动」「窗口是否移动」「是否有拖动浮层」，三种现象指向不同的层。
