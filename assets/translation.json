@@ -1135,7 +1135,16 @@
     "Restore last tabs": "恢复上次标签",
     "Applies on the next launch. Your current tabs stay open.": "下次启动时生效，当前标签保持打开。",
     "No saved workspace. Opened favorites.": "没有已保存的工作区，已打开收藏首页。",
-    "Search source unavailable: @source": "搜索来源不可用：@source"
+    "Search source unavailable: @source": "搜索来源不可用：@source",
+    "Author title blacklist": "作者解析黑名单",
+    "Read-only built-in terms used when deriving an author from a title.": "解析标题作者时使用的内置词条（只读）。",
+    "Built-in": "内置",
+    "No custom entries": "暂无自定义词条",
+    "Add to blacklist": "添加到黑名单",
+    "Term": "词条",
+    "Enter a term": "请输入词条",
+    "Term already exists": "词条已存在",
+    "Restore defaults": "恢复默认"
   },
   "zh_TW": {
     "Enter immersive reading": "進入沉浸閱讀",
@@ -2272,6 +2281,15 @@
     "Restore last tabs": "還原上次分頁",
     "Applies on the next launch. Your current tabs stay open.": "下次啟動時生效，目前分頁保持開啟。",
     "No saved workspace. Opened favorites.": "沒有已儲存的工作區，已開啟收藏首頁。",
-    "Search source unavailable: @source": "搜尋來源無法使用：@source"
+    "Search source unavailable: @source": "搜尋來源無法使用：@source",
+    "Author title blacklist": "作者解析黑名單",
+    "Read-only built-in terms used when deriving an author from a title.": "解析標題作者時使用的內建詞條（唯讀）。",
+    "Built-in": "內建",
+    "No custom entries": "暫無自訂詞條",
+    "Add to blacklist": "加入黑名單",
+    "Term": "詞條",
+    "Enter a term": "請輸入詞條",
+    "Term already exists": "詞條已存在",
+    "Restore defaults": "恢復預設"
   }
 }

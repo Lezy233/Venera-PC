@@ -41,6 +41,13 @@ final class NullableStringPreference extends Preference<String?> {
   String? normalize(Object? value) => value is String ? value : null;
 }
 
+/// Normalizes a title-metadata blacklist term for case/whitespace-insensitive
+/// whole-word comparison. Full-width and half-width spaces are both removed.
+final RegExp _metadataWhitespace = RegExp(r'[\s\u3000]+');
+
+String normalizeAuthorMetadataTerm(String value) =>
+    value.toLowerCase().replaceAll(_metadataWhitespace, '');
+
 /// Reading produces an immutable view without rewriting the stored list.
 /// Unknown string identifiers, order, duplicates and empty markers survive.
 final class StringListPreference extends Preference<List<String>> {
@@ -51,6 +58,26 @@ final class StringListPreference extends Preference<List<String>> {
   List<String> normalize(Object? value) => List<String>.unmodifiable(
     value is List ? value.whereType<String>() : const <String>[],
   );
+}
+
+/// A string list whose entries are normalized and deduplicated before saving.
+final class NormalizedStringListPreference extends Preference<List<String>> {
+  const NormalizedStringListPreference(String key, this.normalizeEntry)
+    : super(key, const []);
+  final String Function(String) normalizeEntry;
+  @override
+  Object get storageDefault => <String>[];
+  @override
+  List<String> normalize(Object? value) {
+    final entries = <String>{};
+    if (value is List) {
+      for (final entry in value.whereType<String>()) {
+        final normalized = normalizeEntry(entry);
+        if (normalized.isNotEmpty) entries.add(normalized);
+      }
+    }
+    return List<String>.unmodifiable(entries);
+  }
 }
 
 /// Null means not configured; an empty list is an explicit empty selection.

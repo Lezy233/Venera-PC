@@ -1,6 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/features/comic_source/comic_source_api.dart';
 import 'package:venera_next/features/comic_source/source_author_rules.dart';
+import 'package:venera_next/foundation/appdata.dart';
+import 'package:venera_next/foundation/application_preferences.dart';
+import 'package:venera_next/foundation/global_preference_store.dart';
+import 'package:venera_next/foundation/reader_preference_settings.dart';
+
+class _Settings implements ReaderPreferenceSettings {
+  final values = <String, Object?>{};
+  @override
+  Object? operator [](String key) => values[key];
+  @override
+  void operator []=(String key, Object? value) => values[key] = value;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 /// Real `wnacg` (紳士漫畫) titles, sampled from
 /// `https://www.wnacg.site/` and `/albums-index-page-{2,3,5}.html` on
@@ -93,6 +107,100 @@ void main() {
       ]) {
         expect(authorFromWnacgTitle('[$group] タイトル'), isNull, reason: group);
       }
+    });
+
+    test('user blacklist skips the first leading bracket group', () {
+      expect(
+        authorFromWnacgTitle(
+          '[遊戲CG][NEKOPARA After][有碼]',
+          userBlacklist: const ['遊戲cg'],
+        ),
+        'NEKOPARA After',
+      );
+    });
+  });
+
+  group('user metadata blacklist', () {
+    final key = AuthorPreferences.titleBlacklist.key;
+
+    test('stored blacklist takes effect immediately and removal restores', () {
+      final previous = appdata.settings[key];
+      addTearDown(() => appdata.settings[key] = previous);
+      const title = '[發布組][NEKOPARA After][有碼]';
+      appdata.settings[key] = <String>[];
+      expect(authorFromWnacgTitle(title), '發布組');
+
+      appdata.settings[key] = <String>['發布組'];
+      expect(authorFromWnacgTitle(title), 'NEKOPARA After');
+
+      appdata.settings[key] = <String>[];
+      expect(authorFromWnacgTitle(title), '發布組');
+    });
+
+    test('requested sample resolves to the work name via user blacklist', () {
+      final previous = appdata.settings[key];
+      addTearDown(() => appdata.settings[key] = previous);
+      appdata.settings[key] = <String>['遊戲cg'];
+      expect(
+        authorFromWnacgTitle('[遊戲CG][NEKOPARA After][有碼]'),
+        'NEKOPARA After',
+      );
+    });
+
+    test('empty user blacklist falls back to built-in behavior', () {
+      final previous = appdata.settings[key];
+      addTearDown(() => appdata.settings[key] = previous);
+      appdata.settings[key] = <String>[];
+      expect(authorFromWnacgTitle('[云呑めお] 魅恶ちる先生の诱惑'), '云呑めお');
+      expect(authorFromWnacgTitle('[有碼] NEKOPARA After'), isNull);
+      expect(
+        authorFromWnacgTitle('[遊戲CG][NEKOPARA After][有碼]'),
+        'NEKOPARA After',
+      );
+    });
+
+    test('case and full-width/half-width spaces are normalized', () {
+      expect(
+        authorFromWnacgTitle(
+          '[Studio ABC][NEKOPARA After]',
+          userBlacklist: const ['  studio abc  '],
+        ),
+        'NEKOPARA After',
+      );
+      expect(
+        authorFromWnacgTitle(
+          '[Studio\u3000ABC][NEKOPARA After]',
+          userBlacklist: const ['studio abc'],
+        ),
+        'NEKOPARA After',
+      );
+      expect(
+        authorFromWnacgTitle(
+          '[Studio abc][NEKOPARA After]',
+          userBlacklist: const ['STUDIO\u3000ABC'],
+        ),
+        'NEKOPARA After',
+      );
+    });
+
+    test('preference normalizes and deduplicates before saving', () {
+      final settings = _Settings();
+      final store = GlobalPreferenceStore(settings);
+      store.write(AuthorPreferences.titleBlacklist, [
+        '  Studio  ABC ',
+        'studioabc',
+        '遊戲\u3000CG',
+        '',
+        '   ',
+      ]);
+      expect(settings.values[key], ['studioabc', '遊戲cg']);
+      expect(applicationPreferenceDefaults[key], isEmpty);
+    });
+
+    test('built-in entries are exposed read-only', () {
+      final entries = builtInAuthorBlacklistEntries;
+      expect(entries, containsAll(['cg', '無修正', 'オリジナル']));
+      expect(() => entries.add('x'), throwsUnsupportedError);
     });
   });
 

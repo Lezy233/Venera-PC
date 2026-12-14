@@ -4,6 +4,7 @@ import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/scroll.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/features/settings/setting_components.dart';
+import 'package:venera_next/features/settings/author_blacklist.dart';
 import 'package:venera_next/features/settings/keyword_blocking.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
@@ -51,6 +52,10 @@ class _ExploreSettingsState extends State<ExploreSettings> {
         PopupWindowSetting(
           title: "Search profiles".tl,
           builder: () => const SearchProfilesSettings(),
+        ).toSliver(),
+        PopupWindowSetting(
+          title: "Author title blacklist".tl,
+          builder: () => const AuthorBlacklistSettings(),
         ).toSliver(),
         SwitchSetting.preference(
           title: "Show favorite status on comic tile".tl,

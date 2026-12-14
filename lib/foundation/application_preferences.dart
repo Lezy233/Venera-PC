@@ -198,6 +198,15 @@ abstract final class KeywordPreferences {
   static const all = [comics, comments];
 }
 
+abstract final class AuthorPreferences {
+  /// Leading bracket groups skipped when deriving an author from a title.
+  static const titleBlacklist = NormalizedStringListPreference(
+    'authorTitleBlacklist',
+    normalizeAuthorMetadataTerm,
+  );
+  static const all = <Preference<Object>>[titleBlacklist];
+}
+
 abstract final class FavoritePreferences {
   static const density = ChoicePreference('favoritesDensity', 'comfortable', [
     'comfortable',
@@ -358,6 +367,7 @@ Map<String, Object?> get applicationPreferenceDefaults => {
     ...AppearancePreferences.all,
     ...DiscoveryPreferences.all,
     ...KeywordPreferences.all,
+    ...AuthorPreferences.all,
     ...FavoritePreferences.all,
     ...LayoutPreferences.all,
     ...ImageProcessingPreferences.all,

@@ -1,12 +1,17 @@
 /// Rules that derive an author from a comic title for sources which declare no
 /// author tag at all.
 ///
-/// A rule is a pure function of the title: no IO, no network, no global state.
-/// Rules must stay conservative — returning `null` (an empty author) is always
-/// better than guessing. A source gets a rule only by being registered here,
-/// and every registration must ship real title samples plus counter-example
-/// tests.
+/// A rule is a pure function of the title and the user's metadata blacklist:
+/// no IO, no network, no mutable global state beyond reading settings. Rules
+/// must stay conservative — returning `null` (an empty author) is always better
+/// than guessing. A source gets a rule only by being registered here, and every
+/// registration must ship real title samples plus counter-example tests.
 library;
+
+import 'package:venera_next/foundation/appdata.dart';
+import 'package:venera_next/foundation/application_preferences.dart';
+import 'package:venera_next/foundation/global_preference_store.dart';
+import 'package:venera_next/foundation/preferences.dart';
 
 /// Derives an author from a comic title, or `null` when the title carries none.
 typedef AuthorFromTitle = String? Function(String title);
@@ -37,6 +42,23 @@ const Map<String, String> _closingBrackets = {'[': ']', '［': '］', '【': '�
 /// Bracket groups that are version/translation metadata, never an author.
 ///
 /// Keys are lowercased with all whitespace removed.
+/// Built-in blacklist entries shown read-only in settings.
+///
+/// Keys are normalized with [normalizeAuthorMetadataTerm]; both exact groups
+/// and substring terms are included so the UI shows the complete built-in set.
+List<String> get builtInAuthorBlacklistEntries {
+  final entries = <String>{};
+  for (final group in _metadataGroups) {
+    final normalized = normalizeAuthorMetadataTerm(group);
+    if (normalized.isNotEmpty) entries.add(normalized);
+  }
+  for (final term in _metadataTerms) {
+    final normalized = normalizeAuthorMetadataTerm(term);
+    if (normalized.isNotEmpty) entries.add(normalized);
+  }
+  return List.unmodifiable(entries.toList()..sort());
+}
+
 const Set<String> _metadataGroups = {
   '無修正',
   '无修正',
@@ -93,22 +115,45 @@ const List<String> _metadataTerms = [
   'cg',
 ];
 
-final _whitespace = RegExp(r'\s+');
 final _digitsOnly = RegExp(r'^[0-9０-９]+$');
 
 /// Author of a `wnacg` (紳士漫畫) title, which prefixes the author in brackets.
 ///
 /// Only leading bracket groups are considered, so trailing markers such as
 /// `[中国翻译] [无修正] [DL版]` never participate. The first leading group that
-/// is neither metadata nor malformed wins; when nothing is trustworthy the
-/// result is `null`.
-String? authorFromWnacgTitle(String title) {
+/// is neither metadata (built-in or user blacklist) nor malformed wins; when
+/// nothing is trustworthy the result is `null`.
+///
+/// [userBlacklist] overrides the stored user blacklist when supplied; otherwise
+/// the current global setting is read so edits take effect immediately.
+String? authorFromWnacgTitle(
+  String title, {
+  Iterable<String>? userBlacklist,
+}) {
+  final blacklist = userBlacklist == null
+      ? _storedUserBlacklist()
+      : _normalizeBlacklist(userBlacklist);
   for (final group in _leadingBracketGroups(title)) {
     final candidate = group.trim();
-    if (!_isAuthorCandidate(candidate)) continue;
+    if (!_isAuthorCandidate(candidate, blacklist)) continue;
     return candidate;
   }
   return null;
+}
+
+Set<String> _storedUserBlacklist() => _normalizeBlacklist(
+  GlobalPreferenceStore(
+    appdata.settings,
+  ).read(AuthorPreferences.titleBlacklist),
+);
+
+Set<String> _normalizeBlacklist(Iterable<String> entries) {
+  final result = <String>{};
+  for (final entry in entries) {
+    final normalized = normalizeAuthorMetadataTerm(entry);
+    if (normalized.isNotEmpty) result.add(normalized);
+  }
+  return result;
 }
 
 /// The contiguous bracket groups at the start of [title], in order.
@@ -133,7 +178,7 @@ List<String> _leadingBracketGroups(String title) {
   return groups;
 }
 
-bool _isAuthorCandidate(String candidate) {
+bool _isAuthorCandidate(String candidate, Set<String> userBlacklist) {
   if (candidate.isEmpty) return false;
   if (candidate.length > _maxAuthorLength) return false;
   if (_digitsOnly.hasMatch(candidate)) return false;
@@ -143,11 +188,12 @@ bool _isAuthorCandidate(String candidate) {
   if (_closingBrackets.values.any((bracket) => candidate.contains(bracket))) {
     return false;
   }
-  return !_isMetadata(candidate);
+  return !_isMetadata(candidate, userBlacklist);
 }
 
-bool _isMetadata(String candidate) {
-  final key = candidate.toLowerCase().replaceAll(_whitespace, '');
+bool _isMetadata(String candidate, Set<String> userBlacklist) {
+  final key = normalizeAuthorMetadataTerm(candidate);
+  if (userBlacklist.contains(key)) return true;
   if (_metadataGroups.contains(key)) return true;
   return _metadataTerms.any(key.contains);
 }
