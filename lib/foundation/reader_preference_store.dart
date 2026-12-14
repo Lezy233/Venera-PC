@@ -85,6 +85,20 @@ class ReaderPreferenceStore {
           key,
           value,
         )) {
+      // A preset write must maintain the target layer's availability just
+      // like the raw path below, otherwise the preset value is written but
+      // hidden behind the layer's enabled gate on read.
+      if (key != 'enabled') {
+        switch (scope) {
+          case ReaderPreferenceScope.device:
+            settings.setDeviceReaderSetting('enabled', true);
+          case ReaderPreferenceScope.comic:
+            settings.setReaderSetting(comicId!, sourceKey!, 'enabled', true);
+          case ReaderPreferenceScope.global:
+          case ReaderPreferenceScope.active:
+            break;
+        }
+      }
       return;
     }
     // Preserve the existing slider JSON representation for whole numbers.
