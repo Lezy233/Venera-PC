@@ -49,6 +49,9 @@ class MainFlutterWindow: NSWindow {
     // (title-bar blank area, traffic-light strip); a mouse-down on our own
     // widgets must never start a window drag.
     self.isMovableByWindowBackground = false
+    // EXPERIMENT: the theme frame, not the view, is starting the window drag.
+    // Turning the window itself non-movable is the only switch AppKit honours.
+    self.isMovable = false
     if let dynamicSubclass = makeNonDraggableSubclass(
       of: type(of: flutterViewController.view)
     ) {
