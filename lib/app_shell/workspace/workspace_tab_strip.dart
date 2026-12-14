@@ -179,6 +179,11 @@ class WorkspaceTabStrip extends StatelessWidget {
                                     if (event.buttons & kPrimaryButton == 0) {
                                       return;
                                     }
+                                    // TEMP-PROBE: tells us whether the OS let the
+                                    // press reach Flutter at all.
+                                    debugPrint(
+                                      '[tab-drag] pointer down at ${event.position}',
+                                    );
                                     workspaceTabDragActive.value = true;
                                   },
                                   onPointerUp: (_) =>
