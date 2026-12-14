@@ -22,3 +22,17 @@
 
 - 自动化：`workspace_tab_strip_test`、`workspace_tab_reorder_lifecycle_test`、`workspace_tabs_test` 全绿；新增拖动路径不改变既有断言。
 - 实机：macOS 上按住标签拖动 → 只换位、窗口不动；空白处拖动 → 窗口移动（owner 验收）。
+
+## 5. 最终结论（2026-12-15）
+
+定位过程（owner 在 macOS 上逐轮反馈）：
+
+1. 标签按下事件**到达** Flutter（探针打印 `Offset(542.9, 27.7)`）；
+2. 把空白区窗口拖动整体 `IgnorePointer` 后，窗口**仍**被拖走 → 与 Dart 代码无关；
+3. **全屏时拖动标签正常** → 问题只出现在窗口化时的标题栏条带；
+4. `isMovableByWindowBackground = false` 与运行时改写 `mouseDownCanMoveWindow` 都无效；
+5. `isMovable = false` 后窗口不再跟动，标签正常重排 → 起拖动的是 **NSThemeFrame** 本身。
+
+结论：隐藏标题栏（`.fullSizeContentView`）让 AppKit 的标题栏条带覆盖到标签行，条带内的 mouse-down 由 NSThemeFrame 直接发起窗口拖动，且与派发给 Flutter 的事件并行发生。
+
+最终修法：`isMovable = false`。窗口移动不受影响，因为 Dart 拖动区调用 `windowManager.startDragging()` → `performDrag(with:)`，它不依赖 `isMovable`。运行时改类与 `isMovableByWindowBackground` 一并删除。
