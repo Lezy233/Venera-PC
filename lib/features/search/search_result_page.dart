@@ -8,7 +8,7 @@ import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/message.dart';
 import 'package:venera_next/components/select.dart';
 import 'package:venera_next/features/comic_widgets/comic_widgets.dart';
-import 'package:venera_next/features/favorites/favorites_display.dart';
+import 'package:venera_next/components/favorite_display.dart';
 import 'package:venera_next/foundation/app_locale.dart';
 import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/foundation/context.dart';

@@ -8,7 +8,7 @@ import 'package:venera_next/features/settings/keyword_blocking.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
 import 'package:venera_next/routing/app_navigation.dart';
-import 'package:venera_next/features/search/search_profiles.dart';
+import 'package:venera_next/routing/search.dart';
 
 class ExploreSettings extends StatefulWidget {
   const ExploreSettings({super.key});

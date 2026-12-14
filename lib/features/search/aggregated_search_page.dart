@@ -13,7 +13,7 @@ import "package:venera_next/foundation/widget_utils.dart";
 
 import "search_result_page.dart";
 import 'search_profile.dart';
-import 'package:venera_next/features/favorites/favorites_display.dart';
+import 'package:venera_next/components/favorite_display.dart';
 import 'package:venera_next/foundation/application_preferences.dart';
 import 'package:venera_next/foundation/global_preference_store.dart';
 import 'package:venera_next/foundation/appdata.dart';

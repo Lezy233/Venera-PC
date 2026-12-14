@@ -13,7 +13,7 @@ import 'package:venera_next/foundation/translations.dart';
 
 import 'brightness.dart';
 import 'package:venera_next/foundation/reader_presets.dart';
-import 'package:venera_next/features/settings/reader_presets.dart';
+import 'package:venera_next/routing/settings.dart';
 import 'reader_mode_labels.dart';
 
 enum ReaderQuickSetting {

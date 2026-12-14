@@ -383,7 +383,7 @@ class ArchitectureDependenciesTest(unittest.TestCase):
             ('app_runtime/init.dart', 'favoritesDisplayMode'),
             ('app_runtime/headless.dart', 'followUpdatesFolder'),
             ('app_runtime/follow_updates.dart', 'followUpdatesFolder'),
-            ('features/favorites/favorites_display.dart', 'favoritesGalleryColumns'),
+            ('components/favorite_display.dart', 'favoritesGalleryColumns'),
             ('features/favorites/favorites_manager.dart', 'moveFavoriteAfterRead'),
             ('features/favorites/local_favorites_page.dart', 'onClickFavorite'),
             ('features/favorites/favorite_actions.dart', 'quickFavorite'),

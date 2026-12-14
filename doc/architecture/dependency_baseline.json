@@ -66,10 +66,6 @@
       "reader"
     ],
     [
-      "favorites",
-      "search"
-    ],
-    [
       "follow_updates",
       "comic_details"
     ],
@@ -174,10 +170,6 @@
       "local_comics"
     ],
     [
-      "reader",
-      "settings"
-    ],
-    [
       "search",
       "comic_details"
     ],
@@ -188,10 +180,6 @@
     [
       "search",
       "comic_widgets"
-    ],
-    [
-      "search",
-      "favorites"
     ],
     [
       "settings",
@@ -212,10 +200,6 @@
     [
       "settings",
       "reader"
-    ],
-    [
-      "settings",
-      "search"
     ],
     [
       "settings",
@@ -515,6 +499,7 @@
     "components/appbar.dart",
     "components/application_update_prompt.dart",
     "components/async_confirm_dialog.dart",
+    "components/bookshelf_preview.dart",
     "components/bookshelf_workspace.dart",
     "components/button.dart",
     "components/code.dart",
@@ -522,6 +507,7 @@
     "components/desktop_chrome.dart",
     "components/desktop_top_bar.dart",
     "components/effects.dart",
+    "components/favorite_display.dart",
     "components/file_save_task.dart",
     "components/flyout.dart",
     "components/gesture.dart",
@@ -596,7 +582,6 @@
     "features/favorites/favorite_transfer_dialog.dart",
     "features/favorites/favorites.dart",
     "features/favorites/favorites_constants.dart",
-    "features/favorites/favorites_display.dart",
     "features/favorites/favorites_page.dart",
     "features/favorites/favorites_scope.dart",
     "features/favorites/folder_order_dialog.dart",
@@ -710,6 +695,7 @@
     "foundation/edge_back_gesture.dart",
     "foundation/global_state.dart",
     "foundation/navigation_admission.dart",
+    "foundation/trackpad_swipe.dart",
     "foundation/widget_utils.dart",
     "main.dart",
     "routing/app_links.dart",
@@ -719,6 +705,7 @@
     "routing/local_reading.dart",
     "routing/page_jump_target.dart",
     "routing/page_replacement.dart",
+    "routing/search.dart",
     "routing/settings.dart",
     "routing/webview.dart"
   ],
@@ -766,6 +753,7 @@
     "app_runtime/webdav_library.dart",
     "app_runtime/window_placement.dart",
     "app_runtime/windows_heartbeat.dart",
+    "components/deferred_tap.dart",
     "design_system/breakpoints.dart",
     "features/comic_details/archive_download.dart",
     "features/comic_details/thumbnail_image.dart",
@@ -782,6 +770,7 @@
     "features/comic_source/parser.dart",
     "features/comic_source/source.dart",
     "features/comic_source/source_account_parser.dart",
+    "features/comic_source/source_author_rules.dart",
     "features/comic_source/source_category_parser.dart",
     "features/comic_source/source_comic_parser.dart",
     "features/comic_source/source_comments_parser.dart",

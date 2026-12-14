@@ -242,7 +242,7 @@ def application_settings_violations(lib):
     for name in (
         'app_runtime/init.dart', 'app_runtime/headless.dart',
         'app_runtime/follow_updates.dart',
-        'features/favorites/favorites_display.dart',
+        'components/favorite_display.dart',
         'features/favorites/favorites_manager.dart',
         'features/favorites/local_favorites_page.dart',
         'features/favorites/favorite_actions.dart',

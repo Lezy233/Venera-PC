@@ -31,7 +31,7 @@ import 'package:venera_next/components/workspace_page_scope.dart';
 import 'package:venera_next/features/favorites/author_management_dialog.dart';
 import 'package:venera_next/features/favorites/favorite_actions.dart';
 import 'package:venera_next/features/favorites/favorite_filters.dart';
-import 'package:venera_next/features/favorites/favorites_display.dart';
+import 'package:venera_next/components/favorite_display.dart';
 import 'package:venera_next/features/favorites/favorites_constants.dart';
 import 'package:venera_next/features/favorites/favorites_manager.dart';
 import 'package:venera_next/features/favorites/comic_reorder_page.dart';

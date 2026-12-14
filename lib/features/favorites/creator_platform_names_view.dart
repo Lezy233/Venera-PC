@@ -3,9 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
-import 'package:venera_next/features/search/search.dart';
-import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/translations.dart';
+import 'package:venera_next/routing/page_jump_target.dart';
 import 'creator_platform_names.dart';
 import 'favorites_scope.dart';
 
@@ -118,13 +117,10 @@ class _CreatorPlatformTreeState extends State<_CreatorPlatformTree> {
           in source!.searchPageData!.searchOptions ?? const <SearchOptions>[])
         option.defaultValue,
     ];
-    context.to(
-      () => SearchResultPage(
-        text: row.name,
-        sourceKey: row.sourceKey,
-        options: defaults,
-      ),
-    );
+    PageJumpTarget(row.sourceKey, 'search', {
+      'text': row.name,
+      'options': defaults,
+    }).jump(context);
   }
 
   Future<void> _edit([CreatorPlatformRow? row]) async {
