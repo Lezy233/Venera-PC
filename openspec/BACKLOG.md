@@ -113,6 +113,8 @@ owner最初反馈“样式有点过于僵硬”“整体软件的UI/UX风格不�
 
 ## 变更记录
 
+- 2026-12-15：撤销 `trackpad-swipe-linux-scroll` 立项——owner 实测现有手势实现已可在 Linux 上触发前进/后退，无需改动；该 change 未产生任何代码。作者解析黑名单改由 `author-blacklist-user-managed` 交付（用户可维护），`WNACG-AUTHOR` 条目随之关闭。
+
 - 2026-11-27：S1、S2 分别立为 `s1-macos-cmd-q-quit`（⌘Q 退出，含原生菜单双入口核对）与 `s2-remove-nonmac-inline-menu`（非 macOS 移除内联菜单并核对可达入口），均为独立小 change，0 任务待执行。
 
 - 2026-11-27：归档 `dev-release-data-isolation`（12/12）。新增 owner 反馈 S1（macOS ⌘Q 退出）、S2（非 macOS 移除左上角内联菜单）到候选清单与 Owner 反馈 TODO，排入批次 E（小改动，可与下一轮或合并成一个 UI 细节 change）。

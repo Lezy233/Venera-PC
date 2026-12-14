@@ -2,6 +2,32 @@
 
 本项目遵循语义化版本，记录 fork 后的主要变更。
 
+## v1.20.0
+
+### 新增
+
+- 触控板双指滑动前进/后退：macOS 精密触控板基于 pan-zoom（`scale` 明显偏离即取消、垂直主导不触发、阈值 80px），触发面覆盖整个内容区并显示 Firefox 式方向指示器（右滑后退在左、左滑前进在右，透明度随手势位移增长）。
+- 标签栏右键菜单：`Move left` / `Move right`，首尾端点自动禁用，与拖动共用同一重排路径且不进入拖动状态。
+- 书架侧栏悬停预览：侧栏收起时指针悬停开关即临时展开预览，含进入/离开延迟、宽限期、Escape 关闭并回焦，三种形态（展开/compact/沉浸阅读）互斥。
+- 作者解析黑名单可由用户维护：内置项只读展示，自定义项可增删并恢复默认，命中黑名单的起始括号组跳过（如 `[遊戲CG][NEKOPARA After][有碼]` 解析为 `NEKOPARA After`）。
+
+### 修复
+
+- macOS 拖动标签实际拖动整个窗口：隐藏标题栏的标题栏条带由 NSThemeFrame 直接发起窗口拖动，`isMovableByWindowBackground` 与 `mouseDownCanMoveWindow` 均无效，改为 `isMovable = false`（窗口移动仍经 `performDrag`）。
+- 阅读器内所有设置无法保存：设置侧栏作为浮层压栈会让阅读页失活并挂起 ImageWork，`saveSetting` 因此静默返回 false；改为设置写入不挂在会被挂起的图片工作上，并把静默失败改成可见提示。
+- 「跳过首页」在阅读页→设置→全部设置里选了不生效：读取走漫画层、写入走方案捕获后的作用域，统一为同一作用域。
+- 选中阅读方案后部分设置「写进去读不回」：preset 写入提前返回绕过目标层 `enabled`，改为与普通写入一致地维护。
+- 双击缩放被当成两次单击：查看器的单击延迟 220ms，双击只缩放、不切换外框。
+- 标签向右拖动重排无效：`reorder` 为槽位语义而调用方传最终位置，右移相减后为空操作，统一为最终位置语义。
+- toast 被路由内容遮挡不可见：toast 改为插入根 Overlay，并补结构级断言（无 Navigator 祖先、矩形在视口内）。
+- 跳页对话框打开后需先点输入框、Enter 不提交：打开即聚焦、Enter 与按钮等价、非法输入不关闭对话框。
+
+### 维护
+
+- 标签行改用 `ReorderableListView` + `ReorderableDragStartListener`，删除手写长按与 72px 阈值逻辑。
+- 清理 4 条 UI 跨 feature 依赖（favorites↔search、reader→settings、settings→search），架构 allowlist 62 → 58，只减不增。
+- 新增 `tool/test.sh`：把 `build/linux/x64/debug/bundle/lib` 加入动态库路径再跑测试，修复 34 个 js 用例因缺 `libflutter_qjs_plugin.so` 长期假红的问题；全量 5934 通过 / 150 跳过 / 0 失败。
+
 ## v1.19.0
 
 ### 新增
