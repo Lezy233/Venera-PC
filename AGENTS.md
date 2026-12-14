@@ -88,3 +88,14 @@ Venera-PC 是 PC 优先的独立 Flutter 漫画阅读器（仓库 `Lezy233/Vener
 - 反馈回路（三层，按序使用）：① herdr 读屏（即时）→ ② openspec tasks.md 勾选 + 交付说明（会话内）→ ③ git commit/push（持久，全员可见）。
 - 状态真相永远在仓库文件里：任何 agent 报告「完成」时，先用 git log / tasks.md 核对，再看屏幕说法。
 - openspec CLI：`openspec validate --changes <name>` / `openspec validate --specs` / `openspec archive <name> --yes`（owner 验收通过后）。
+
+## 测试环境（Linux）
+
+`flutter_qjs` 在测试期通过 FFI 加载 `libflutter_qjs_plugin.so`，该库只由 `fvm flutter build linux` 产出。不把它放进动态库搜索路径时，所有 `js_*` 测试都会报 `Failed to load dynamic library 'libflutter_qjs_plugin.so'`——表现为 34 个互不相关的失败，极易误判为代码回归。
+
+```bash
+fvm flutter build linux --debug   # 产出 build/linux/x64/debug/bundle/lib/
+tool/test.sh                      # 全量；也可 tool/test.sh test/app_shell
+```
+
+`tool/test.sh` 就是 `flutter test --no-pub` 加上 `LD_LIBRARY_PATH`，没有别的魔法。
