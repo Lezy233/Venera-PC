@@ -136,6 +136,9 @@ void main() {
           .widget<PageView>(find.byType(PageView))
           .controller!;
       await tester.tapAt(tester.getCenter(find.byType(PageView)));
+      // Single taps in the viewer are deferred so a double tap can zoom
+      // without toggling the chrome first; let that window elapse.
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.more_vert));
       await tester.pumpAndSettle();
