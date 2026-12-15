@@ -21,6 +21,7 @@ class SettingsSaveScope extends InheritedWidget {
     required this.work,
     required super.child,
   });
+
   /// Retained image work for hosts whose exit must drain reads. Reader
   /// settings pass null so a popup-triggered hold cannot reject their writes.
   final ImageWork? work;

@@ -111,10 +111,8 @@ void main() {
     final oldMain = appNavigation.mainNavigatorKey;
     appNavigation.mainNavigatorKey = navigator;
     configureComicWidgets(
-      favoriteDisplayStateResolver: () => const ComicFavoriteDisplayState(
-        isGallery: true,
-        galleryColumns: 4,
-      ),
+      favoriteDisplayStateResolver: () =>
+          const ComicFavoriteDisplayState(isGallery: true, galleryColumns: 4),
     );
     final windowCalls = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -259,7 +257,11 @@ void main() {
       expect(
         harness.sources[0].requests.map((r) => [r.$1, r.$2, r.$3]).toList(),
         [
-          ['Alpha', 1, ['other']],
+          [
+            'Alpha',
+            1,
+            ['other'],
+          ],
         ],
       );
       expect(harness.sources[1].requests, isEmpty);
@@ -289,9 +291,9 @@ void main() {
       );
       await settleWorkspace(tester);
       expect(controllerB.offset, closeTo(420, .01));
-      final visible = find.byType(
-        ComicTile,
-      ).hitTestable(at: Alignment.topCenter);
+      final visible = find
+          .byType(ComicTile)
+          .hitTestable(at: Alignment.topCenter);
       final firstComic = tester.widget<ComicTile>(visible.at(0)).comic;
       final secondComic = tester.widget<ComicTile>(visible.at(1)).comic;
       await toggleComicCheckbox(tester, visible.at(0));
@@ -319,10 +321,10 @@ void main() {
       await openTabMenu(tester, firstTabId, item: 'Move right');
       await settleWorkspace(tester);
 
-      expect([for (final tab in host.record.tabs) tab.id], [
-        secondTabId,
-        firstTabId,
-      ]);
+      expect(
+        [for (final tab in host.record.tabs) tab.id],
+        [secondTabId, firstTabId],
+      );
       expect(
         host.record.activeId,
         firstTabId,
@@ -389,72 +391,69 @@ void main() {
     },
   );
 
-  testWidgets(
-    'reordered order and active tab survive the persisted snapshot',
-    (tester) async {
-      final harness = await pumpWorkspace(tester, sourceKeys: ['a']);
-      final host = tester.state<DesktopWorkspaceState>(
-        find.byType(DesktopWorkspace),
-      );
-      final firstTabId = host.record.activeId!;
+  testWidgets('reordered order and active tab survive the persisted snapshot', (
+    tester,
+  ) async {
+    final harness = await pumpWorkspace(tester, sourceKeys: ['a']);
+    final host = tester.state<DesktopWorkspaceState>(
+      find.byType(DesktopWorkspace),
+    );
+    final firstTabId = host.record.activeId!;
 
-      // Give the first tab a live view so the snapshot carries more than order.
-      await openSearchEntry(tester);
-      await tester.enterText(searchInput(), 'Alpha');
-      await settleWorkspace(tester);
+    // Give the first tab a live view so the snapshot carries more than order.
+    await openSearchEntry(tester);
+    await tester.enterText(searchInput(), 'Alpha');
+    await settleWorkspace(tester);
 
-      await tester.tap(find.byTooltip('New tab'));
-      await settleWorkspace(tester);
-      final secondTabId = host.record.activeId!;
-      expect(secondTabId, isNot(firstTabId));
+    await tester.tap(find.byTooltip('New tab'));
+    await settleWorkspace(tester);
+    final secondTabId = host.record.activeId!;
+    expect(secondTabId, isNot(firstTabId));
 
-      await openTabMenu(tester, secondTabId, item: 'Move left');
-      await settleWorkspace(tester);
+    await openTabMenu(tester, secondTabId, item: 'Move left');
+    await settleWorkspace(tester);
 
-      expect([for (final tab in host.record.tabs) tab.id], [
-        secondTabId,
-        firstTabId,
-      ]);
-      expect(host.record.activeId, secondTabId);
+    expect(
+      [for (final tab in host.record.tabs) tab.id],
+      [secondTabId, firstTabId],
+    );
+    expect(host.record.activeId, secondTabId);
 
-      // Restart equivalence: rebuild from the frozen data written to disk.
-      final disk =
-          jsonDecode(
-                File(
-                  '${harness.root.path}/implicitData.json',
-                ).readAsStringSync(),
-              )
-              as Map<String, dynamic>;
-      final frozen = disk[WorkspaceStore.key] as Map<String, dynamic>;
-      expect([for (final tab in frozen['tabs'] as List) tab['id']], [
-        secondTabId,
-        firstTabId,
-      ]);
-      final restored = WorkspaceRecord.fromJson(
-        frozen,
-        directory: harness.root.path,
-      );
-      expect([for (final tab in restored.tabs) tab.id], [
-        secondTabId,
-        firstTabId,
-      ]);
-      expect(
-        restored.activeId,
-        secondTabId,
-        reason: 'the persisted current tab must survive a restart',
-      );
-      expect(restored.active!.current.kind, WorkspacePageKind.favorites);
-      final restoredFirst = restored.tabs.firstWhere(
-        (tab) => tab.id == firstTabId,
-      );
-      expect(restoredFirst.routes.first.kind, WorkspacePageKind.favorites);
-      final restoredSearch = restoredFirst.routes.lastWhere(
-        (route) => route.kind == WorkspacePageKind.search,
-      );
-      expect((restoredSearch.view['search'] as Map)['keyword'], 'Alpha');
-      expect(tester.takeException(), isNull);
-    },
-  );
+    // Restart equivalence: rebuild from the frozen data written to disk.
+    final disk =
+        jsonDecode(
+              File('${harness.root.path}/implicitData.json').readAsStringSync(),
+            )
+            as Map<String, dynamic>;
+    final frozen = disk[WorkspaceStore.key] as Map<String, dynamic>;
+    expect(
+      [for (final tab in frozen['tabs'] as List) tab['id']],
+      [secondTabId, firstTabId],
+    );
+    final restored = WorkspaceRecord.fromJson(
+      frozen,
+      directory: harness.root.path,
+    );
+    expect(
+      [for (final tab in restored.tabs) tab.id],
+      [secondTabId, firstTabId],
+    );
+    expect(
+      restored.activeId,
+      secondTabId,
+      reason: 'the persisted current tab must survive a restart',
+    );
+    expect(restored.active!.current.kind, WorkspacePageKind.favorites);
+    final restoredFirst = restored.tabs.firstWhere(
+      (tab) => tab.id == firstTabId,
+    );
+    expect(restoredFirst.routes.first.kind, WorkspacePageKind.favorites);
+    final restoredSearch = restoredFirst.routes.lastWhere(
+      (route) => route.kind == WorkspacePageKind.search,
+    );
+    expect((restoredSearch.view['search'] as Map)['keyword'], 'Alpha');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'blank double tap opens a tab, tab double tap only activates, blank drag moves the window',

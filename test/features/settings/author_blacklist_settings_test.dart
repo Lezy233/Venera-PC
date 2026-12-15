@@ -80,7 +80,10 @@ void main() {
       await tester.pump();
       await _flushSettings(tester);
       expect(appdata.settings[key], isEmpty);
-      expect(authorFromWnacgTitle('[Studio ABC][NEKOPARA After]'), 'Studio ABC');
+      expect(
+        authorFromWnacgTitle('[Studio ABC][NEKOPARA After]'),
+        'Studio ABC',
+      );
       expect(find.text('No custom entries'), findsOneWidget);
 
       await tester.tap(find.text('Add'));

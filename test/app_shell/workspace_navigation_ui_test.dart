@@ -122,10 +122,7 @@ void main() {
       await pumpTitleBar(tester, chrome);
 
       // Disabled controls keep occupying their slots instead of shrinking.
-      expect(
-        find.widgetWithIcon(IconButton, Icons.arrow_back),
-        findsOneWidget,
-      );
+      expect(find.widgetWithIcon(IconButton, Icons.arrow_back), findsOneWidget);
       expect(
         find.widgetWithIcon(IconButton, Icons.arrow_forward),
         findsOneWidget,
@@ -248,10 +245,7 @@ void main() {
       chrome.setNavigationAvailability(canGoBack: false, canForward: true);
       await pumpBookshelfToolbar(tester, chrome);
 
-      expect(
-        find.widgetWithIcon(IconButton, Icons.arrow_back),
-        findsOneWidget,
-      );
+      expect(find.widgetWithIcon(IconButton, Icons.arrow_back), findsOneWidget);
       expect(
         find.widgetWithIcon(IconButton, Icons.arrow_forward),
         findsOneWidget,
@@ -291,9 +285,7 @@ void main() {
             child: Focus(
               focusNode: body,
               autofocus: true,
-              child: const Scaffold(
-                body: Center(child: TextField()),
-              ),
+              child: const Scaffold(body: Center(child: TextField())),
             ),
           ),
         ),

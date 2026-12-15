@@ -126,10 +126,7 @@ final _digitsOnly = RegExp(r'^[0-9０-９]+$');
 ///
 /// [userBlacklist] overrides the stored user blacklist when supplied; otherwise
 /// the current global setting is read so edits take effect immediately.
-String? authorFromWnacgTitle(
-  String title, {
-  Iterable<String>? userBlacklist,
-}) {
+String? authorFromWnacgTitle(String title, {Iterable<String>? userBlacklist}) {
   final blacklist = userBlacklist == null
       ? _storedUserBlacklist()
       : _normalizeBlacklist(userBlacklist);

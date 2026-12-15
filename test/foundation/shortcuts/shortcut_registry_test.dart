@@ -55,11 +55,9 @@ void main() {
         expect(bindings['workspace.back']!.map(ShortcutCodec.encode), [
           'alt+arrowleft',
         ]);
-        expect(
-          bindings['workspace.forward']!.map(ShortcutCodec.encode),
-          ['alt+arrowright'],
-          reason: 'Alt survives the macOS control-to-meta adapter',
-        );
+        expect(bindings['workspace.forward']!.map(ShortcutCodec.encode), [
+          'alt+arrowright',
+        ], reason: 'Alt survives the macOS control-to-meta adapter');
         expect(
           shortcutActions.where((a) => a.context == ShortcutContext.global),
           hasLength(16),
@@ -67,7 +65,8 @@ void main() {
         expect(
           bindings['app.toggleWindowFullscreen']!.map(ShortcutCodec.encode),
           mac ? <String>[] : ['f11'],
-          reason: 'Non-macOS keeps a shell fullscreen chord; macOS uses its menu',
+          reason:
+              'Non-macOS keeps a shell fullscreen chord; macOS uses its menu',
         );
         expect(
           bindings['app.quit']!.map(ShortcutCodec.encode),

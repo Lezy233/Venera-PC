@@ -663,6 +663,7 @@
     "features/settings/app.dart",
     "features/settings/app_controls.dart",
     "features/settings/appearance.dart",
+    "features/settings/author_blacklist.dart",
     "features/settings/data_sync_schedule_fields.dart",
     "features/settings/debug.dart",
     "features/settings/explore_settings.dart",

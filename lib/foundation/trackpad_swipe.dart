@@ -110,9 +110,7 @@ class _TrackpadSwipeDetectorState extends State<TrackpadSwipeDetector> {
           duration: _indicatorFade,
           curve: Curves.easeOut,
           child: Align(
-            alignment: onLeft
-                ? Alignment.centerLeft
-                : Alignment.centerRight,
+            alignment: onLeft ? Alignment.centerLeft : Alignment.centerRight,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Opacity(

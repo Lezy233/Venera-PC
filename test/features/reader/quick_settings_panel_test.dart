@@ -196,8 +196,10 @@ void main() {
     await tester.runAsync(() => appdata.saveData(false));
     final saved =
         jsonDecode(File('${root.path}/appdata.json').readAsStringSync()) as Map;
-    final comic = ((saved['settings'] as Map)['comicSpecificSettings'] as Map)
-        ['book@local'] as Map;
+    final comic =
+        ((saved['settings'] as Map)['comicSpecificSettings']
+                as Map)['book@local']
+            as Map;
     expect(comic['reverseTapToTurnPages'], expected);
     expect(tester.takeException(), isNull);
   });

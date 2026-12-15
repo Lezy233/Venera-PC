@@ -101,10 +101,10 @@ class _AuthorBlacklistSettingsState
                       trailing: IconButton(
                         tooltip: 'Delete'.tl,
                         icon: const Icon(Icons.close),
-                        onPressed: () => saveSetting(
-                          ('delete', term),
-                          () => _removeUserBlacklistTerm(term),
-                        ),
+                        onPressed: () => saveSetting((
+                          'delete',
+                          term,
+                        ), () => _removeUserBlacklistTerm(term)),
                       ),
                     ),
                 Padding(
@@ -134,11 +134,7 @@ class _AuthorBlacklistSettingsState
                   ),
                 ),
                 for (final term in builtInAuthorBlacklistEntries)
-                  ListTile(
-                    dense: true,
-                    enabled: false,
-                    title: Text(term),
-                  ),
+                  ListTile(dense: true, enabled: false, title: Text(term)),
               ],
             ),
           ),
