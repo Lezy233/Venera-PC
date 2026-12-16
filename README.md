@@ -11,7 +11,6 @@
   ![License](https://img.shields.io/badge/License-GPL--3.0-10B981?style=flat-square)
   <br>
   [![Downloads](https://img.shields.io/github/downloads/Lezy233/Venera-PC/total?style=flat-square&color=2ea44f&logo=github)](https://tooomm.github.io/github-release-stats/?user=Lezy233&repo=Venera-PC)
-  [![爱发电](https://img.shields.io/badge/爱发电-支持我-ff69b4?style=flat-square&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xMiAyMS4zNWwtMS40NS0xLjMyQzUuNCAxNS4zNiAyIDEyLjI4IDIgOC41IDIgNS40MiA0LjQyIDMgNy41IDNjMS43NCAwIDMuNDEuODEgNC41IDIuMDlDMTMuMDkgMy44MSAxNC43NiAzIDE2LjUgMyAxOS41OCAzIDIyIDUuNDIgMjIgOC41YzAgMy43OC0zLjQgNi44Ni04LjU1IDExLjU0TDEyIDIxLjM1eiIvPjwvc3ZnPg==)](https://ifdian.net/a/cyril)
 
 </div>
 
@@ -71,7 +70,7 @@
 | **历史与阅读时长统计** | 记录阅读位置和前台有效阅读时长，在历史页和设置入口查看累计时长、读过的漫画数量与排行榜；可选显示章节数／页码等详细进度。 |
 | **更完整的本地漫画库** | 图片目录、CBZ/ZIP/7Z/CB7、PDF 和图片型 EPUB 导入；支持章节目录、自然排序、PDF 批量导入，以及 CBZ 导出和恢复。 |
 | **WebDAV 漫画库与归档** | 在线读取 NAS/WebDAV 图片目录，支持目录缓存、增量同步和元数据；本地漫画还可单独备份为 CBZ 并恢复。 |
-| **数据与桌面体验** | 配置原子写入与备份恢复、同步状态与错误展示、历史清理，无头命令模式，以及 Windows 安装器、便携包和 winget 更新。 |
+| **数据与桌面体验** | 配置原子写入与备份恢复、同步状态与错误展示、历史清理，无头命令模式，以及 Windows 安装器与便携包。 |
 
 ### 核心能力
 
@@ -87,16 +86,9 @@
 
 ### Windows
 
-推荐通过 winget 安装，后续可以直接使用同一包 ID 升级：
+从 [最新稳定版](https://github.com/Lezy233/Venera-PC/releases/latest) 下载 `VeneraPC-xxx-windows-installer.exe` 安装包或 `VeneraPC-xxx-windows.zip` 便携版。安装版覆盖安装即可升级；便携版需手动下载新版本并覆盖更新。
 
-```powershell
-winget install --id CyrilPeng.VeneraNext --exact
-winget upgrade --id CyrilPeng.VeneraNext --exact
-```
-
-也可以从 [最新稳定版](https://github.com/Lezy233/Venera-PC/releases/latest) 下载 `VeneraPC-xxx-windows-installer.exe` 安装包或 `VeneraPC-xxx-windows.zip` 便携版。便携版不受 winget 管理，需要手动下载新版本并覆盖更新。新版本发布后，winget 公共源可能需要等待 Microsoft 审核；可先执行 `winget source update` 刷新本地索引。
-
-Windows 安装器、便携包和 winget manifest 维护说明见 [doc/distribution/windows.zh.md](doc/distribution/windows.zh.md)。
+Windows 安装器与便携包维护说明见 [doc/distribution/windows.zh.md](doc/distribution/windows.zh.md)。
 
 ### Linux
 
@@ -245,7 +237,7 @@ Venera-PC 维护兼容 Venera 的扩展接口。瀑布流、拆分双页和夜�
 
 ### Windows 怎样更新？
 
-使用 `winget upgrade --id CyrilPeng.VeneraNext --exact`。公共源收录新版本可能晚于 GitHub Release，可先运行 `winget source update`。便携版需要下载新版本手动覆盖更新。
+从 [最新稳定版](https://github.com/Lezy233/Venera-PC/releases/latest) 下载新版本。安装版直接覆盖安装，便携版解压覆盖即可；收藏、历史与设置都会保留。
 
 ## 开发者入口
 
@@ -266,21 +258,9 @@ Venera-PC 维护兼容 Venera 的扩展接口。瀑布流、拆分双页和夜�
 
 ---
 
-## 赞助
-
-[![爱发电](https://img.shields.io/badge/爱发电-支持我-ff69b4?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xMiAyMS4zNWwtMS40NS0xLjMyQzUuNCAxNS4zNiAyIDEyLjI4IDIgOC41IDIgNS40MiA0LjQyIDMgNy41IDNjMS43NCAwIDMuNDEuODEgNC41IDIuMDlDMTMuMDkgMy44MSAxNC43NiAzIDE2LjUgMyAxOS41OCAzIDIyIDUuNDIgMjIgOC41YzAgMy43OC0zLjQgNi44Ni04LjU1IDExLjU0TDEyIDIxLjM1eiIvPjwvc3ZnPg==)](https://ifdian.net/a/cyril)
-
-本项目为个人兴趣维护，不以盈利为目的。如果 Venera-PC 对你的日常阅读有帮助，欢迎在[爱发电](https://ifdian.net/a/cyril)上支持作者的持续维护。
-
-赞助状态会通过爱发电 API 定期同步。需要公开鸣谢时，请在订单备注中填写“公开昵称：你的昵称”；未提供公开昵称的订单不会展示。
-
-赞助者名单见 [SPONSORS.md](SPONSORS.md)。
-
----
-
 ## 致谢
 
-感谢 [Venera](https://github.com/venera-app/venera) 提供的阅读器与扩展基础，以及 [EhTagTranslation](https://github.com/EhTagTranslation/Database) 的中文标签翻译数据。也感谢所有贡献者与赞助者。
+感谢 [Venera](https://github.com/venera-app/venera) 提供的阅读器与扩展基础，以及 [EhTagTranslation](https://github.com/EhTagTranslation/Database) 的中文标签翻译数据。也感谢所有贡献者。
 
 ## 许可
 

@@ -11,7 +11,6 @@
   ![License](https://img.shields.io/badge/License-GPL--3.0-10B981?style=flat-square)
   <br>
   [![Downloads](https://img.shields.io/github/downloads/Lezy233/Venera-PC/total?style=flat-square&color=2ea44f&logo=github)](https://tooomm.github.io/github-release-stats/?user=Lezy233&repo=Venera-PC)
-  [![Afdian](https://img.shields.io/badge/Afdian-Sponsor-ff69b4?style=flat-square)](https://ifdian.net/a/cyril)
 
 </div>
 
@@ -71,7 +70,7 @@ Reading is powered by an open JavaScript extension interface that provides searc
 | **History and reading time** | History records reading position and foreground reading time, with totals, comic counts, and rankings on the history page and settings entry; detailed chapter/page progress display is optional. |
 | **Local comic library** | Import image folders, CBZ/ZIP/7Z/CB7, PDF, and image-based EPUB, with chapter lists, natural ordering, batch PDF import, and CBZ export/restore. |
 | **WebDAV library and archives** | Read NAS/WebDAV image folders online with directory cache, incremental sync, and metadata; local comics can be backed up as CBZ and restored. |
-| **Data and desktop experience** | Atomic config writes with backup restore, sync status and error reporting, history cleanup, a headless command mode, plus a Windows installer, portable zip, and winget updates. |
+| **Data and desktop experience** | Atomic config writes with backup restore, sync status and error reporting, history cleanup, a headless command mode, plus a Windows installer and portable zip. |
 
 ### Core capabilities
 
@@ -87,16 +86,9 @@ Reading is powered by an open JavaScript extension interface that provides searc
 
 ### Windows
 
-winget is recommended because the same package ID can be used for future upgrades:
+Download `VeneraPC-xxx-windows-installer.exe` or the portable `VeneraPC-xxx-windows.zip` from the [latest stable release](https://github.com/Lezy233/Venera-PC/releases/latest). The installer upgrades in place; the portable build must be updated manually by downloading a new version and replacing the files.
 
-```powershell
-winget install --id CyrilPeng.VeneraNext --exact
-winget upgrade --id CyrilPeng.VeneraNext --exact
-```
-
-You can also download `VeneraPC-xxx-windows-installer.exe` or the portable `VeneraPC-xxx-windows.zip` from the [latest stable release](https://github.com/Lezy233/Venera-PC/releases/latest). Portable builds are not managed by winget and must be updated manually. New winget versions may appear later than GitHub Releases because Microsoft reviews manifest updates; run `winget source update` before checking again.
-
-See [Windows Distribution](doc/distribution/windows.en.md) for installer, portable build, and winget maintenance details.
+See [Windows Distribution](doc/distribution/windows.en.md) for installer and portable build maintenance.
 
 ### Linux
 
@@ -245,7 +237,7 @@ Check the extension, login/cookies, service availability, and network. Update tr
 
 ### How do I update on Windows?
 
-Run `winget upgrade --id CyrilPeng.VeneraNext --exact`. Public-source availability may lag behind GitHub Release; try `winget source update` first. Portable installations require downloading and applying an update manually.
+Download the new version from the [latest stable release](https://github.com/Lezy233/Venera-PC/releases/latest). The installer upgrades in place, and the portable build can be replaced by extracting the archive; favorites, history, and settings are kept.
 
 ## Developer resources
 
@@ -266,19 +258,9 @@ Network reading uses extensions compatible with the JavaScript API. Users are re
 
 ---
 
-## Sponsors
-
-Venera-PC is maintained as a personal-interest project and is not operated for profit. If it helps with your daily reading, you can support ongoing maintenance through [Afdian](https://ifdian.net/a/cyril).
-
-Sponsorship status is synchronized periodically through the Afdian API. To request public acknowledgement, put `公开昵称：Your name` in the order remark. Orders without an explicit public name are not displayed.
-
-See [SPONSORS.md](SPONSORS.md) for the sponsor list and display policy.
-
----
-
 ## Acknowledgements
 
-Thanks to [Venera](https://github.com/venera-app/venera) for the reader and extension foundation, and [EhTagTranslation](https://github.com/EhTagTranslation/Database) for Chinese tag translations. Thanks also to all contributors and sponsors.
+Thanks to [Venera](https://github.com/venera-app/venera) for the reader and extension foundation, and [EhTagTranslation](https://github.com/EhTagTranslation/Database) for Chinese tag translations. Thanks also to all contributors.
 
 ## License
 
