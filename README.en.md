@@ -22,42 +22,64 @@
 
 ## Introduction
 
-[Venera-PC](https://github.com/Lezy233/Venera-PC) is a desktop comic reader for **Windows, Linux, and macOS**, designed around fewer interruptions while reading: scroll across chapters, split wide spreads for vertical reading, and adjust the reader for nighttime or E-Ink devices. Read Later, update tracking, offline downloads, reading statistics, and synchronization connect the rest of the reading workflow.
+[Venera-PC](https://github.com/Lezy233/Venera-PC) is a desktop comic reader for **Windows, Linux, and macOS**, built around a desktop workspace: a bookshelf sidebar that collapses, content opened side by side in multiple tabs, tabs reordered by dragging, and a hover preview when the sidebar is collapsed. The reader supports scroll across chapters, vertical wide-spread splitting, night dimming, and E-Ink refresh, and keeps frequent adjustments in a quick panel and reusable reading presets.
+
+Discovery, Read Later, favorites and update tracking connect to local comic import, offline downloads, reading statistics, WebDAV app-data sync and an online library, customizable keyboard shortcuts, context-aware command-center search, and two-finger trackpad back/forward swipes.
 
 Reading is powered by an open JavaScript extension interface that provides search, aggregate search, exploration pages, categories, rankings, and tag translation per source. Local reading, favorites, downloads, and source-dependent login, comments, and ratings remain available.
 
 **Quick links:** [Install](#download-and-installation) · [Usage](#usage-guide) · [Write a source](doc/api/comic_source.en.md) · [JavaScript API](doc/api/js.en.md) · [Changelog](CHANGELOG.md)
 
 > [!IMPORTANT]
-> This repository maintains the reader and extension runtime. It does not provide, bundle, host, or recommend comic sources. Users must configure legal extensions themselves; content and availability depend on the corresponding extension and service.
+> This repository only maintains the reader and the extension runtime. It does not provide, bundle, host, or recommend comic sources. Network sources must be configured legally by the user; content and source availability are determined by the corresponding extensions and sites.
 
 ---
 
 ## Highlights
 
-### Focused improvements
+### Desktop workspace
 
-| Improvement | What it adds |
+| Capability | Everyday experience |
 |---|---|
-| **Waterfall reading across chapters** | The default mode preloads the next chapter near the boundary. Keep scrolling or return to a loaded previous chapter; chapter separators and history follow the actual reading position. |
-| **Split wide spreads vertically** | Stack the two halves of a wide image in vertical Continuous and Waterfall modes, with an option to swap their order. Original image counts and progress are preserved. |
-| **Night dimming** | An independent reader toggle and 20%–100% brightness control in reader settings and the bottom quick panel, alongside the app's light and dark themes. |
-| **E-Ink refresh** | Flash after a configurable number of Gallery page changes, with adjustable duration and black, white, or white-then-black styles to help reduce ghosting. |
-| **Clearer comic details** | A consistent two-row action layout emphasizes Download, Read, and Continue, with chapter progress, update indicators, and a saved chapter sort preference. |
-| **Read Later and update tracking** | Keep titles you want to start separate from ongoing series. The home page provides the reading queue, followed-cover previews, and update indicators. |
-| **Favorites and discovery shortcuts** | Browse favorites in a cover gallery with automatic or 2–6 columns, save author/tag searches, and view saved images in a gallery for each comic. |
-| **Reading statistics** | Track active foreground reading time and view totals, comic counts, and rankings from History or Settings. |
-| **Expanded local library** | Import image folders, CBZ/ZIP/7Z/CB7, PDF, and image-based EPUB; support chapter folders, natural sorting, batch PDF import, CBZ export, and recovery. |
-| **WebDAV library and archives** | Read NAS/WebDAV image folders with directory caching, incremental synchronization, and metadata support; back up local comics as CBZ archives and restore them separately. |
-| **Data and desktop improvements** | Atomic settings writes and recovery, sync status and errors, history cleanup, and Windows installers, portable packages, and winget updates. |
+| **Bookshelf workspace** | The bookshelf sidebar collapses and window controls merge into the workspace top bar. Narrow windows overlay the sidebar instead of resizing content, and restore the expanded preference and browsing state when the window widens again. |
+| **Multi-stack tabs** | Bookshelf, search, details, and reader open in tabs, with background opening, back/forward, closing, and workspace snapshot restore. Each tab keeps its own state. |
+| **Tab drag and reorder** | Drag a tab to reorder it without moving the window; the context menu offers Move left / Move right, disabled at the ends. Double-clicking blank space opens a new tab; double-clicking a tab only activates it. |
+| **Sidebar hover preview** | With the sidebar collapsed, hovering the toggle temporarily reveals a preview with enter/leave delays and a grace period so it does not flicker. Escape closes it and restores focus without changing the collapsed preference. |
+| **Trackpad gestures** | On macOS precision trackpads, horizontal two-finger swipes go back/forward across the whole content area, with a Firefox-style direction indicator; mostly vertical scrolls do not trigger it. |
+| **Shortcuts and command center** | All keyboard bindings live in one registry and can be customized, cleared, or reset in settings; conflicting bindings are rejected, global keys do not fire while typing, and macOS menus match the settings page. The top-bar search field behaves consistently for global search, favorites filtering, and chapter filtering. |
+
+### Reading experience
+
+| Capability | Everyday experience |
+|---|---|
+| **Cross-chapter scroll** | The default reading mode. Near the end of a chapter the next one preloads so reading can continue downward while also scrolling back into the previous chapter; chapter separators and history follow the actual position. |
+| **Split wide spreads** | In vertical and scroll modes, wide spreads are stacked in order with an option to swap the two halves; page count and progress semantics stay unchanged. |
+| **Reader header and immersive reading** | Normal reading keeps the workspace tab row and adds a reader tool row; immersive reading hides the tabs. Tapping anywhere toggles the tools, a single 8px progress line stays at the bottom, and the chapter overlay exits level by level with Escape. |
+| **Quick settings and reading presets** | The quick panel handles high-frequency adjustments in seconds while other settings jump to the full page. Nineteen mode, layout, and gesture settings can be saved as named presets with create, rename, update, delete, and failure recovery, bound across comic, device, and global scopes. |
+| **Night dimming** | An independent in-reader toggle with 20%–100% brightness, available from both reading settings and the bottom quick panel, working alongside light and dark app themes. |
+| **E-Ink refresh** | In gallery mode, the screen flashes after a configurable number of page turns for a configurable duration in black, white, or white-then-black styles to reduce ghosting. |
+| **Author parsing blocklist** | Built-in entries are read-only, while user entries can be added, removed, and restored to defaults. Matching is normalized whole-word; when parsing an author from a title, a matched leading bracket group (such as `[遊戲CG]`) is skipped. |
+
+### Discovery, organization, and local content
+
+| Capability | Everyday experience |
+|---|---|
+| **Consistent search and details** | Search results default to a cover grid with a gallery/list switch and keep original aspect ratios; card taps follow one shared "open details / read directly" setting. |
+| **Search profiles and shortcuts** | Save reusable multi-source search combinations, or save authors, tags, and source names as search shortcuts for reuse on the search page. |
+| **Read Later and update tracking** | Manage "plan to read" and "following" lists separately; the home page shows the queue, update covers, and update hints. Tracking relies on valid update dates provided by the source. |
+| **Favorites and filtering** | Local, series, and network sidebar sections collapse independently and remember their state; the favorites grid supports auto or 2–6 columns; image favorites can be browsed per comic. |
+| **History and reading time** | History records reading position and foreground reading time, with totals, comic counts, and rankings on the history page and settings entry; detailed chapter/page progress display is optional. |
+| **Local comic library** | Import image folders, CBZ/ZIP/7Z/CB7, PDF, and image-based EPUB, with chapter lists, natural ordering, batch PDF import, and CBZ export/restore. |
+| **WebDAV library and archives** | Read NAS/WebDAV image folders online with directory cache, incremental sync, and metadata; local comics can be backed up as CBZ and restored. |
+| **Data and desktop experience** | Atomic config writes with backup restore, sync status and error reporting, history cleanup, a headless command mode, plus a Windows installer, portable zip, and winget updates. |
 
 ### Core capabilities
 
-- **Extensible sources:** use JavaScript to provide search, aggregate search, exploration pages, categories, rankings, and tag translation.
-- **Flexible reading:** Gallery pagination, scrolling within a chapter, zoom, and multi-image layouts, with keyboard, mouse, and touch controls.
-- **Favorites and offline access:** local and network favorites, history, saved images, and a download queue; read downloaded chapters offline.
-- **Source-dependent interaction:** accounts, cookies, comments and replies, chapter comments, likes, and ratings where implemented by the extension.
-- **Multiple devices:** WebDAV app-data synchronization, import/export, and [headless commands](doc/user/headless.en.md) for scripting.
+- **Open extension interface**: JavaScript comic services with per-source search, aggregated search, exploration pages, categories, rankings, and tag translation.
+- **Multiple reading modes**: gallery paging, in-chapter continuous scroll, zoom, and multi-image layouts, with keyboard, mouse, and touch controls; automatic reader mode selection is supported.
+- **Favorites and offline reading**: local and network favorites, history, image favorites, and a download queue; downloaded chapters read offline.
+- **Source-dependent interaction**: login, cookies, comments and replies, chapter comments, likes, and ratings depend on what each extension supports.
+- **Cross-device use**: WebDAV app-data sync and import/export, plus a scriptable [headless command mode](doc/user/headless.en.md).
 
 ---
 
@@ -99,81 +121,102 @@ Download `VeneraPC-xxx.dmg` from the [latest stable release](https://github.com/
 
 ## Quick start
 
-1. Install the appropriate build from the [latest stable release](https://github.com/Lezy233/Venera-PC/releases/latest).
-2. Choose a channel: use Local → Import for existing images, archives, or image documents; install a compatible extension for network reading; configure Settings → App → WebDAV Comic Library for a NAS.
-3. Choose a mode in Settings → Reader. Waterfall is the default for long series; Gallery turns pages; Continuous scrolls within the current chapter.
-4. Adjust split spreads, night dimming, or E-Ink refresh for your device. Enable device-specific or per-comic settings when needed.
-5. Use Read/Continue or select a chapter. Put titles you will start later in Read Later, and ongoing series in the folder used for update tracking.
-6. Download chapters for offline use. Configure data sync, comic archives, or the online library according to your cross-device needs.
+1. Install the build for your platform from the [latest stable release](https://github.com/Lezy233/Venera-PC/releases/latest).
+2. Pick a content source: open images, archives, or image documents via Local → Import; add a compatible extension for network reading; configure NAS folders under Settings → App → WebDAV Comic Library.
+3. Choose a reading mode under Settings → Reader. Use the default scroll mode for long series, gallery for traditional page turning, and continuous mode for scrolling within the current chapter.
+4. Adjust split spreads, night dimming, or E-Ink refresh for your device; enable per-device or per-comic settings when needed, or save a set of adjustments as a reading preset.
+5. Tap Read/Continue or a specific chapter on the details page; add series to Read Later or a following favorites folder if you are not reading them yet.
+6. Download chapters for offline reading; configure data sync, comic archives, or the online library for multi-device use.
+7. On desktop, collapse the sidebar for hover previews, work across several tabs, drag tabs to reorder, and review or customize shortcuts in settings.
 
 ## Usage guide
 
+### Workspace, tabs, and sidebar
+
+- **Bookshelf workspace**: the sidebar collapses and merges window controls into the top bar. When the window narrows, the sidebar overlays content; widening it restores the previous expanded state and open pages without rebuilding content.
+- **Tabs**: content opens in tabs with background opening, back/forward, closing, and workspace snapshot restore after restart; each tab keeps its own state.
+- **Drag and context menu**: drag a tab to reorder; the context menu offers Move left / Move right, disabled at the ends. Double-click empty space to open a new tab and double-click a tab only to activate it.
+- **Hover preview**: with the sidebar collapsed, hover the toggle to reveal a temporary preview with enter/leave delays and a grace period at the toggle. Escape closes it and returns focus to the previous control without changing the collapsed preference.
+- **Mutually exclusive forms**: narrow-window overlay, pinned expansion, and hover preview do not interfere; immersive reading hides the tab row.
+
+### Shortcuts, command center, and trackpad gestures
+
+- **Shortcuts**: all bindings come from one registry and can be customized, cleared, or reset in settings; conflicting bindings are rejected. Global shortcuts do not fire while a text field has focus, and macOS app menus match the settings page.
+- **Command center**: the top-bar search field works by context—global search, favorites filtering, and chapter filtering share the same type-to-filter feedback instead of behaving differently per page.
+- **Trackpad gestures**: horizontal two-finger swipes on a macOS precision trackpad go back/forward anywhere in the content area. The threshold is 80 logical pixels; mostly vertical or clearly scaling gestures are ignored. Swipe right for back (indicator on the left) and left for forward (indicator on the right); releasing below the threshold returns to rest.
+
 ### Reading modes and progress
 
-| Mode | Directions | Suitable for |
+| Mode | Direction | Use case |
 |---|---|---|
-| Waterfall | Top to bottom | Continuous reading across chapters, loading adjacent chapters near boundaries |
-| Gallery | Left to right, right to left, top to bottom | Page turns, with configurable multi-image layouts |
-| Continuous | Left to right, right to left, top to bottom | Scrolling inside the current chapter with explicit chapter boundaries |
+| Scroll | Top to bottom | Cross-chapter reading; adjacent chapters load near boundaries |
+| Gallery | Left-to-right, right-to-left, top-to-bottom | Page by page, with multi-image layouts |
+| Continuous | Left-to-right, right-to-left, top-to-bottom | Scroll within the current chapter while keeping chapter boundaries |
 
-- **Preloading:** Waterfall reuses the image preload count. Larger values may load content earlier and increase network and memory use.
-- **Split wide images:** available in vertical Continuous and Waterfall only. Swap the split order if needed; page counts still refer to original images.
-- **Resume:** history stores chapter, page, and chapter group. Waterfall records the chapter actually being read. Ascending/descending on the details page only changes the chapter list display.
-- **Setting scope:** reader settings fall back from enabled per-comic settings to enabled device settings and then global settings.
+- **Preload**: scroll mode reuses the preload image count setting. Larger values may load later content earlier and use more network and memory.
+- **Split spreads**: vertical continuous and scroll modes only; enable Swap split order when the order is wrong. Page counts still follow the original images.
+- **Continue reading**: saves chapter, page, and chapter group; scroll mode records the chapter actually being read. Ascending/descending order on the details page only changes the chapter list display.
+- **Setting scope**: reading settings fall back from comic-specific to device-specific to global; specific scopes must be enabled first.
+
+### Quick settings, reading presets, and author blocklist
+
+- **Quick settings**: open the quick panel while reading to adjust frequent settings; other settings jump to the full page. A selected reading preset persists across closing the panel, switching chapters, and re-entering the reader.
+- **Reading presets**: nineteen mode, layout, and gesture settings can be saved as named shared presets, created from a snapshot of current settings, renamed, updated, or deleted, and bound for continuous editing across comic, device, and global scopes while preserving the original value on failure.
+- **Author parsing blocklist**: skips fixed bracket groups when parsing an author from a title. Built-in entries are read-only; user entries can be added, removed, and restored to defaults. Matching is normalized whole-word, and an empty blocklist falls back to the existing rules.
 
 ### Nighttime and E-Ink reading
 
-Choose a light, dark, or system theme in Settings → Appearance. **Night dimming** independently darkens the comic in the reader: enable it in reader settings or the bottom quick panel and adjust brightness from 20% to 100%. This changes the in-app image, not the device's system brightness.
+Choose light, dark, or system theme under Settings → Appearance; **night dimming** in the reader darkens the comic image further. When enabled, brightness is adjustable from 20%–100% in reading settings or the bottom quick panel; it affects in-app rendering and does not change system brightness.
 
-For E-Ink devices, choose **Gallery mode** and enable E-Ink display refresh. Set a flash every 1–10 page changes, a duration of 100–1500 ms, and a black, white, or white-then-black style. This is a flash drawn by the reader; results depend on the device's own refresh behavior. Continuous and Waterfall do not trigger it.
+E-Ink devices can use **gallery mode** with **E-Ink refresh** enabled: flash every 1–10 page turns for 100–1500 milliseconds in black, white, or white-then-black styles. This is an in-reader screen flash whose effect also depends on the device's own refresh strategy. Continuous and scroll modes do not trigger it.
 
 ### Comic details, Read Later, and update tracking
 
-- **Details:** common interactions and the Download/Read buttons occupy separate rows. Continue, chapter progress, update indicators, and a remembered ascending/descending choice make returning to a comic easier.
-- **Read Later:** add/remove a title from comic details or the local-comic menu and open the full list from Home. Reading does not automatically remove it. Its separate local favorites folder can be renamed, deleted, and synchronized.
-- **Update tracking:** checks comics in the selected local favorites folder. Home shows covers and update counts. The default quick-favorite target can be the follow folder; existing valid preferences and an explicit disabled state are preserved. Long-press Favorite on the details page for quick favorite.
-- **Update detection:** relies on a valid update date supplied by comic details. An additional chapter alone does not guarantee detection. Update indicators can be disabled in Settings.
-- **Authors and tags:** save searchable author/tag targets as shortcuts on the search page. A shortcut stores search criteria; it does not automatically follow every work by an author.
+- **Details**: frequent actions and the download/read main buttons are placed on separate rows, with continue reading, chapter progress, and update hints grouped together; ascending/descending preference is remembered.
+- **Read Later**: add or remove from the details page or local comic menu, and open the full list from the home page. Opening a comic does not remove it automatically; the list reuses an independent local favorites folder that can be renamed, deleted, and synced with app data.
+- **Update tracking**: checks a chosen local favorites folder and shows covers and update counts on the home page. The default quick favorite can point to following; valid existing preferences and explicit opt-out are preserved. Long-pressing the favorite button on details adds quickly.
+- **Update basis**: tracking depends on valid update dates provided by the source's details; new chapters alone do not guarantee detection. Update hints can be disabled in settings.
+- **Authors and tags**: searchable authors and tags can be saved as search shortcuts and reused on the search page; this saves a query, not automatic following of everything by that author.
 
 ### Favorites, images, and reading statistics
 
-Local favorites are managed by the app; network favorites depend on the source account and extension. The cover gallery supports automatic or 2–6 column layouts, and saved images can be browsed in a gallery for each comic.
+Local favorites are managed by the app; network favorites come from source accounts and extensions. Local, series, and network sidebar sections collapse independently and remember state. The favorites cover grid supports auto or 2–6 columns and manual author ordering; image favorites can be browsed per comic.
 
-History stores reading position and active foreground time, with totals, comic counts, and time rankings. Settings also links to reading statistics. History can be cleaned by retention period. Leaving the reader or entering the background records the corresponding active reading period.
+The history page records reading position and foreground reading time, with cumulative time, read comic count, and rankings; reading statistics are also available from settings. History can be cleared by retention days. Active reading periods are finalized when leaving the reader or going to background. Enable detailed reading progress under Settings → Discovery to show current/total chapters and current chapter page/total pages.
 
 ### Local comics and offline downloads
 
-| Content | Import and reading behavior |
+| Content | Import and reading |
 |---|---|
-| Image folders | Single or batch imports, including chapter subfolders; optional covers and natural filename ordering |
-| CBZ / ZIP / 7Z / CB7 | Extract into the local library, including archives with a top-level folder and chapter subfolders |
-| PDF | Sequential multi-file import with progress and cancellation; render pages to local JPEGs and use the first page as the cover |
-| Image-based EPUB | Extract raster images in spine order and retain title, author, cover, and usable chapter navigation where possible |
-| Source downloads | Store downloaded chapters in the local library for offline reading, later export, and archival |
+| Image folder | Single, batch, and chapter subfolders; optional cover; files sorted naturally |
+| CBZ / ZIP / 7Z / CB7 | Extracted and imported into the local library; top-level folders and chapter subfolders supported |
+| PDF | Multi-select import one by one with progress and cancel; pages converted to local JPEG, first page as cover |
+| Image-based EPUB | Raster images extracted in spine order, preserving title, author, cover, and valid chapter navigation when possible |
+| Network downloads | Downloaded chapters enter the local library for offline reading and later export or archive |
 
-CBZ export, scanning to recover downloads, chapter deletion, and storage migration are available. PDF/EPUB imports consume additional storage. Text-only EPUB, directly drawn SVG pages, encrypted PDF, and MOBI/AZW/AZW3 are unsupported.
+You can export CBZ, scan for downloaded content to restore, delete chapters, or migrate storage. PDF/EPUB imports use extra space; text EPUBs, directly drawn SVG pages, encrypted PDFs, and MOBI/AZW/AZW3 are not supported.
 
-See [local import, CBZ, and WebDAV library rules](doc/user/import_comic.en.md) for folder examples, archive compatibility, and metadata templates.
+For folder examples, archive compatibility rules, and metadata templates see [Local comics, CBZ, and WebDAV library](doc/user/import_comic.en.md).
 
 ### Network comic extensions
 
-User-installed JavaScript extensions provide network content. Search, exploration, categories, accounts, favorites, and comment capabilities vary by extension.
+Network content is provided by JavaScript extensions added by the user; search, exploration, categories, accounts, favorites, and comments vary by extension.
 
-Add a compatible script link or file in Comic Source management. To write an extension, start with [Developing comic sources](#developing-comic-sources).
+Add a compatible script URL or file on the comic source management page. To write your own extension, see [Developing comic sources](#developing-comic-sources) below.
 
 ### WebDAV data sync, archives, and online library
 
-These are configured separately:
+The three capabilities are configured separately:
 
-| Capability | Entry in Settings → App | Purpose |
+| Capability | Entry under Settings → App | Purpose |
 |---|---|---|
-| App-data synchronization | Data Sync | Synchronize settings, favorites, history, cookies, and source files; local comic images are excluded |
-| Comic archives | Comic Archive Backup | Upload local comics as CBZ archives or download archives into the local library |
-| Online library | WebDAV Comic Library | Load remote image folders on demand and cache directory information and images |
+| App data sync | Data Sync | Syncs settings, favorites, history, cookies, and source files; excludes local comic images |
+| Comic archive backup | Comic Archive Backup | Exports local comics as CBZ uploads or downloads archives back into the local library |
+| Online comic library | WebDAV Comic Library | Reads remote image folders on demand with directory and image caching |
 
-The online library accepts ordinary image folders, chapter folders, and extracted CBZ exports from Venera-PC. Valid `metadata.json` can supply title, author, tags, chapter page ranges, and identify comic roots in nested folders. Invalid metadata falls back to ordinary folder detection.
+The online library supports plain image folders, chapter folders, and extracted folders of CBZ archives exported by Venera-PC. A valid `metadata.json` can provide title, author, tags, and chapter page ranges and mark comic roots in layered folders; invalid metadata falls back to plain folder detection.
 
-The shelf displays cached entries first and checks remote changes incrementally. Manual synchronization and an automatic update interval are available. Remote CBZ/ZIP/7Z/CB7 files cannot be previewed directly: extract them on the server, or restore an archive for local reading. [Folder and metadata rules](doc/user/import_comic.en.md#webdav-online-library)
+The bookshelf shows cached content first, checks remote changes incrementally in the background, and supports manual sync and an automatic update interval. Remote CBZ/ZIP/7Z/CB7 archives cannot be previewed directly; extract them on the server or restore them through an archive for local reading. See [directory and metadata rules](doc/user/import_comic.en.md#webdav-comic-library).
 
 ## Developing comic sources
 
