@@ -5,11 +5,11 @@
 
 ## 1. 现状核查
 
-- [ ] 1.1 核对 `WorkspaceTabStrip`（`lib/app_shell/workspace/workspace_tab_strip.dart`）的入参、右键菜单（`onSecondaryTap`/`_showMenu`/`Move left`/`Move right`）、空白区双击与窗口拖动区、漫画 `DragTarget`，列出竖向列表需要复用的回调集合。验收点：清单带行号。
-- [ ] 1.2 核对 `DesktopWorkspaceState._buildWorkspaceTabs`、`DesktopChrome.setWorkspaceTabs` 与 `DesktopTopBar` 的布局关系：顶栏去掉标签后剩余哪些控件（后退/前进、搜索框、窗口控制、拖窗空白区）。验收点：写出顶栏改动点。
-- [ ] 1.3 核对侧栏渲染：`NaviPane.buildBookshelfNavigation()`（`lib/components/navigation_bar.dart`）、`BookshelfWorkspace` 的 expanded/compact/immersive 分支、`_navigateRoot`/`_showSearch`，确认五个固定入口对应的 `WorkspacePageKind`（search/home/favorites/explore/categories）。验收点：五个 kind 与现有入口一一对应。
-- [ ] 1.4 核对收藏标签页里的窄窗分组选择器：组件位置、是否可直接在 `FavoritesPage` 复用、与侧栏收藏树共享的状态来源。验收点：给出复用的组件位置或需要的抽取点。
-- [ ] 1.5 核对现有悬停预览触发链：`DesktopBookshelfToggle` 的 `MouseRegion`/`Focus` → `bookshelfPreviewPointer`/`bookshelfPreviewFocus` → `BookshelfWorkspace._previewVisible`，以及相关测试（`test/app_shell/bookshelf_*`、`desktop_top_bar_test.dart`、`sidebar_presentation_test.dart`）。验收点：列出需改断言与可保留用例。
+- [x] 1.1 核对 `WorkspaceTabStrip`（`lib/app_shell/workspace/workspace_tab_strip.dart`）的入参、右键菜单（`onSecondaryTap`/`_showMenu`/`Move left`/`Move right`）、空白区双击与窗口拖动区、漫画 `DragTarget`，列出竖向列表需要复用的回调集合。验收点：清单带行号。
+- [x] 1.2 核对 `DesktopWorkspaceState._buildWorkspaceTabs`、`DesktopChrome.setWorkspaceTabs` 与 `DesktopTopBar` 的布局关系：顶栏去掉标签后剩余哪些控件（后退/前进、搜索框、窗口控制、拖窗空白区）。验收点：写出顶栏改动点。
+- [x] 1.3 核对侧栏渲染：`NaviPane.buildBookshelfNavigation()`（`lib/components/navigation_bar.dart`）、`BookshelfWorkspace` 的 expanded/compact/immersive 分支、`_navigateRoot`/`_showSearch`，确认五个固定入口对应的 `WorkspacePageKind`（search/home/favorites/explore/categories）。验收点：五个 kind 与现有入口一一对应。
+- [x] 1.4 核对收藏标签页里的窄窗分组选择器：组件位置、是否可直接在 `FavoritesPage` 复用、与侧栏收藏树共享的状态来源。验收点：给出复用的组件位置或需要的抽取点。
+- [x] 1.5 核对现有悬停预览触发链：`DesktopBookshelfToggle` 的 `MouseRegion`/`Focus` → `bookshelfPreviewPointer`/`bookshelfPreviewFocus` → `BookshelfWorkspace._previewVisible`，以及相关测试（`test/app_shell/bookshelf_*`、`desktop_top_bar_test.dart`、`sidebar_presentation_test.dart`）。验收点：列出需改断言与可保留用例。
 
 ## 2. 位置偏好与工作区模型
 
