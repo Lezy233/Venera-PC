@@ -71,6 +71,14 @@ class _AppSettingsState extends State<AppSettings> {
             },
             help: 'Applies on the next launch. Your current tabs stay open.'.tl,
           ).toSliver(),
+          SelectSetting.preference(
+            title: 'Tab bar position'.tl,
+            preference: WorkspacePreferences.tabBarPosition,
+            optionTranslation: {
+              WorkspacePreferences.tabBarPositionTop: 'Top'.tl,
+              WorkspacePreferences.tabBarPositionSide: 'Side'.tl,
+            },
+          ).toSliver(),
         ],
         SettingPartTitle(title: "Data".tl, icon: Icons.storage),
         const LocalStorageSettings().toSliver(),

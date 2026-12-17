@@ -60,6 +60,11 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     reorder: reorderTab,
     inline: true,
   );
+  String _tabBarPosition = WorkspacePreferences.tabBarPositionTop;
+  String get tabBarPosition => _tabBarPosition;
+  bool get hasSideTabBar =>
+      _tabBarPosition == WorkspacePreferences.tabBarPositionSide;
+
   void _showSettings() =>
       openCurrent(WorkspaceRouteRecord(kind: WorkspacePageKind.settings));
   void _showSearch() =>
@@ -97,6 +102,10 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
   @override
   void initState() {
     super.initState();
+    _tabBarPosition = GlobalPreferenceStore(
+      appdata.settings,
+    ).read(WorkspacePreferences.tabBarPosition);
+    appdata.settings.addListener(_onSettingsChanged);
     store = WorkspaceStore(App.dataPath);
     WorkspaceRecord? restored;
     if (GlobalPreferenceStore(
@@ -164,6 +173,16 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     }
   }
 
+  void _onSettingsChanged() {
+    if (!mounted) return;
+    final next = GlobalPreferenceStore(
+      appdata.settings,
+    ).read(WorkspacePreferences.tabBarPosition);
+    if (next == _tabBarPosition) return;
+    _tabBarPosition = next;
+    _scheduleSync();
+  }
+
   void _scheduleSync() {
     if (_syncScheduled) return;
     _syncScheduled = true;
@@ -225,9 +244,10 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
       chrome,
       tab?.presentationRouteRecord == null ? null : local?.readerActions,
     );
+    final horizontalTabs = !hasSideTabBar;
     chrome.setWorkspaceTabs(
-      visible: chrome.readerActions?.immersive != true,
-      builder: _workspaceTabsBuilder,
+      visible: horizontalTabs && chrome.readerActions?.immersive != true,
+      builder: horizontalTabs ? _workspaceTabsBuilder : null,
     );
     if (tab != null) appNavigation.mainNavigatorKey = tab.navigator;
     _refreshNavigationAvailability();
@@ -623,6 +643,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
 
   @override
   void dispose() {
+    appdata.settings.removeListener(_onSettingsChanged);
     _saveTimer?.cancel();
     _frame?.removeExitTask(_flush);
     for (final tab in _tabs.values) {

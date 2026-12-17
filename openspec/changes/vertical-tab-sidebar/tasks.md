@@ -13,10 +13,10 @@
 
 ## 2. 位置偏好与工作区模型
 
-- [ ] 2.1 在设置「工作区」分区（`lib/features/settings/app.dart` 的 `Workspace` 分区）新增「标签栏位置」选项：顶部（默认）/ 侧边；新增键 `workspaceTabBarPosition`（`top` / `side`，缺失/非法回退 `top`），沿用既有设置读取/保存路径。验收点：读回旧数据默认是顶部。
-- [ ] 2.2 在 `DesktopWorkspaceState` 读取该偏好（监听设置变化，变更后无须重启即生效），提供切换后重渲染。验收点：`top` 时界面与现状完全一致。
-- [ ] 2.3 确认 `WorkspaceRecord` 无需改磁盘版本；切换位置不改变 `tabs`/`activeId`/各标签路由栈与运行实例。验收点：切换前后 `tabs` 顺序与现场一致。
-- [ ] 2.4 新文案（`Tab bar position`、`Top`、`Side`，及实现需要的提示词）走 `.tl` 并补 `assets/translation.json` 的 zh_CN/zh_TW。验收点：两语言 key 完整。
+- [x] 2.1 在设置「工作区」分区（`lib/features/settings/app.dart` 的 `Workspace` 分区）新增「标签栏位置」选项：顶部（默认）/ 侧边；新增键 `workspaceTabBarPosition`（`top` / `side`，缺失/非法回退 `top`），沿用既有设置读取/保存路径。验收点：读回旧数据默认是顶部。备注（2026-12-18）：`WorkspacePreferences.tabBarPosition` 使用既有 `ChoicePreference`（默认 `top`，值 `top`/`side`，缺失/非法回退 `top`）并登记 `all`；`app.dart` 工作区分区用 `SelectSetting.preference` 沿用既有 `appdata.updateSettings` 保存与反馈；`application_preferences_test.dart` 覆盖缺失/非法值回退与 `GlobalPreferenceStore` 读写。
+- [x] 2.2 在 `DesktopWorkspaceState` 读取该偏好（监听设置变化，变更后无须重启即生效），提供切换后重渲染。验收点：`top` 时界面与现状完全一致。备注（2026-12-18）：`initState` 读取偏好并监听 `appdata.settings`，`dispose` 移除监听；`_onSettingsChanged` 检测偏好变化后走 `_scheduleSync` 重渲染；暴露 `tabBarPosition`/`hasSideTabBar`；`_syncChrome` 在 `top` 仍传 `_workspaceTabsBuilder`（与现状一致），`side` 传 `builder: null` 隐藏顶部标签行，保留后续侧栏竖向列表接入点。`workspace_settings_test.dart` 验证设置页 `Top`→`Side`→`Top` 即时生效且隐藏/恢复 `WorkspaceTabStrip`。
+- [x] 2.3 确认 `WorkspaceRecord` 无需改磁盘版本；切换位置不改变 `tabs`/`activeId`/各标签路由栈与运行实例。验收点：切换前后 `tabs` 顺序与现场一致。备注（2026-12-18）：`lib/foundation/workspace_record.dart` 零改动，磁盘版本仍为 1；切换只改顶栏渲染，不触碰 `record`/`_tabs`；`workspace_settings_test.dart` 在每次选择后断言 tabs 数量、activeId、路由栈，并在偏好即时切换前后断言收藏页 state、滚动偏移与多选现场不变，`workspace_record_test.dart` 既有版本/往返用例通过。
+- [x] 2.4 新文案（`Tab bar position`、`Top`、`Side`，及实现需要的提示词）走 `.tl` 并补 `assets/translation.json` 的 zh_CN/zh_TW。验收点：两语言 key 完整。备注（2026-12-18）：`assets/translation.json` zh_CN（`标签栏位置`/`顶部`/`侧边`）与 zh_TW（`標籤欄位置`/`頂部`/`側邊`）均已补齐，`translations_test.dart` 字面量 key 完整性通过。
 
 ## 3. 竖向标签列表组件
 
