@@ -47,7 +47,7 @@
 
 ## 7. 测试
 
-- [ ] 7.1 新增 `test/app_shell/workspace_vertical_tabs_test.dart`：位置偏好默认/持久化/即时切换；五个固定入口顺序与「永远新建」；固定入口无关闭与拖动；竖向列表上下重排与激活保持；新建按钮与空白双击；漫画拖入；沉浸/窄窗。验收点：用例逐条对应 `workspace/vertical-tabs` 场景。
+- [x] 7.1 新增 `test/app_shell/workspace_vertical_tabs_test.dart`：位置偏好默认/持久化/即时切换；五个固定入口顺序与「永远新建」；固定入口无关闭与拖动；竖向列表上下重排与激活保持；新建按钮与空白双击；漫画拖入；沉浸/窄窗。验收点：用例逐条对应 `workspace/vertical-tabs` 场景。备注（2026-12-18）：新增 18 个用例，全部挂载生产壳（`MainPage` → `DesktopWorkspace` → `BookshelfWorkspace`）。覆盖：位置偏好缺失/非法值（含非字符串）回退顶部、顶部↔侧边即时切换保留 tabs/顺序/activeId/路由栈/页面 State 与零重载（`source.requests` 不变）、经 `appdata.updateSettings` 落盘后重载并重挂载仍是侧边；五个固定入口顺序（渲染顺序 + tooltip + 无关闭按钮）与「永远新建」（点两次收藏得到两个独立标签、各自独立路由栈；search/favorites/explore/categories 各自建对应根页并激活）、固定入口拖动不重排且清空全部普通标签后仍在、键盘聚焦 + Enter 激活；竖向上下拖动换位保持激活标签并写入 `workspaceSnapshot`、长列表滚到底新建按钮仍可见可点、空白双击新建且标签双击只激活、漫画拖入后台建标签不重排、右键无菜单不进拖动态；侧栏不渲染收藏树、收藏页内分组选择器（三组/折叠记忆/选择返回/切回顶部恢复树）、沉浸隐藏与恢复、600 宽 compact 覆盖层显示固定入口与竖向列表。局限：Home 根页需应用级 scope（data sync / follow updates），本宿主不挂载，故其点击由 `vertical_tab_list_test.dart` 覆盖。`./tool/test.sh` 本文件 18 通过 0 skip；`fvm flutter analyze --no-pub --fatal-infos --fatal-warnings` 0 项；`dart format` 无改动。
 - [ ] 7.2 新增边缘热区用例（可并到 `bookshelf_*` 测试）：进入边缘热区延迟后显示预览；悬停开关不触发；移开经宽限期关闭；不写偏好、不位移内容；immersive/compact/expanded 不触发。验收点：逐条对应 `shell/bookshelf-hover-preview` 场景。
 - [ ] 7.3 修改既有断言：`test/app_shell/workspace_tab_reorder_lifecycle_test.dart`、`workspace_keyboard_test.dart` 等中关于右键菜单「Move left/Right」的用例改为断言无菜单；`desktop_top_bar_test.dart` 中开关悬停触发预览的用例改为不触发；补齐收藏竖向导航用例。验收点：列出改动用例清单。
 - [ ] 7.4 回归：`./tool/test.sh` 全量通过、0 新增 skip；受影响的 workspace、bookshelf、favorites、settings、reader 相关文件单独再跑一次。验收点：计数写入交付说明。

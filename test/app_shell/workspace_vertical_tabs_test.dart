@@ -1,0 +1,1066 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_next/app_shell/main_page.dart';
+import 'package:venera_next/app_shell/workspace/desktop_workspace.dart';
+import 'package:venera_next/app_shell/workspace/vertical_tab_list.dart';
+import 'package:venera_next/app_shell/workspace/workspace_store.dart';
+import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
+import 'package:venera_next/components/bookshelf_workspace.dart';
+import 'package:venera_next/components/desktop_chrome.dart';
+import 'package:venera_next/components/window_frame.dart';
+import 'package:venera_next/features/comic_details/comic_details.dart';
+import 'package:venera_next/features/comic_source/comic_source.dart';
+import 'package:venera_next/features/comic_widgets/comic_widgets.dart';
+import 'package:venera_next/features/favorites/favorites.dart';
+import 'package:venera_next/features/favorites/favorites_scope.dart';
+import 'package:venera_next/features/favorites/local_favorites_page.dart';
+import 'package:venera_next/features/favorites/side_bar.dart';
+import 'package:venera_next/features/favorites/sidebar_sections.dart';
+import 'package:venera_next/features/history/history.dart';
+import 'package:venera_next/features/history/history_scope.dart';
+import 'package:venera_next/foundation/app.dart';
+import 'package:venera_next/foundation/appdata.dart';
+import 'package:venera_next/foundation/application_preferences.dart';
+import 'package:venera_next/foundation/comic_type.dart';
+import 'package:venera_next/foundation/global_preference_store.dart';
+import 'package:venera_next/foundation/opencc.dart';
+import 'package:venera_next/foundation/res.dart';
+import 'package:venera_next/foundation/workspace_record.dart';
+import 'package:venera_next/routing/app_navigation.dart';
+
+import '../components/sidebar_presentation_test.dart' show settleSidebarWork;
+import '../support/comic_source_fixture.dart';
+
+/// `workspace/vertical-tabs` — tab bar position preference, the five fixed
+/// entries, the reorderable vertical tab list and the sidebar forms.
+///
+/// Every case mounts the production shell (`MainPage` → `DesktopWorkspace` →
+/// `BookshelfWorkspace`), so the assertions exercise the real preference read,
+/// the real sidebar slot and the real `VerticalTabList` wiring.
+
+const _kinds = <String>['search', 'home', 'favorites', 'explore', 'categories'];
+
+const _entryLabels = <String>[
+  'Search',
+  'Home',
+  'Favorites',
+  'Explore',
+  'Categories',
+];
+
+class _VerticalTabsSource extends ComicSourceFixture {
+  _VerticalTabsSource() : super(key: 'vertical-tabs-fixture');
+
+  final requests = <String>[];
+
+  @override
+  LoadComicFunc get loadComicInfo => (id) async {
+    requests.add(id);
+    return Res(
+      ComicDetails.fromJson({
+        'title': 'Vertical details $id',
+        'cover': '',
+        'description': 'Fixture description',
+        'tags': <String, dynamic>{},
+        'sourceKey': key,
+        'comicId': id,
+      }),
+    );
+  };
+}
+
+class _Host {
+  _Host({
+    required this.root,
+    required this.manager,
+    required this.history,
+    required this.chrome,
+    required this.source,
+  });
+
+  final Directory root;
+  final LocalFavoritesManager manager;
+  final HistoryManager history;
+  final DesktopChromeController chrome;
+  final _VerticalTabsSource source;
+
+  Widget tree() => FavoritesScope(
+    manager: manager,
+    child: HistoryScope(
+      manager: history,
+      child: MaterialApp(
+        navigatorKey: appNavigation.rootNavigatorKey,
+        builder: (context, child) =>
+            DesktopChromeScope(controller: chrome, child: WindowFrame(child!)),
+        home: const MainPage(),
+      ),
+    ),
+  );
+
+  Future<void> mount(WidgetTester tester) async {
+    await tester.pumpWidget(tree());
+    await tester.pumpAndSettle();
+  }
+}
+
+void _noop() {}
+
+Finder _entry(String kind) => find.byKey(ValueKey('vertical-tab-entry-$kind'));
+
+Finder _verticalTab(String id) => find.descendant(
+  of: find.byType(VerticalTabList),
+  matching: find.byKey(ValueKey(id)),
+);
+
+Finder _verticalTabAt(DesktopWorkspaceState workspace, int index) =>
+    _verticalTab(workspace.record.tabs[index].id);
+
+Finder get _newTabButton => find.descendant(
+  of: find.byType(VerticalTabList),
+  matching: find.text('New tab'),
+);
+
+DesktopWorkspaceState _workspace(WidgetTester tester) =>
+    tester.state<DesktopWorkspaceState>(find.byType(DesktopWorkspace));
+
+List<String> _tabIds(DesktopWorkspaceState workspace) => [
+  for (final tab in workspace.record.tabs) tab.id,
+];
+
+List<List<String>> _routeStacks(DesktopWorkspaceState workspace) => [
+  for (final tab in workspace.record.tabs)
+    [for (final route in tab.routes) route.id],
+];
+
+bool _focusInside(WidgetTester tester, Finder ancestor) {
+  final context = FocusManager.instance.primaryFocus?.context;
+  if (context is! Element) return false;
+  final target = tester.element(ancestor);
+  if (identical(context, target)) return true;
+  var inside = false;
+  context.visitAncestorElements((element) {
+    if (identical(element, target)) {
+      inside = true;
+      return false;
+    }
+    return true;
+  });
+  return inside;
+}
+
+/// Keyboard reachability: the entry must own a focusable node, and that node
+/// must accept focus without any pointer interaction.
+Future<void> _focusEntry(WidgetTester tester, Finder entry) async {
+  final icon = find.descendant(of: entry, matching: find.byType(Icon));
+  expect(icon, findsWidgets);
+  final node = Focus.of(tester.element(icon.first), createDependency: false);
+  expect(
+    node.canRequestFocus,
+    isTrue,
+    reason: 'the fixed entry must expose a focusable button node',
+  );
+  node.requestFocus();
+  await tester.pump();
+  expect(
+    _focusInside(tester, entry),
+    isTrue,
+    reason: 'keyboard focus must land inside the fixed entry',
+  );
+}
+
+Future<void> _dragVertically(
+  WidgetTester tester,
+  Finder item,
+  double dy,
+) async {
+  final gesture = await tester.startGesture(tester.getCenter(item));
+  await tester.pump();
+  const steps = 10;
+  for (var step = 0; step < steps; step++) {
+    await gesture.moveBy(Offset(0, dy / steps));
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  await tester.pump(const Duration(milliseconds: 100));
+  await gesture.up();
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  App.dataPath = App.cachePath = Directory.systemTemp.path;
+
+  setUp(() {
+    workspaceTabDragActive.value = false;
+    workspaceTabPointerOver.value = false;
+  });
+
+  Future<_Host> createHost(
+    WidgetTester tester, {
+    Object? storedPosition = WorkspacePreferences.tabBarPositionTop,
+    String? initialFolder = 'A',
+  }) async {
+    final root = Directory.systemTemp.createTempSync('vertical-tabs-');
+    final oldPath = App.dataPath, oldCache = App.cachePath;
+    final oldSettings = Map<String, dynamic>.from(
+      appdata.toJson()['settings'] as Map,
+    );
+    final oldImplicit = Map<String, dynamic>.from(appdata.implicitData);
+    final oldMain = appNavigation.mainNavigatorKey;
+    App.dataPath = App.cachePath = root.path;
+    appdata.settings['language'] = 'en-US';
+    appdata.settings['blockedWords'] = <String>[];
+    appdata.settings['favoritesDisplayMode'] = 'gallery';
+    appdata.settings['favoritesDensity'] = 'comfortable';
+    appdata.settings['favoritesFilterPanelOpen'] = false;
+    appdata.settings['initialPage'] = '1';
+    appdata.settings['workspaceTabBarPosition'] = storedPosition;
+    appdata.implicitData.clear();
+    appdata.implicitData['favoriteFolder'] = {
+      'name': initialFolder,
+      'isNetwork': false,
+    };
+    final manager = LocalFavoritesManager.independent();
+    final history = HistoryManager.create();
+    final chrome = DesktopChromeController();
+    final source = _VerticalTabsSource();
+    configureComicSourceRegistry(
+      all: () => [source],
+      find: (key) => key == source.key ? source : null,
+      fromIntKey: (key) => key == source.key.hashCode ? source : null,
+      isEmpty: () => false,
+    );
+    configureComicWidgets(
+      comicPageBuilder:
+          ({required id, required sourceKey, cover, title, heroID}) =>
+              ComicPage(
+                id: id,
+                sourceKey: sourceKey,
+                cover: cover,
+                title: title,
+                heroID: heroID,
+              ),
+      favoriteDisplayStateResolver: () =>
+          const ComicFavoriteDisplayState(isGallery: true, galleryColumns: 4),
+    );
+    final navigator = GlobalKey<NavigatorState>();
+    appNavigation.mainNavigatorKey = navigator;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('window_manager'),
+      (_) async => false,
+    );
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1400, 900);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      // Let the post-frame tab disposals run before the chrome and the global
+      // settings are restored, so no retained page can observe either.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await settleSidebarWork(tester, () => appdata.writeImplicitData());
+      await tester.runAsync(() async {
+        await manager.debugWaitForHashedIdsRefresh();
+        manager.close();
+        history.close();
+      });
+      chrome.dispose();
+      configureComicWidgets();
+      configureComicSourceRegistry(
+        all: () => [],
+        find: (_) => null,
+        fromIntKey: (_) => null,
+        isEmpty: () => true,
+      );
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('window_manager'),
+        null,
+      );
+      oldSettings.forEach((k, v) => appdata.settings[k] = v);
+      appdata.implicitData = oldImplicit;
+      appNavigation.mainNavigatorKey = oldMain;
+      App.dataPath = oldPath;
+      App.cachePath = oldCache;
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      root.deleteSync(recursive: true);
+    });
+    await tester.runAsync(() async {
+      await OpenCC.init();
+      await manager.init();
+      await history.init();
+      await manager.createFolder('A');
+      await manager.createFolder('B');
+      for (var i = 0; i < 8; i++) {
+        await manager.addComic(
+          'A',
+          FavoriteItem(
+            id: 'book-$i',
+            name: 'Book $i',
+            coverPath: '',
+            author: 'Author',
+            type: ComicType.fromKey(source.key),
+            tags: const [],
+          ),
+        );
+      }
+      await manager.debugWaitForHashedIdsRefresh();
+    });
+    return _Host(
+      root: root,
+      manager: manager,
+      history: history,
+      chrome: chrome,
+      source: source,
+    );
+  }
+
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 400));
+    await settleSidebarWork(tester, () => appdata.writeImplicitData());
+    await tester.pump(const Duration(milliseconds: 400));
+    await settleSidebarWork(tester, _workspace(tester).waitForSettingsSave);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> setPosition(WidgetTester tester, Object? value) async {
+    appdata.settings['workspaceTabBarPosition'] = value;
+    await settle(tester);
+  }
+
+  // ---------------------------------------------------------------------
+  // Requirement: 标签栏位置偏好
+  // ---------------------------------------------------------------------
+
+  testWidgets(
+    'default top: a missing stored preference renders the unchanged horizontal shell',
+    (tester) async {
+      final host = await createHost(tester, storedPosition: null);
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+
+      // A fresh install ships the top default, and an absent value reads as top.
+      expect(
+        applicationPreferenceDefaults['workspaceTabBarPosition'],
+        WorkspacePreferences.tabBarPositionTop,
+      );
+      expect(WorkspacePreferences.tabBarPosition.normalize(null), 'top');
+      expect(
+        GlobalPreferenceStore(
+          appdata.settings,
+        ).read(WorkspacePreferences.tabBarPosition),
+        'top',
+      );
+
+      expect(workspace.tabBarPosition, 'top');
+      expect(workspace.hasSideTabBar, isFalse);
+      expect(find.byType(WorkspaceTabStrip), findsOneWidget);
+      expect(find.byType(VerticalTabList), findsNothing);
+      // The pre-change sidebar: Search entry, pane items and the favorites tree.
+      expect(
+        find.widgetWithText(TextButton, 'Search').hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('favorites-sidebar-tree')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('illegal stored value falls back to top without crashing', (
+    tester,
+  ) async {
+    final host = await createHost(tester, storedPosition: 'diagonal');
+    await host.mount(tester);
+    final workspace = _workspace(tester);
+
+    expect(workspace.tabBarPosition, 'top');
+    expect(find.byType(WorkspaceTabStrip), findsOneWidget);
+    expect(find.byType(VerticalTabList), findsNothing);
+
+    // A non-string value is equally invalid and must not break the shell.
+    await setPosition(tester, 42);
+    expect(workspace.tabBarPosition, 'top');
+    expect(find.byType(WorkspaceTabStrip), findsOneWidget);
+    expect(find.byType(VerticalTabList), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'switching position keeps tabs, order, active tab, stacks and page state',
+    (tester) async {
+      final host = await createHost(tester);
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+
+      await tester.tap(find.byTooltip('New tab'));
+      await settle(tester);
+      workspace.openBackground(
+        WorkspaceRouteRecord(
+          kind: WorkspacePageKind.comic,
+          arguments: {'id': 'book-0', 'sourceKey': host.source.key},
+        ),
+        activateNow: true,
+      );
+      await settle(tester);
+
+      final ids = _tabIds(workspace);
+      final activeId = workspace.record.activeId;
+      final stacks = _routeStacks(workspace);
+      final favoritesStates = tester
+          .stateList(find.byType(LocalFavoritesPage))
+          .toList();
+      final comicState = tester.state(find.byType(ComicPage));
+      final requests = List<String>.of(host.source.requests);
+      expect(ids, hasLength(3));
+      expect(requests, contains('book-0'));
+
+      void expectSessionPreserved() {
+        expect(_tabIds(workspace), ids);
+        expect(workspace.record.activeId, activeId);
+        expect(_routeStacks(workspace), stacks);
+        expect(
+          tester.stateList(find.byType(LocalFavoritesPage)),
+          unorderedEquals(favoritesStates),
+          reason: 'switching position must not recreate or reload tabs',
+        );
+        expect(tester.state(find.byType(ComicPage)), same(comicState));
+        expect(
+          host.source.requests,
+          requests,
+          reason: 'switching position must not reload the open details page',
+        );
+      }
+
+      await setPosition(tester, 'side');
+      expect(find.byType(VerticalTabList), findsOneWidget);
+      expect(find.byType(WorkspaceTabStrip), findsNothing);
+      expectSessionPreserved();
+
+      await setPosition(tester, 'top');
+      expect(find.byType(WorkspaceTabStrip), findsOneWidget);
+      expect(find.byType(VerticalTabList), findsNothing);
+      expectSessionPreserved();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('side position persists to disk and survives a restart', (
+    tester,
+  ) async {
+    final host = await createHost(tester);
+    await host.mount(tester);
+
+    // Persist through the real settings path used by the Workspace section.
+    await settleSidebarWork(
+      tester,
+      () async => appdata.updateSettings((draft) {
+        GlobalPreferenceStore(
+          draft,
+        ).write(WorkspacePreferences.tabBarPosition, 'side');
+      }),
+    );
+    final saved =
+        jsonDecode(File('${host.root.path}/appdata.json').readAsStringSync())
+            as Map<String, dynamic>;
+    expect(
+      (saved['settings'] as Map)['workspaceTabBarPosition'],
+      WorkspacePreferences.tabBarPositionSide,
+    );
+
+    // Restart: unmount, forget the in-memory value, reload from disk and mount
+    // a fresh shell.
+    await tester.pumpWidget(const SizedBox());
+    appdata.settings['workspaceTabBarPosition'] =
+        WorkspacePreferences.tabBarPositionTop;
+    await settleSidebarWork(
+      tester,
+      () => appdata.loadDataForTesting(host.root.path),
+    );
+    expect(
+      appdata.settings['workspaceTabBarPosition'],
+      WorkspacePreferences.tabBarPositionSide,
+    );
+
+    await host.mount(tester);
+    final workspace = _workspace(tester);
+    expect(workspace.tabBarPosition, 'side');
+    expect(workspace.hasSideTabBar, isTrue);
+    expect(find.byType(VerticalTabList), findsOneWidget);
+    expect(find.byType(WorkspaceTabStrip), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  // ---------------------------------------------------------------------
+  // Requirement: 竖向标签列表的固定入口
+  // ---------------------------------------------------------------------
+
+  testWidgets('side mode renders the five fixed entries above the tab list', (
+    tester,
+  ) async {
+    final host = await createHost(tester);
+    await host.mount(tester);
+    final workspace = _workspace(tester);
+    await setPosition(tester, 'side');
+
+    expect(find.byType(VerticalTabList), findsOneWidget);
+    final centers = <double>[];
+    for (var i = 0; i < _kinds.length; i++) {
+      final entry = _entry(_kinds[i]);
+      expect(entry, findsOneWidget);
+      final button = tester.widget<IconButton>(entry);
+      expect(button.tooltip, _entryLabels[i]);
+      expect(button.onPressed, isNotNull);
+      // Fixed entries are buttons: no close affordance of their own.
+      expect(
+        find.descendant(of: entry, matching: find.byTooltip('Close tab')),
+        findsNothing,
+      );
+      centers.add(tester.getCenter(entry).dx);
+    }
+    // Rendered in the declared order (search, home, favorites, explore,
+    // categories) inside the button group at the top of the sidebar.
+    for (var i = 1; i < centers.length; i++) {
+      expect(centers[i], greaterThan(centers[i - 1]));
+    }
+    final entryBar = tester.getRect(_entry('search'));
+    final firstTab = tester.getRect(_verticalTabAt(workspace, 0));
+    expect(entryBar.bottom, lessThanOrEqualTo(firstTab.top));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('clicking a fixed entry creates and activates that root tab', (
+    tester,
+  ) async {
+    final host = await createHost(tester);
+    await host.mount(tester);
+    final workspace = _workspace(tester);
+    await setPosition(tester, 'side');
+
+    // The Home root page needs application-level scopes (data sync, follow
+    // updates) that this shell host does not mount, so its click is covered by
+    // `vertical_tab_list_test.dart`; every other root page is mounted here.
+    const clickableKinds = <String>[
+      'search',
+      'favorites',
+      'explore',
+      'categories',
+    ];
+    final originalIds = _tabIds(workspace);
+    for (final kind in clickableKinds) {
+      final before = workspace.record.tabs.length;
+      await tester.tap(_entry(kind));
+      await settle(tester);
+      expect(workspace.record.tabs.length, before + 1);
+      expect(workspace.record.activeId, workspace.record.tabs.last.id);
+      expect(workspace.record.active!.routes, hasLength(1));
+      expect(workspace.record.active!.current.kind.name, kind);
+    }
+    // The tabs that already existed are preserved, in order.
+    expect(_tabIds(workspace).take(originalIds.length), originalIds);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('clicking the same fixed entry twice creates independent tabs', (
+    tester,
+  ) async {
+    final host = await createHost(tester);
+    await host.mount(tester);
+    final workspace = _workspace(tester);
+    await setPosition(tester, 'side');
+
+    List<WorkspaceTabRecord> favoritesTabs() => [
+      for (final tab in workspace.record.tabs)
+        if (tab.current.kind == WorkspacePageKind.favorites) tab,
+    ];
+    final existing = favoritesTabs().length;
+    expect(existing, greaterThanOrEqualTo(1));
+
+    await tester.tap(_entry('favorites'));
+    await settle(tester);
+    await tester.tap(_entry('favorites'));
+    await settle(tester);
+
+    final tabs = favoritesTabs();
+    expect(tabs, hasLength(existing + 2));
+    final first = tabs[existing];
+    final second = tabs[existing + 1];
+    expect(first.id, isNot(second.id));
+    expect(first.routes.single.id, isNot(second.routes.single.id));
+    expect(workspace.record.activeId, second.id);
+
+    // Each tab owns its own stack: navigating inside one leaves the other alone.
+    workspace.activateTab(first.id);
+    await settle(tester);
+    workspace.openCurrent(WorkspaceRouteRecord(kind: WorkspacePageKind.search));
+    await settle(tester);
+    expect(first.routes, hasLength(2));
+    expect(second.routes, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'fixed entries cannot be dragged or closed and survive closing every tab',
+    (tester) async {
+      final host = await createHost(tester);
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+      await setPosition(tester, 'side');
+
+      await tester.tap(_newTabButton);
+      await settle(tester);
+      final ids = _tabIds(workspace);
+      final activeId = workspace.record.activeId;
+      expect(ids, hasLength(2));
+
+      // Dragging a fixed entry never reorders the ordinary tabs.
+      final gesture = await tester.startGesture(
+        tester.getCenter(_entry('favorites')),
+      );
+      await gesture.moveBy(const Offset(0, 160));
+      await tester.pump(const Duration(milliseconds: 100));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(_tabIds(workspace), ids);
+      expect(workspace.record.activeId, activeId);
+      expect(workspaceTabDragActive.value, isFalse);
+
+      // Closing every ordinary tab never removes the fixed entries.
+      var guard = 0;
+      while (workspace.record.tabs.isNotEmpty && guard++ < 8) {
+        final id = workspace.record.tabs.first.id;
+        await tester.tap(
+          find
+              .descendant(
+                of: _verticalTab(id),
+                matching: find.byTooltip('Close tab'),
+              )
+              .hitTestable(),
+        );
+        await settle(tester);
+      }
+      expect(workspace.record.tabs, isEmpty);
+      for (final kind in _kinds) {
+        expect(_entry(kind), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('fixed entries are keyboard focusable and activate with Enter', (
+    tester,
+  ) async {
+    final host = await createHost(tester);
+    await host.mount(tester);
+    final workspace = _workspace(tester);
+    await setPosition(tester, 'side');
+
+    final before = workspace.record.tabs.length;
+    await _focusEntry(tester, _entry('explore'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(tester);
+
+    expect(workspace.record.tabs.length, before + 1);
+    expect(workspace.record.activeId, workspace.record.tabs.last.id);
+    expect(workspace.record.active!.current.kind, WorkspacePageKind.explore);
+    expect(tester.takeException(), isNull);
+  });
+
+  // ---------------------------------------------------------------------
+  // Requirement: 竖向普通标签列表
+  // ---------------------------------------------------------------------
+
+  testWidgets(
+    'vertical drag reorders tabs, keeps the active tab and persists the order',
+    (tester) async {
+      final host = await createHost(tester);
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+      await setPosition(tester, 'side');
+
+      await tester.tap(_newTabButton);
+      await settle(tester);
+      await tester.tap(_newTabButton);
+      await settle(tester);
+      final ids = _tabIds(workspace);
+      final activeId = workspace.record.activeId;
+      expect(ids, hasLength(3));
+      expect(activeId, ids.last);
+
+      await _dragVertically(tester, _verticalTabAt(workspace, 0), 52);
+      expect(_tabIds(workspace), [ids[1], ids[0], ids[2]]);
+      expect(workspace.record.activeId, activeId);
+      expect(workspaceTabDragActive.value, isFalse);
+
+      await _dragVertically(tester, _verticalTabAt(workspace, 2), -52);
+      expect(_tabIds(workspace), [ids[1], ids[2], ids[0]]);
+      expect(workspace.record.activeId, activeId);
+
+      // The reordered order reaches the persisted snapshot.
+      await settle(tester);
+      final snapshot =
+          appdata.implicitData[WorkspaceStore.key] as Map<String, dynamic>;
+      expect([
+        for (final tab in snapshot['tabs'] as List) (tab as Map)['id'],
+      ], _tabIds(workspace));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'the new tab button stays visible and clickable at the bottom of a long list',
+    (tester) async {
+      final host = await createHost(tester);
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+      await setPosition(tester, 'side');
+
+      for (var i = 0; i < 24; i++) {
+        workspace.openBackground(
+          WorkspaceRouteRecord(kind: WorkspacePageKind.favorites),
+        );
+      }
+      await settle(tester);
+
+      final list = find
+          .descendant(
+            of: find.byType(VerticalTabList),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final position = tester.state<ScrollableState>(list).position;
+      expect(
+        position.maxScrollExtent,
+        greaterThan(0),
+        reason: 'the tab list must actually overflow before scrolling',
+      );
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+
+      expect(
+        _verticalTabAt(
+          workspace,
+          workspace.record.tabs.length - 1,
+        ).hitTestable(),
+        findsOneWidget,
+      );
+      expect(_newTabButton.hitTestable(), findsOneWidget);
+
+      final before = workspace.record.tabs.length;
+      await tester.tap(_newTabButton.hitTestable());
+      await settle(tester);
+      expect(workspace.record.tabs.length, before + 1);
+      expect(workspace.record.activeId, workspace.record.tabs.last.id);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'double tapping blank space creates a tab while double tapping a tab only activates',
+    (tester) async {
+      final host = await createHost(tester);
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+      await setPosition(tester, 'side');
+
+      await tester.tap(_newTabButton);
+      await settle(tester);
+      final ids = _tabIds(workspace);
+      expect(ids, hasLength(2));
+
+      final listRect = tester.getRect(find.byType(VerticalTabList));
+      final lastTab = tester.getRect(_verticalTabAt(workspace, 1));
+      final button = tester.getRect(_newTabButton);
+      final blank = Offset(
+        listRect.center.dx,
+        (lastTab.bottom + button.top) / 2,
+      );
+      expect(blank.dy, greaterThan(lastTab.bottom));
+      expect(blank.dy, lessThan(button.top));
+
+      await tester.tapAt(blank);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(blank);
+      await settle(tester);
+      expect(workspace.record.tabs.length, ids.length + 1);
+      expect(workspace.record.activeId, workspace.record.tabs.last.id);
+      expect(_tabIds(workspace).take(ids.length), ids);
+
+      // A double tap on a tab body only activates that tab.
+      final target = workspace.record.tabs.first.id;
+      await tester.tap(_verticalTab(target));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(_verticalTab(target));
+      await settle(tester);
+      expect(workspace.record.tabs.length, ids.length + 1);
+      expect(workspace.record.activeId, target);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'dropping a comic on the vertical list opens a background tab without reordering',
+    (tester) async {
+      final host = await createHost(tester);
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+      await setPosition(tester, 'side');
+
+      final ids = _tabIds(workspace);
+      final activeId = workspace.record.activeId;
+      final card = find.byType(ComicTile).hitTestable().first;
+      final comic = tester.widget<ComicTile>(card).comic;
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(card),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, -30));
+      await tester.pump();
+      await gesture.moveTo(tester.getCenter(find.byType(VerticalTabList)));
+      await tester.pump();
+      await gesture.up();
+      await settle(tester);
+
+      expect(workspace.record.tabs.length, ids.length + 1);
+      expect(_tabIds(workspace).take(ids.length), ids);
+      final created = workspace.record.tabs.last;
+      expect(created.current.kind, WorkspacePageKind.comic);
+      expect(created.current.arguments['id'], comic.id);
+      expect(created.current.arguments['sourceKey'], comic.sourceKey);
+      expect(
+        workspace.record.activeId,
+        activeId,
+        reason: 'a dropped comic opens in the background',
+      );
+      expect(workspaceTabDragActive.value, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'right clicking a vertical tab opens no menu and starts no drag',
+    (tester) async {
+      final host = await createHost(tester);
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+      await setPosition(tester, 'side');
+
+      await tester.tap(_newTabButton);
+      await settle(tester);
+      final ids = _tabIds(workspace);
+      final activeId = workspace.record.activeId;
+
+      await tester.tap(
+        _verticalTabAt(workspace, 0),
+        buttons: kSecondaryMouseButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PopupMenuItem), findsNothing);
+      expect(find.text('Move left'), findsNothing);
+      expect(find.text('Move right'), findsNothing);
+      expect(_tabIds(workspace), ids);
+      expect(workspace.record.activeId, activeId);
+      expect(workspaceTabDragActive.value, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  // ---------------------------------------------------------------------
+  // Requirement: 竖向模式与侧栏形态
+  // ---------------------------------------------------------------------
+
+  testWidgets('side mode sidebar renders no favorites tree', (tester) async {
+    final host = await createHost(tester);
+    await host.mount(tester);
+
+    expect(
+      find.byKey(const ValueKey('favorites-sidebar-tree')),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is FavoritesFolderSidebar && !widget.withAppbar,
+      ),
+      findsOneWidget,
+    );
+
+    await setPosition(tester, 'side');
+
+    expect(find.byType(VerticalTabList), findsOneWidget);
+    expect(find.byKey(const ValueKey('favorites-sidebar-tree')), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is FavoritesFolderSidebar && !widget.withAppbar,
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(VerticalTabList),
+        matching: find.byType(FavoritesFolderSidebar),
+      ),
+      findsNothing,
+    );
+    // The horizontal sidebar entries are replaced by the fixed entries.
+    expect(
+      find.widgetWithText(TextButton, 'Search').hitTestable(),
+      findsNothing,
+    );
+    expect(find.text('Home').hitTestable(), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'the favorites tab shows the in-page group selector with remembered state',
+    (tester) async {
+      // Start without a selected folder: the first selection then mounts the
+      // folder page instead of replacing an already mounted one.
+      final host = await createHost(tester, initialFolder: null);
+      await host.mount(tester);
+      await setPosition(tester, 'side');
+
+      final chooser = find.byWidgetPredicate(
+        (widget) => widget is FavoritesFolderSidebar && widget.withAppbar,
+      );
+      expect(chooser, findsOneWidget);
+      for (final group in ['Local', 'Series', 'Network']) {
+        expect(
+          find.descendant(of: chooser, matching: find.text(group)),
+          findsOneWidget,
+        );
+      }
+
+      // Collapsing a group is remembered by the shared section state.
+      await tester.tap(
+        find.descendant(of: chooser, matching: find.text('Local')),
+      );
+      await tester.pump();
+      expect(
+        tester
+            .widget<FavoritesFolderSidebar>(chooser)
+            .sections!
+            .expanded(FavoriteSidebarSection.local),
+        isFalse,
+      );
+      expect(
+        find.descendant(of: chooser, matching: find.text('A')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: chooser, matching: find.text('B')),
+        findsNothing,
+      );
+      await tester.tap(
+        find.descendant(of: chooser, matching: find.text('Local')),
+      );
+      await tester.pump();
+
+      // Selecting a folder updates the content and closes the selector.
+      await tester.tap(find.descendant(of: chooser, matching: find.text('B')));
+      await settle(tester);
+      expect(chooser, findsNothing);
+      expect(
+        tester
+            .widget<LocalFavoritesPage>(find.byType(LocalFavoritesPage))
+            .folder,
+        'B',
+      );
+
+      // The Folders entry reopens it; CloseButton returns to the content.
+      await tester.tap(find.byTooltip('Folders'));
+      await settle(tester);
+      expect(chooser, findsOneWidget);
+      await tester.tap(
+        find.descendant(of: chooser, matching: find.byType(CloseButton)),
+      );
+      await settle(tester);
+      expect(chooser, findsNothing);
+
+      // Back on top the persistent tree returns with the same selection.
+      await setPosition(tester, 'top');
+      expect(chooser, findsNothing);
+      expect(
+        find.byKey(const ValueKey('favorites-sidebar-tree')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<LocalFavoritesPage>(find.byType(LocalFavoritesPage))
+            .folder,
+        'B',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'immersive reading hides the sidebar and vertical list, then restores them',
+    (tester) async {
+      final host = await createHost(tester);
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+      await setPosition(tester, 'side');
+
+      final activeId = workspace.record.activeId;
+      final chrome = DesktopChromeScope.maybeRead(
+        tester.element(find.byType(DesktopWorkspace)),
+      )!;
+      chrome.setReaderActions(
+        const DesktopReaderActions(
+          openSettings: _noop,
+          openChapters: _noop,
+          toggleThumbnails: _noop,
+          immersive: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(VerticalTabList), findsNothing);
+      expect(find.byType(BookshelfWorkspace), findsOneWidget);
+      expect(workspace.record.activeId, activeId);
+
+      chrome.setReaderActions(null);
+      await tester.pumpAndSettle();
+      expect(find.byType(VerticalTabList), findsOneWidget);
+      expect(workspace.record.activeId, activeId);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('the compact overlay sidebar shows fixed entries and tabs', (
+    tester,
+  ) async {
+    final host = await createHost(tester);
+    await host.mount(tester);
+    await setPosition(tester, 'side');
+
+    tester.view.physicalSize = const Size(600, 900);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Toggle bookshelf'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('bookshelf-scrim')), findsOneWidget);
+    expect(find.byType(VerticalTabList), findsOneWidget);
+    for (final kind in _kinds) {
+      expect(_entry(kind), findsOneWidget);
+    }
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is FavoritesFolderSidebar && !widget.withAppbar,
+      ),
+      findsNothing,
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bookshelf-scrim')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+}
