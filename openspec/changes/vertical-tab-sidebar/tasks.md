@@ -1,0 +1,67 @@
+# Tasks
+
+> 环境：`./tool/test.sh` 跑全量测试（已含 `LD_LIBRARY_PATH`）；`fvm flutter analyze --fatal-infos --fatal-warnings`。代理 `127.0.0.1:9527`。
+> 前置：无。本 change 建立在 `workspace/tabs`、`workspace/tab-reorder`、`shell/bookshelf-hover-preview`、`favorites/sidebar-sections` 现有实现之上。
+
+## 1. 现状核查
+
+- [ ] 1.1 核对 `WorkspaceTabStrip`（`lib/app_shell/workspace/workspace_tab_strip.dart`）的入参、右键菜单（`onSecondaryTap`/`_showMenu`/`Move left`/`Move right`）、空白区双击与窗口拖动区、漫画 `DragTarget`，列出竖向列表需要复用的回调集合。验收点：清单带行号。
+- [ ] 1.2 核对 `DesktopWorkspaceState._buildWorkspaceTabs`、`DesktopChrome.setWorkspaceTabs` 与 `DesktopTopBar` 的布局关系：顶栏去掉标签后剩余哪些控件（后退/前进、搜索框、窗口控制、拖窗空白区）。验收点：写出顶栏改动点。
+- [ ] 1.3 核对侧栏渲染：`NaviPane.buildBookshelfNavigation()`（`lib/components/navigation_bar.dart`）、`BookshelfWorkspace` 的 expanded/compact/immersive 分支、`_navigateRoot`/`_showSearch`，确认五个固定入口对应的 `WorkspacePageKind`（search/home/favorites/explore/categories）。验收点：五个 kind 与现有入口一一对应。
+- [ ] 1.4 核对收藏标签页里的窄窗分组选择器：组件位置、是否可直接在 `FavoritesPage` 复用、与侧栏收藏树共享的状态来源。验收点：给出复用的组件位置或需要的抽取点。
+- [ ] 1.5 核对现有悬停预览触发链：`DesktopBookshelfToggle` 的 `MouseRegion`/`Focus` → `bookshelfPreviewPointer`/`bookshelfPreviewFocus` → `BookshelfWorkspace._previewVisible`，以及相关测试（`test/app_shell/bookshelf_*`、`desktop_top_bar_test.dart`、`sidebar_presentation_test.dart`）。验收点：列出需改断言与可保留用例。
+
+## 2. 位置偏好与工作区模型
+
+- [ ] 2.1 在设置「工作区」分区（`lib/features/settings/app.dart` 的 `Workspace` 分区）新增「标签栏位置」选项：顶部（默认）/ 侧边；新增键 `workspaceTabBarPosition`（`top` / `side`，缺失/非法回退 `top`），沿用既有设置读取/保存路径。验收点：读回旧数据默认是顶部。
+- [ ] 2.2 在 `DesktopWorkspaceState` 读取该偏好（监听设置变化，变更后无须重启即生效），提供切换后重渲染。验收点：`top` 时界面与现状完全一致。
+- [ ] 2.3 确认 `WorkspaceRecord` 无需改磁盘版本；切换位置不改变 `tabs`/`activeId`/各标签路由栈与运行实例。验收点：切换前后 `tabs` 顺序与现场一致。
+- [ ] 2.4 新文案（`Tab bar position`、`Top`、`Side`，及实现需要的提示词）走 `.tl` 并补 `assets/translation.json` 的 zh_CN/zh_TW。验收点：两语言 key 完整。
+
+## 3. 竖向标签列表组件
+
+- [ ] 3.1 新增 `lib/app_shell/workspace/vertical_tab_list.dart`：顶部固定入口区（搜索、主页、收藏、发现、分类五个按钮，图标 + 提示，可键盘聚焦），点击调用 `openBackground(root(kind), activateNow: true)` 永远新建标签；固定入口不进入 `WorkspaceRecord.tabs`、无关闭按钮、不可拖动。验收点：点两次「收藏」得到两个独立标签。
+- [ ] 3.2 固定入口下方为竖向普通标签列表（`ReorderableListView.builder`），每项显示标题（复用 `workspaceTitle`）、激活态、关闭按钮；点击激活、关闭走既有策略；上下拖动换位沿用 `newIndex > oldIndex ? newIndex - 1 : newIndex` 换算并调用同一 `reorderTab`。验收点：重排后激活标签与各标签现场不变。
+- [ ] 3.3 列表底部提供始终可见的「新建标签」按钮（`newTab`）；列表下方空白区双击新建并激活标签（双击标签本体只激活）；把漫画拖到列表/标签上仍 `openBackground` 后台打开。验收点：三条交互均有实现。
+- [ ] 3.4 竖向列表不做右键菜单；不使用 `WorkspaceWindowDragArea`（无窗口拖动冲突）；宽度沿用侧栏宽度 `AppSizes.bookshelfWidth`，文本溢出按现有侧栏规则截断。验收点：widget 测试无溢出报错。
+- [ ] 3.5 新文件登记到 `doc/architecture/dependency_baseline.json`（`ui_files` 或 `business_files` 按实际）；如涉及 watched 表同步 `check_architecture_dependencies.py`。验收点：`python3 .github/scripts/check_architecture_dependencies.py` 干净。
+
+## 4. 侧栏整合（竖向模式）
+
+- [ ] 4.1 `NaviPane`/`BookshelfWorkspace` 在竖向模式下把侧栏顶部内容替换为「固定入口 + 竖向标签列表」，不再渲染收藏树；横向模式保持现状（搜索 + 四项 + 收藏树）。验收点：两种模式各自内容正确。
+- [ ] 4.2 收藏标签页在竖向模式下显示既有窄窗分组导航选择器（本地/系列/网络，折叠状态与键盘行为沿用 `favorites/sidebar-sections`）；横向模式不重复显示。验收点：竖向模式下收藏页可选择分组与返回。
+- [ ] 4.3 窄窗（compact）覆盖层侧栏在竖向模式下同样显示固定入口 + 标签列表；沉浸阅读按既有规则隐藏侧栏与竖向标签列表。验收点：两种形态各一条用例。
+- [ ] 4.4 竖向模式顶栏去掉横向标签行后，剩余空白区仍由 `WorkspaceWindowDragArea` 承接窗口拖动与双击新建；搜索框/后退/前进/窗口控制位置不变。验收点：与 `workspace/tab-drag` 现有契约一致。
+
+## 5. 边缘热区悬停预览
+
+- [ ] 5.1 在 `AppSizes` 新增 `sidebarEdgeHotZoneWidth`（初值 8 逻辑像素），在 `BookshelfWorkspace` 左侧加不拦截点击的悬停热区（`MouseRegion`），指针进入热区触发既有预览显示（延迟沿用现有 `AppMotion` 值，≤300ms）；指针离开面板仍走既有宽限期关闭。验收点：热区不遮挡内容区点击/滚动。
+- [ ] 5.2 `DesktopBookshelfToggle` 的 `MouseRegion` 悬停不再写 `bookshelfPreviewPointer`（不再由开关悬停触发预览）；点击开关仍切换固定展开/收起；键盘焦点在开关仍可显示预览（无障碍等价保留，Escape 关、焦点回开关）。验收点：悬停开关不出现预览、聚焦开关出现预览。
+- [ ] 5.3 互斥保持不变：仅宽窗口 + 已收起 + 非沉浸时触发；compact、已展开、沉浸阅读不触发；预览不改变内容区布局、不写 `bookshelfExpanded`。验收点：四条用例。
+- [ ] 5.4 竖向模式下预览内为固定入口 + 竖向标签列表；点击固定入口（如搜索）后打中新标签并关闭预览。验收点：一次点击生效。
+
+## 6. 删除标签栏右键菜单
+
+- [ ] 6.1 删除 `workspace_tab_strip.dart` 中标签右键菜单相关代码（`onSecondaryTap` 上报、`_showMenu`、`Move left`/`Move right` 文案与样式），删除或调整对应测试。验收点：右键标签不出现菜单、不进入拖动状态。
+- [ ] 6.2 清理 `assets/translation.json` 中不再被引用的相关词条（先确认无其它引用）。验收点：`grep` 无残留引用。
+
+## 7. 测试
+
+- [ ] 7.1 新增 `test/app_shell/workspace_vertical_tabs_test.dart`：位置偏好默认/持久化/即时切换；五个固定入口顺序与「永远新建」；固定入口无关闭与拖动；竖向列表上下重排与激活保持；新建按钮与空白双击；漫画拖入；沉浸/窄窗。验收点：用例逐条对应 `workspace/vertical-tabs` 场景。
+- [ ] 7.2 新增边缘热区用例（可并到 `bookshelf_*` 测试）：进入边缘热区延迟后显示预览；悬停开关不触发；移开经宽限期关闭；不写偏好、不位移内容；immersive/compact/expanded 不触发。验收点：逐条对应 `shell/bookshelf-hover-preview` 场景。
+- [ ] 7.3 修改既有断言：`test/app_shell/workspace_tab_reorder_lifecycle_test.dart`、`workspace_keyboard_test.dart` 等中关于右键菜单「Move left/Right」的用例改为断言无菜单；`desktop_top_bar_test.dart` 中开关悬停触发预览的用例改为不触发；补齐收藏竖向导航用例。验收点：列出改动用例清单。
+- [ ] 7.4 回归：`./tool/test.sh` 全量通过、0 新增 skip；受影响的 workspace、bookshelf、favorites、settings、reader 相关文件单独再跑一次。验收点：计数写入交付说明。
+
+## 8. 自检与交付
+
+- [ ] 8.1 `fvm flutter analyze --fatal-infos --fatal-warnings` 0 项；`fvm dart format --output=none --set-exit-if-changed` 对改动 Dart 文件通过。验收点：两项命令结果。
+- [ ] 8.2 `python3 .github/scripts/check_architecture_dependencies.py`、`check_structure_imports.py`、`.github/scripts/release_version.py --check` 干净；`openspec validate vertical-tab-sidebar --strict` 通过。验收点：三项输出。
+- [ ] 8.3 `git diff --check` 干净；`pubspec.lock` 零差异；`WorkspaceRecord` 磁盘格式无变化。验收点：确认。
+- [ ] 8.4 编写 `delivery.md`：改动文件、位置偏好键与默认值、固定入口与竖向列表行为、边缘热区参数、删掉的菜单、测试计数与局限。验收点：含以上各节。
+
+## 9. 真实入口验收（待 owner）
+
+- [ ] 9.1 侧栏收起 → 指针移到窗口左边缘 → 预览展开（横向与竖向各一次）；内容区不位移；离开后收起；悬停顶栏开关不再出预览。验收点：与 spec 逐条一致。
+- [ ] 9.2 切到侧边标签栏：五个固定入口顺序正确；点「收藏」新建收藏标签；连点两次得到两个独立收藏标签；固定入口不能拖动/关闭。验收点：实际操作记录。
+- [ ] 9.3 竖向标签上下拖动换位（Linux niri 与 macOS 各一次）；激活标签与内容现场不变；空白双击/新建按钮可用；漫画拖入列表可用。验收点：操作记录。
+- [ ] 9.4 右键标签无菜单；切回顶部位置后横向标签行、拖动、窗口拖动与原有行为不变；重启后位置偏好保持。验收点：确认。

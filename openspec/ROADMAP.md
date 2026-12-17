@@ -6,6 +6,8 @@
 
 ## 执行顺序（依赖关系）
 
+**2026-12-18 立项（覆盖上方状态）**：新建活动 change `vertical-tab-sidebar`（**仅 spec 草案，未开工**）：纵向标签栏（Zen Browser 参考，书签侧栏顶部五个固定入口「搜索/主页/收藏/发现/分类」置顶、点击永远新建对应根页面标签 + 下方可拖动竖向普通标签列表），设置「工作区 → 标签栏位置」顶部/侧边（默认顶部）；删除标签栏右键菜单 `Move left/Right`；侧栏折叠态预览改为窗口左边缘热区触发；竖向模式下收藏树只在收藏标签页内出现（侧栏不渲染）。已与 owner 敲定：固定入口是按钮不是常驻标签（否决方案 2/3）、点击永远新建、收藏树只在收藏页。开工待 owner 放行。活动 change 1，正式 specs 48。
+
 **2026-12-15 收尾（覆盖上方）**：活动 change **清零**，`validate --specs --strict` **48 passed / 0 failed**，归档 **48**。本轮清掉四笔债：① js 测试假红（缺 `LD_LIBRARY_PATH`，非代码问题，新增 `tool/test.sh`，全量 5934 通过 0 失败）；② preset 写入绕过 `enabled`（写进去读不回，影响 18 个键）；③ 4 条 UI 跨 feature 依赖（allowlist 62→58）；④ WNACG 作者解析黑名单可由用户维护（按 owner 裁定「跳过黑名单里的组」）。`trackpad-swipe-linux-scroll` 经 owner 实测**现有实现已可前进后退**，不再需要改动，该 change 撤销立项（未产生代码）。版本文件已同步到 **1.20.0 / build 236**（`release.json`、`pubspec.yaml`、`CHANGELOG.md` 三者一致，`release_version.py --check --tag v1.20.0` 通过），合并与打 tag 由 owner 手动执行。
 
 **2026-12-15 状态（覆盖下方历史）**：活动 change 清零，`validate --specs --strict` **45 passed / 0 failed**，归档 40 → **45**。本轮收尾四个 change：`bookshelf-hover-preview`（24/24）、`workspace-tab-management`（21/21）、`macos-tab-drag-window-conflict`（8/8）、`tab-strip-reorderable-list`（17/17，标签行改用 `ReorderableListView`，Linux 在 niri-stage 实机验证拖动换位）。macOS 拖标签变拖窗口的根因：隐藏标题栏的 `.fullSizeContentView` 让 NSThemeFrame 在条带内发起窗口拖动，最终用 `isMovable = false` + `startDragging()`（`performDrag` 不依赖 `isMovable`）解决。遗留待登记：preset 写入绕过 comic `enabled=true`（reader-settings change Out of Scope）、Windows/Linux 触控板前进手势（BACKLOG）、`js_*` 测试依赖缺失的 `libflutter_qjs_plugin.so`。
