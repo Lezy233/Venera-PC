@@ -1,0 +1,63 @@
+# Delivery — vertical-tab-sidebar
+
+> 状态：实现完成，待 owner 实机验收（tasks.md §9）。分支 `dev`。
+> 提交链：`503e25a`（核查）→ `56f3baf`（§6 删菜单）→ `f5eb69d`（§2 位置偏好）→ `f1d80d8`（§3 竖向列表）→ `4d7718a`（§5 边缘热区）→ `91a0774`（§4 侧栏整合）→ `738cefe`（§7.1 测试）→ `da38f70`（§7.2–7.3 测试）→ 本提交（§7.4/§8 + delivery + README 修订）。
+
+## 改动文件
+
+- 新增 `lib/app_shell/workspace/vertical_tab_list.dart`：竖向标签列表组件（固定入口 + 可重排普通标签列表 + 新建按钮/空白双击/漫画拖入）。
+- `lib/app_shell/workspace/desktop_workspace.dart`：读取/监听 `workspaceTabBarPosition`，按位置切换顶栏横向标签行与渲染路径。
+- `lib/app_shell/workspace/workspace_tab_strip.dart`：删除标签右键菜单链路（`_Tab.onSecondaryTap`、`_TabState.onSecondaryTapUp`、`_TabMenuAction`、`_showTabMenu`），保留 `_menuAnchor` 与 `_AllTabsButton._showMenu`。
+- `lib/components/bookshelf_workspace.dart` / `bookshelf_preview.dart` / `desktop_top_bar.dart`：预览改由窗口左边缘热区触发，开关悬停不再写 `bookshelfPreviewPointer`（焦点触发保留）。
+- `lib/components/navigation_bar.dart`：侧栏接入竖向标签内容。
+- `lib/features/favorites/favorites_page.dart` / `local_favorites_page.dart` / `network_favorites_page.dart` / `side_bar.dart`：竖向模式收藏页内显示分组导航选择器，侧栏不渲染收藏树。
+- `lib/features/settings/app.dart`：设置「工作区」新增「标签栏位置」选项。
+- `lib/foundation/application_preferences.dart`：新增 `WorkspacePreferences.tabBarPosition`（`ChoicePreference('workspaceTabBarPosition', 'top', ['top', 'side'])`）。
+- `lib/design_system/tokens.dart`：新增 `AppSizes.sidebarEdgeHotZoneWidth = 8`。
+- `assets/translation.json`：新增 `Tab bar position` / `Top` / `Side` 双语文案；删除仅被右键菜单使用的 `Move left` / `Move right`。
+- `doc/architecture/dependency_baseline.json`：登记 `app_shell/workspace/vertical_tab_list.dart` 到 `ui_files`。
+- 测试：新增 `workspace_vertical_tabs_test.dart`（18 项，覆盖 §7.1 场景）、`vertical_tab_list_test.dart`（6 项）、`workspace_vertical_sidebar_test.dart`（3 项）；修改 `bookshelf_hover_preview_test.dart`、`desktop_top_bar_test.dart`、`workspace_tab_strip_test.dart`、`workspace_tab_reorder_lifecycle_test.dart`、`workspace_settings_test.dart`、`application_preferences_test.dart`、`sidebar_sections_test.dart`。
+- `README.md` / `README.en.md`：删除已不存在的标签右键菜单描述（实现与文档对齐）。
+
+## 位置偏好键与默认值
+
+- 键：`workspaceTabBarPosition`
+- 取值：`top`（默认）/ `side`
+- 非法或缺失回退 `top`；设置入口：「设置 → 工作区 → 标签栏位置」。
+- `WorkspaceRecord` 磁盘格式与版本（1）零变化；切换位置不改变 `tabs` / `activeId` / 各标签路由栈与现场。
+
+## 固定入口与竖向列表行为
+
+- 固定入口（顺序：搜索、主页、收藏、发现、分类）位于侧栏顶部，按钮可键盘聚焦，点击调用 `openBackground(root kind, activateNow: true)` **永远新建**并激活对应根页面标签（`search`/`home`/`favorites`/`explore`/`categories`）；不进入 `WorkspaceRecord.tabs`，无关闭按钮、不可拖动。
+- 竖向普通标签列表：`ReorderableListView.builder`，标题复用 `workspaceTitle`，带激活态与关闭按钮；上下拖动换位按 `newIndex > oldIndex ? newIndex - 1 : newIndex` 换算后调用同一 `reorderTab`；底部始终可见新建标签按钮；空白区双击新建；漫画拖入走 `openBackground` 后台打开；无右键菜单；不使用 `WorkspaceWindowDragArea`；宽度沿用 `AppSizes.bookshelfWidth`。
+- 竖向模式侧栏不渲染收藏树，收藏分组导航由收藏标签页内的分组导航选择器呈现（复用既有窄窗选择器，状态共享）；窄窗覆盖层同样显示固定入口+竖向列表；沉浸阅读隐藏侧栏与竖向标签列表；顶栏去掉横向标签行后剩余空白仍由 `WorkspaceWindowDragArea` 承接拖窗与双击新建。
+- 横向模式保持现状（除已删除的右键菜单与边缘触发的预览）。
+
+## 边缘热区参数
+
+- 热区宽度：`AppSizes.sidebarEdgeHotZoneWidth = 8` 逻辑像素（窗口左侧边缘）。
+- 进入延迟：沿用现有预览延迟 `AppMotion.fast`（160ms，≤300ms 要求）；离开面板经既有宽限期关闭。
+- 热区仅 hover 监听，不拦截内容区点击/拖动/滚动；悬停顶栏侧栏开关不再触发预览；键盘焦点在开关仍可打开预览，Escape 关闭并把焦点送回开关。
+- 仅宽窗口 + 已收起 + 非沉浸阅读时触发；compact / 已展开 / 沉浸不触发；不改变内容区布局、不写 `bookshelfExpanded`。
+- 竖向模式下预览内容为固定入口 + 竖向标签列表（复用 `widget.navigation`）。
+
+## 删掉的菜单
+
+- `workspace_tab_strip.dart`：标签右键菜单（`Move left` / `Move right`）及其枚举/弹单/上报链路全部删除；`_AllTabsButton` 的「All N」弹单与 `_menuAnchor` 保留。
+- 相关测试断言改为「右键不出现菜单、不进入拖动状态」。
+- README（中/英）同步去掉右键菜单描述。
+
+## 测试计数
+
+- 全量 `./tool/test.sh`：**5978 通过 / 150 跳过 / 0 失败**（改动前基线 5942 通过 / 150 跳过；净增 36 项）。日志：`tmp/vertical-logs/full-test.log`。
+- 相关目录复跑（G2 卡）：`test/app_shell` + `test/features/favorites`：**852 通过 / 0 失败 / 0 skip**。
+- settings + reader 相关复跑：**1159 通过 / 23 跳过 / 0 失败**。
+- `fvm flutter analyze --fatal-infos --fatal-warnings`：**0 项**；改动 Dart 文件 `dart format --set-exit-if-changed` 通过（24 个文件）。
+- `check_architecture_dependencies.py` / `check_structure_imports.py` / `release_version.py --check`：全部干净；`git diff --check` 干净；`pubspec.lock` 零差异；`openspec validate vertical-tab-sidebar --strict` 与 `--specs --strict`（48 项）通过。
+
+## 局限
+
+- tasks.md §9（owner 实机验收）未做：Linux niri / macOS 上竖向列表拖动换位、左边缘热区手感与延迟、macOS 顶部（traffic-lights）与窄窗覆盖层等需要 owner 按 9.1–9.4 实际确认。
+- 未改 `WorkspaceRecord` 磁盘格式；没有做旧快照迁移（本 change 不引入新的常驻标签，旧快照天然兼容）。
+- 竖向列表宽度沿用侧栏宽度，未提供宽度拖拽；固定入口按钮永远新建（不防止连点重复开同类型标签，这是 owner 决定的语义）。
+- 未做竖向列表的键盘拖动重排（沿用横向现有的拖动语义）。

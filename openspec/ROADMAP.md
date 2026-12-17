@@ -6,6 +6,8 @@
 
 ## 执行顺序（依赖关系）
 
+**2026-12-18 实施完成（待 owner 验收）**：`vertical-tab-sidebar` 八张模型卡（A–G2）+ 自检卡（H）全部完成，提交 `503e25a…da38f70` + 自检提交；tasks 36 项已勾 32 项，剩 §9 四条实机验收待 owner。要点：`workspaceTabBarPosition`（默认 top）设置项；竖向标签列表（五固定入口永远新建 + 可拖动普通标签）；侧栏预览改左边缘 8px 热区触发（开关悬停不再触发）；删除标签右键菜单（`Move left/Right`）与相关文案；竖向模式收藏树改在收藏页内（窄窗选择器）。全量 5978 通过 / 150 跳过 / 0 失败（+36），analyze 0，架构/结构/发布校验/openspec strict 全绿。
+
 **2026-12-18 立项（覆盖上方状态）**：新建活动 change `vertical-tab-sidebar`（**仅 spec 草案，未开工**）：纵向标签栏（Zen Browser 参考，书签侧栏顶部五个固定入口「搜索/主页/收藏/发现/分类」置顶、点击永远新建对应根页面标签 + 下方可拖动竖向普通标签列表），设置「工作区 → 标签栏位置」顶部/侧边（默认顶部）；删除标签栏右键菜单 `Move left/Right`；侧栏折叠态预览改为窗口左边缘热区触发；竖向模式下收藏树只在收藏标签页内出现（侧栏不渲染）。已与 owner 敲定：固定入口是按钮不是常驻标签（否决方案 2/3）、点击永远新建、收藏树只在收藏页。开工待 owner 放行。活动 change 1，正式 specs 48。
 
 **2026-12-15 收尾（覆盖上方）**：活动 change **清零**，`validate --specs --strict` **48 passed / 0 failed**，归档 **48**。本轮清掉四笔债：① js 测试假红（缺 `LD_LIBRARY_PATH`，非代码问题，新增 `tool/test.sh`，全量 5934 通过 0 失败）；② preset 写入绕过 `enabled`（写进去读不回，影响 18 个键）；③ 4 条 UI 跨 feature 依赖（allowlist 62→58）；④ WNACG 作者解析黑名单可由用户维护（按 owner 裁定「跳过黑名单里的组」）。`trackpad-swipe-linux-scroll` 经 owner 实测**现有实现已可前进后退**，不再需要改动，该 change 撤销立项（未产生代码）。版本文件已同步到 **1.20.0 / build 236**（`release.json`、`pubspec.yaml`、`CHANGELOG.md` 三者一致，`release_version.py --check --tag v1.20.0` 通过），合并与打 tag 由 owner 手动执行。

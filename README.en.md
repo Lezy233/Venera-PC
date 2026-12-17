@@ -42,7 +42,7 @@ Reading is powered by an open JavaScript extension interface that provides searc
 |---|---|
 | **Bookshelf workspace** | The bookshelf sidebar collapses and window controls merge into the workspace top bar. Narrow windows overlay the sidebar instead of resizing content, and restore the expanded preference and browsing state when the window widens again. |
 | **Multi-stack tabs** | Bookshelf, search, details, and reader open in tabs, with background opening, back/forward, closing, and workspace snapshot restore. Each tab keeps its own state. |
-| **Tab drag and reorder** | Drag a tab to reorder it without moving the window; the context menu offers Move left / Move right, disabled at the ends. Double-clicking blank space opens a new tab; double-clicking a tab only activates it. |
+| **Tab drag and reorder** | Drag a tab to reorder it without moving the window. Double-clicking blank space opens a new tab; double-clicking a tab only activates it. |
 | **Sidebar hover preview** | With the sidebar collapsed, hovering the toggle temporarily reveals a preview with enter/leave delays and a grace period so it does not flicker. Escape closes it and restores focus without changing the collapsed preference. |
 | **Trackpad gestures** | On macOS precision trackpads, horizontal two-finger swipes go back/forward across the whole content area, with a Firefox-style direction indicator; mostly vertical scrolls do not trigger it. |
 | **Shortcuts and command center** | All keyboard bindings live in one registry and can be customized, cleared, or reset in settings; conflicting bindings are rejected, global keys do not fire while typing, and macOS menus match the settings page. The top-bar search field behaves consistently for global search, favorites filtering, and chapter filtering. |
@@ -127,7 +127,7 @@ Download `VeneraPC-xxx.dmg` from the [latest stable release](https://github.com/
 
 - **Bookshelf workspace**: the sidebar collapses and merges window controls into the top bar. When the window narrows, the sidebar overlays content; widening it restores the previous expanded state and open pages without rebuilding content.
 - **Tabs**: content opens in tabs with background opening, back/forward, closing, and workspace snapshot restore after restart; each tab keeps its own state.
-- **Drag and context menu**: drag a tab to reorder; the context menu offers Move left / Move right, disabled at the ends. Double-click empty space to open a new tab and double-click a tab only to activate it.
+- **Drag to reorder**: drag a tab to reorder; double-click empty space to open a new tab and double-click a tab only to activate it.
 - **Hover preview**: with the sidebar collapsed, hover the toggle to reveal a temporary preview with enter/leave delays and a grace period at the toggle. Escape closes it and returns focus to the previous control without changing the collapsed preference.
 - **Mutually exclusive forms**: narrow-window overlay, pinned expansion, and hover preview do not interfere; immersive reading hides the tab row.
 
