@@ -493,6 +493,7 @@
     "app_shell/home_page.dart",
     "app_shell/main_page.dart",
     "app_shell/workspace/desktop_workspace.dart",
+    "app_shell/workspace/vertical_tab_list.dart",
     "app_shell/workspace/workspace_pages.dart",
     "app_shell/workspace/workspace_store.dart",
     "app_shell/workspace/workspace_tab_strip.dart",
