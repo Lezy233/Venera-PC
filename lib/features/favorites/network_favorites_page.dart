@@ -70,10 +70,16 @@ void _publishNetworkFavoriteChange(VoidCallback? onCommitted) {
 }
 
 class NetworkFavoritePage extends StatelessWidget {
-  const NetworkFavoritePage(this.data, {super.key, required this.showFolders});
+  const NetworkFavoritePage(
+    this.data, {
+    super.key,
+    required this.showFolders,
+    this.forceShowFolders = false,
+  });
 
   final FavoriteData data;
   final VoidCallback showFolders;
+  final bool forceShowFolders;
 
   @override
   Widget build(BuildContext context) {
@@ -82,20 +88,28 @@ class NetworkFavoritePage extends StatelessWidget {
             data,
             key: ObjectKey(data),
             showFolders: showFolders,
+            forceShowFolders: forceShowFolders,
           )
         : _NormalFavoritePage(
             data,
             key: ObjectKey(data),
             showFolders: showFolders,
+            forceShowFolders: forceShowFolders,
           );
   }
 }
 
 class _NormalFavoritePage extends StatefulWidget {
-  const _NormalFavoritePage(this.data, {super.key, required this.showFolders});
+  const _NormalFavoritePage(
+    this.data, {
+    super.key,
+    required this.showFolders,
+    this.forceShowFolders = false,
+  });
 
   final FavoriteData data;
   final VoidCallback showFolders;
+  final bool forceShowFolders;
 
   @override
   State<_NormalFavoritePage> createState() => _NormalFavoritePageState();
@@ -115,7 +129,9 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
             : AppbarStyle.blur,
         leading: Tooltip(
           message: "Folders".tl,
-          child: context.width <= favoritesTwoPanelChangeWidth
+          child:
+              context.width <= favoritesTwoPanelChangeWidth ||
+                  widget.forceShowFolders
               ? IconButton(
                   icon: const Icon(Icons.menu),
                   color: context.colorScheme.primary,
@@ -124,7 +140,9 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
               : null,
         ),
         title: GestureDetector(
-          onTap: context.width < favoritesTwoPanelChangeWidth
+          onTap:
+              context.width < favoritesTwoPanelChangeWidth ||
+                  widget.forceShowFolders
               ? widget.showFolders
               : null,
           child: Text(widget.data.title),
@@ -165,7 +183,9 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
       errorLeading: Appbar(
         leading: Tooltip(
           message: "Folders".tl,
-          child: context.width <= favoritesTwoPanelChangeWidth
+          child:
+              context.width <= favoritesTwoPanelChangeWidth ||
+                  widget.forceShowFolders
               ? IconButton(
                   icon: const Icon(Icons.menu),
                   color: context.colorScheme.primary,
@@ -174,7 +194,9 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
               : null,
         ),
         title: GestureDetector(
-          onTap: context.width < favoritesTwoPanelChangeWidth
+          onTap:
+              context.width < favoritesTwoPanelChangeWidth ||
+                  widget.forceShowFolders
               ? widget.showFolders
               : null,
           child: Text(widget.data.title),
@@ -227,10 +249,12 @@ class _MultiFolderFavoritesPage extends StatefulWidget {
     this.data, {
     super.key,
     required this.showFolders,
+    this.forceShowFolders = false,
   });
 
   final FavoriteData data;
   final VoidCallback showFolders;
+  final bool forceShowFolders;
 
   @override
   State<_MultiFolderFavoritesPage> createState() =>
@@ -291,7 +315,9 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
           : AppbarStyle.blur,
       leading: Tooltip(
         message: "Folders".tl,
-        child: context.width <= favoritesTwoPanelChangeWidth
+        child:
+            context.width <= favoritesTwoPanelChangeWidth ||
+                widget.forceShowFolders
             ? IconButton(
                 icon: const Icon(Icons.menu),
                 color: context.colorScheme.primary,
@@ -300,7 +326,9 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
             : null,
       ),
       title: GestureDetector(
-        onTap: context.width < favoritesTwoPanelChangeWidth
+        onTap:
+            context.width < favoritesTwoPanelChangeWidth ||
+                widget.forceShowFolders
             ? widget.showFolders
             : null,
         child: Text(widget.data.title),
@@ -310,7 +338,9 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
     var appBar = Appbar(
       leading: Tooltip(
         message: "Folders".tl,
-        child: context.width <= favoritesTwoPanelChangeWidth
+        child:
+            context.width <= favoritesTwoPanelChangeWidth ||
+                widget.forceShowFolders
             ? IconButton(
                 icon: const Icon(Icons.menu),
                 color: context.colorScheme.primary,
@@ -319,7 +349,9 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
             : null,
       ),
       title: GestureDetector(
-        onTap: context.width < favoritesTwoPanelChangeWidth
+        onTap:
+            context.width < favoritesTwoPanelChangeWidth ||
+                widget.forceShowFolders
             ? widget.showFolders
             : null,
         child: Text(widget.data.title),

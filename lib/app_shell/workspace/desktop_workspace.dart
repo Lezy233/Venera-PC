@@ -21,6 +21,7 @@ import 'workspace_store.dart';
 import 'package:venera_next/components/workspace_page_scope.dart';
 import 'workspace_pages.dart';
 import 'workspace_tab_strip.dart';
+import 'vertical_tab_list.dart';
 import 'package:venera_next/components/workspace_navigation_scope.dart';
 
 /// The desktop shell has one visible content stack, with retained siblings.
@@ -46,6 +47,11 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
   late final VoidCallback _openSettings = _showSettings;
   late final VoidCallback _openSearch = _showSearch;
   late final WidgetBuilder _workspaceTabsBuilder = _buildWorkspaceTabs;
+  late final WidgetBuilder _sideTitleBarBuilder = _buildSideTitleBar;
+  Widget _buildSideTitleBar(BuildContext _) => WorkspaceWindowDragArea(
+    onDoubleTap: newTab,
+    child: const SizedBox.expand(),
+  );
   Widget _buildWorkspaceTabs(BuildContext _) => WorkspaceTabStrip(
     record: record,
     openBackground: openBackground,
@@ -246,8 +252,8 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     );
     final horizontalTabs = !hasSideTabBar;
     chrome.setWorkspaceTabs(
-      visible: horizontalTabs && chrome.readerActions?.immersive != true,
-      builder: horizontalTabs ? _workspaceTabsBuilder : null,
+      visible: horizontalTabs ? chrome.readerActions?.immersive != true : true,
+      builder: horizontalTabs ? _workspaceTabsBuilder : _sideTitleBarBuilder,
     );
     if (tab != null) appNavigation.mainNavigatorKey = tab.navigator;
     _refreshNavigationAvailability();
@@ -613,6 +619,20 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
         observer: _unusedObserver,
         navigatorKey: _unusedNavigator,
         onWorkspaceNavigate: _navigateRoot,
+        sideNavigation: hasSideTabBar
+            ? VerticalTabList(
+                record: record,
+                activate: activateTab,
+                close: close,
+                newTab: newTab,
+                visited: {
+                  for (final tab in _tabs.values)
+                    if (tab.mountedOnce) tab.record.id,
+                },
+                reorder: reorderTab,
+                openBackground: openBackground,
+              )
+            : null,
         paneItems: [
           for (final pair in [
             ('Home', Icons.home_outlined),

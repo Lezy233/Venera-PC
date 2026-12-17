@@ -28,10 +28,10 @@
 
 ## 4. 侧栏整合（竖向模式）
 
-- [ ] 4.1 `NaviPane`/`BookshelfWorkspace` 在竖向模式下把侧栏顶部内容替换为「固定入口 + 竖向标签列表」，不再渲染收藏树；横向模式保持现状（搜索 + 四项 + 收藏树）。验收点：两种模式各自内容正确。
-- [ ] 4.2 收藏标签页在竖向模式下显示既有窄窗分组导航选择器（本地/系列/网络，折叠状态与键盘行为沿用 `favorites/sidebar-sections`）；横向模式不重复显示。验收点：竖向模式下收藏页可选择分组与返回。
-- [ ] 4.3 窄窗（compact）覆盖层侧栏在竖向模式下同样显示固定入口 + 标签列表；沉浸阅读按既有规则隐藏侧栏与竖向标签列表。验收点：两种形态各一条用例。
-- [ ] 4.4 竖向模式顶栏去掉横向标签行后，剩余空白区仍由 `WorkspaceWindowDragArea` 承接窗口拖动与双击新建；搜索框/后退/前进/窗口控制位置不变。验收点：与 `workspace/tab-drag` 现有契约一致。
+- [x] 4.1 `NaviPane`/`BookshelfWorkspace` 在竖向模式下把侧栏顶部内容替换为「固定入口 + 竖向标签列表」，不再渲染收藏树；横向模式保持现状（搜索 + 四项 + 收藏树）。验收点：两种模式各自内容正确。备注（2026-12-18）：`NaviPane` 新增可选 `sideNavigation` 槽，`DesktopWorkspaceState.build` 在 `hasSideTabBar` 时传入接入 `record`/`activateTab`/`close`/`newTab`/`reorderTab`/`openBackground` 的 `VerticalTabList`；`buildBookshelfNavigation()` 在 `sideNavigation != null` 时优先返回它，不再渲染 Search+四项+设置入口，顶部模式仍走原有分支。`workspace_vertical_sidebar_test.dart` 断言顶部/侧边模式侧栏内容互换。
+- [x] 4.2 收藏标签页在竖向模式下显示既有窄窗分组导航选择器（本地/系列/网络，折叠状态与键盘行为沿用 `favorites/sidebar-sections`）；横向模式不重复显示。验收点：竖向模式下收藏页可选择分组与返回。备注（2026-12-18）：`FavoritesPage` 监听 `workspaceTabBarPosition`，侧边模式隐藏常驻桌面收藏树并在页面左侧内嵌复用 `FavoritesFolderSidebar(withAppbar: true)` 分组选择器（共享 `_sections`/`_sectionFeedback`/当前项/键盘行为，`FavoritesFolderSidebar` 新增可选 `onClose`）；选择条目或 CloseButton 关闭选择器返回内容，Local/Network 与空状态通过 Folders 入口重新打开（`forceShowFolders` 透传）；切回顶部恢复桌面收藏树。`workspace_vertical_sidebar_test.dart` 覆盖三组、折叠、选择返回与切回顶部。
+- [x] 4.3 窄窗（compact）覆盖层侧栏在竖向模式下同样显示固定入口 + 标签列表；沉浸阅读按既有规则隐藏侧栏与竖向标签列表。验收点：两种形态各一条用例。备注（2026-12-18）：`BookshelfWorkspace` 的 expanded/compact 覆盖层与预览共用 `widget.navigation`（侧边模式即 `VerticalTabList`），沉浸条件沿用既有 `!immersive` 门控同时隐藏侧栏与预览；`workspace_vertical_sidebar_test.dart` 覆盖 600 宽 compact 覆盖层固定入口/标签列表与 immersive 隐藏恢复。
+- [x] 4.4 竖向模式顶栏去掉横向标签行后，剩余空白区仍由 `WorkspaceWindowDragArea` 承接窗口拖动与双击新建；搜索框/后退/前进/窗口控制位置不变。验收点：与 `workspace/tab-drag` 现有契约一致。备注（2026-12-18）：`DesktopWorkspaceState._syncChrome` 在侧边模式向 `setWorkspaceTabs` 传入 `_sideTitleBarBuilder`，顶栏空白区渲染 `WorkspaceWindowDragArea(onDoubleTap: newTab)`；开关/后退/前进等既有控件位置不变，横向模式仍渲染 `WorkspaceTabStrip`。`workspace_vertical_sidebar_test.dart` 断言控位置不变、空白双击新建标签及空白拖动调用 `startDragging`。
 
 ## 5. 边缘热区悬停预览
 

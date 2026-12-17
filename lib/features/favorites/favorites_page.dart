@@ -78,6 +78,34 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
   Route<void>? _folderSelector;
   late final FavoriteSidebarSections _sections;
   final _sectionFeedback = ValueNotifier<int>(0);
+  bool _sideTabBar = false;
+  bool _sideSelectorOpen = false;
+
+  bool _readSideTabBar() =>
+      GlobalPreferenceStore(
+        appdata.settings,
+      ).read(WorkspacePreferences.tabBarPosition) ==
+      WorkspacePreferences.tabBarPositionSide;
+
+  void _onSettingsChanged() {
+    if (!mounted) return;
+    final next = _readSideTabBar();
+    if (next == _sideTabBar) return;
+    setState(() {
+      _sideTabBar = next;
+      _sideSelectorOpen = next;
+    });
+  }
+
+  void _openSideSelector() {
+    if (_sideSelectorOpen) return;
+    setState(() => _sideSelectorOpen = true);
+  }
+
+  void _closeSideSelector() {
+    if (!_sideSelectorOpen) return;
+    setState(() => _sideSelectorOpen = false);
+  }
 
   @override
   Future<void> retrySettingsSave() async {
@@ -155,6 +183,9 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
 
   @override
   void initState() {
+    _sideTabBar = _readSideTabBar();
+    _sideSelectorOpen = _sideTabBar;
+    appdata.settings.addListener(_onSettingsChanged);
     _sections = FavoriteSidebarSections(
       appdata.implicitData[FavoriteSidebarSections.storageKey],
     );
@@ -208,11 +239,17 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _syncChrome();
     });
-    final twoPanel = context.width > favoritesTwoPanelChangeWidth;
+    final twoPanel =
+        !_sideTabBar && context.width > favoritesTwoPanelChangeWidth;
+    final sideSelectorWidth = _sideTabBar && _sideSelectorOpen
+        ? min(300.0, context.width - 16)
+        : 0.0;
     final leftBarOffset = !twoPanel
         ? -_leftBarWidth
         : (leftBarCollapsed ? -_leftBarWidth : 0.0);
-    final bodyLeft = twoPanel && !leftBarCollapsed ? _leftBarWidth : 0.0;
+    final bodyLeft = sideSelectorWidth > 0
+        ? sideSelectorWidth
+        : (twoPanel && !leftBarCollapsed ? _leftBarWidth : 0.0);
     final body = protectSettings(
       Column(
         children: [
@@ -223,27 +260,30 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
               ),
               child: Stack(
                 children: [
-                  AnimatedPositioned(
-                    left: leftBarOffset,
-                    top: 0,
-                    bottom: 0,
-                    duration: _resizingLeftBar
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
-                    child: FavoritesFolderSidebar(
-                      sections: _sections,
-                      onSectionChanged: _setSection,
-                      selectedFolder: folder,
-                      selectedSeries: seriesId,
-                      isNetworkSelected: isNetwork,
-                      onFolderSelected: setFolder,
-                      onSeriesSelected: setSeries,
-                      onFolderListReady: (list) {
-                        folderList = list;
-                      },
-                    ).fixWidth(_leftBarWidth),
-                  ),
+                  if (!_sideTabBar)
+                    AnimatedPositioned(
+                      key: const ValueKey('favorites-sidebar-tree'),
+                      left: leftBarOffset,
+                      top: 0,
+                      bottom: 0,
+                      duration: _resizingLeftBar
+                          ? Duration.zero
+                          : const Duration(milliseconds: 200),
+                      child: FavoritesFolderSidebar(
+                        sections: _sections,
+                        onSectionChanged: _setSection,
+                        selectedFolder: folder,
+                        selectedSeries: seriesId,
+                        isNetworkSelected: isNetwork,
+                        onFolderSelected: setFolder,
+                        onSeriesSelected: setSeries,
+                        onFolderListReady: (list) {
+                          folderList = list;
+                        },
+                      ).fixWidth(_leftBarWidth),
+                    ),
                   Positioned(
+                    key: const ValueKey('favorites-body'),
                     top: 0,
                     left: bodyLeft,
                     right: 0,
@@ -252,6 +292,7 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
                   ),
                   if (twoPanel)
                     Positioned(
+                      key: const ValueKey('favorites-sidebar-resize'),
                       left: leftBarCollapsed
                           ? 0
                           : _leftBarWidth - SidebarResizeHandle.width / 2,
@@ -262,6 +303,36 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
                         expanded: !leftBarCollapsed,
                         onDrag: _resizeLeftBar,
                         onDragEnd: _finishLeftBarResize,
+                      ),
+                    ),
+                  if (_sideTabBar && _sideSelectorOpen)
+                    Positioned(
+                      key: const ValueKey('favorites-side-selector'),
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: sideSelectorWidth,
+                      child: Material(
+                        child: AnimatedBuilder(
+                          animation: _sectionFeedback,
+                          builder: (context, _) => withSettingsSaveFeedback(
+                            FavoritesFolderSidebar(
+                              withAppbar: true,
+                              sections: _sections,
+                              onSectionChanged: _setSection,
+                              selectedFolder: folder,
+                              selectedSeries: seriesId,
+                              isNetworkSelected: isNetwork,
+                              onFolderSelected: setFolder,
+                              onSeriesSelected: setSeries,
+                              onFolderListReady: (list) {
+                                folderList = list;
+                              },
+                              onSelected: _closeSideSelector,
+                              onClose: _closeSideSelector,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                 ],
@@ -393,6 +464,7 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
 
   @override
   void dispose() {
+    appdata.settings.removeListener(_onSettingsChanged);
     // MainPage watches the tab and route stack; only the page-owned sidebar
     // registration is cleared here.
     _chrome?.setLeftSidebar(available: false, expanded: true);
@@ -423,17 +495,20 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
           SliverAppbar(
             leading: Tooltip(
               message: "Folders".tl,
-              child: context.width <= favoritesTwoPanelChangeWidth
+              child:
+                  context.width <= favoritesTwoPanelChangeWidth || _sideTabBar
                   ? IconButton(
                       icon: const Icon(Icons.menu),
                       color: context.colorScheme.primary,
-                      onPressed: showFolderSelector,
+                      onPressed: _sideTabBar
+                          ? _openSideSelector
+                          : showFolderSelector,
                     )
                   : null,
             ),
             title: GestureDetector(
-              onTap: context.width < favoritesTwoPanelChangeWidth
-                  ? showFolderSelector
+              onTap: context.width < favoritesTwoPanelChangeWidth || _sideTabBar
+                  ? (_sideTabBar ? _openSideSelector : showFolderSelector)
                   : null,
               child: Text("Unselected".tl),
             ),
@@ -445,7 +520,8 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
       return LocalFavoritesPage(
         folder: folder!,
         key: PageStorageKey("local_$folder"),
-        showFolders: showFolderSelector,
+        showFolders: _sideTabBar ? _openSideSelector : showFolderSelector,
+        forceShowFolders: _sideTabBar,
         onFolderSelected: setFolder,
         updateFolderList: () {
           folderList?.updateFolders();
@@ -460,7 +536,8 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
         return NetworkFavoritePage(
           favoriteData,
           key: PageStorageKey("network_$folder"),
-          showFolders: showFolderSelector,
+          showFolders: _sideTabBar ? _openSideSelector : showFolderSelector,
+          forceShowFolders: _sideTabBar,
         );
       }
     }

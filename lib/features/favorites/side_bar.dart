@@ -49,6 +49,7 @@ class FavoritesFolderSidebar extends StatefulWidget {
     this.withAppbar = false,
     this.sections,
     this.onSectionChanged,
+    this.onClose,
   });
 
   final String? selectedFolder;
@@ -66,6 +67,7 @@ class FavoritesFolderSidebar extends StatefulWidget {
   final bool withAppbar;
   final FavoriteSidebarSections? sections;
   final void Function(FavoriteSidebarSection, bool)? onSectionChanged;
+  final VoidCallback? onClose;
 
   @override
   State<FavoritesFolderSidebar> createState() => _FavoritesFolderSidebarState();
@@ -181,7 +183,7 @@ class _FavoritesFolderSidebarState extends State<FavoritesFolderSidebar>
               child: Row(
                 children: [
                   const SizedBox(width: 8),
-                  const CloseButton(),
+                  CloseButton(onPressed: widget.onClose),
                   const SizedBox(width: 8),
                   Text("Folders".tl, style: ts.s18),
                 ],
