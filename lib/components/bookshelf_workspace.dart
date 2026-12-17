@@ -45,10 +45,11 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   bool _toolbarToggleFocused = false;
 
   // Hover/focus preview: trigger claims are debounced into `_previewVisible`.
-  // The delay keeps a pointer sweeping across the top bar from flashing the
-  // panel, and the same-length grace period covers the gap between the switch
-  // and the panel. Both timers are cancelled in `dispose`; every callback also
-  // re-checks `mounted` so a closed preview can never call `setState`.
+  // The pointer trigger is the window's left-edge hot zone; the delay keeps a
+  // pointer sweeping past the edge from flashing the panel, and the same-length
+  // grace period covers the gap between the edge and the panel. Both timers are
+  // cancelled in `dispose`; every callback also re-checks `mounted` so a closed
+  // preview can never call `setState`.
   Timer? _previewShowTimer;
   Timer? _previewHideTimer;
   bool _previewVisible = false;
@@ -115,7 +116,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
 
   /// Debounces trigger claims into the visible preview.
   ///
-  /// Pointer entry waits [AppMotion.fast] so sweeping across the top bar does
+  /// Pointer entry waits [AppMotion.fast] so sweeping past the window edge does
   /// not flash the panel; focus entry is immediate because keyboard intent is
   /// explicit. Leaving every trigger starts the same-length grace period, which
   /// the panel's own `MouseRegion` cancels when the pointer arrives (`2.4`).
@@ -198,6 +199,15 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     return true;
   }
 
+  void _handleEdgeHotZoneEnter(PointerEnterEvent event) {
+    if (!_previewEligible) return;
+    setBookshelfPreviewPointer(this, active: true);
+  }
+
+  void _handleEdgeHotZoneExit(PointerExitEvent event) {
+    setBookshelfPreviewPointer(this, active: false);
+  }
+
   void _handlePreviewPointerEnter() {
     _pointerOnPreview = true;
     _previewHideTimer?.cancel();
@@ -235,8 +245,12 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     }
     // Compact, expanded and immersive all own their own branches (`2.7`); the
     // preview must never linger into them, and a pending debounce timer must
-    // not resurrect it afterwards.
-    if (!_previewEligible) _resetPreviewState();
+    // not resurrect it afterwards. Drop the edge hot-zone claim too so it
+    // cannot reopen the preview after the pointer leaves and returns.
+    if (!_previewEligible) {
+      _resetPreviewState();
+      setBookshelfPreviewPointer(this, active: false);
+    }
     _scheduleSync();
   }
 
@@ -277,6 +291,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
         // preview would otherwise cover the now-fixed sidebar.
         if (expanded) _resetPreviewState();
       });
+      if (expanded) setBookshelfPreviewPointer(this, active: false);
       final value = expanded;
       final path = App.dataPath;
       unawaited(
@@ -381,23 +396,11 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
                             children: [
                               Semantics(
                                 toggled: compact ? overlay : expanded,
-                                child: MouseRegion(
-                                  onEnter: (_) => setBookshelfPreviewPointer(
-                                    this,
-                                    active: true,
-                                  ),
-                                  onExit: (_) => setBookshelfPreviewPointer(
-                                    this,
-                                    active: false,
-                                  ),
-                                  child: IconButton(
-                                    focusNode: toolbarToggleFocus,
-                                    tooltip: 'Toggle bookshelf'.tl,
-                                    onPressed: _toggle,
-                                    icon: const Icon(
-                                      Icons.view_sidebar_outlined,
-                                    ),
-                                  ),
+                                child: IconButton(
+                                  focusNode: toolbarToggleFocus,
+                                  tooltip: 'Toggle bookshelf'.tl,
+                                  onPressed: _toggle,
+                                  icon: const Icon(Icons.view_sidebar_outlined),
                                 ),
                               ),
                               if (chrome != null) ...[
@@ -543,6 +546,21 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
                   ),
                 ),
               ),
+            // The left-edge hover strip only observes the pointer: translucent
+            // hit testing keeps clicks and scrolling on the content below.
+            Positioned(
+              key: const ValueKey('bookshelf-edge-hot-zone'),
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: AppSizes.sidebarEdgeHotZoneWidth,
+              child: MouseRegion(
+                hitTestBehavior: HitTestBehavior.translucent,
+                onEnter: _handleEdgeHotZoneEnter,
+                onExit: _handleEdgeHotZoneExit,
+                child: const SizedBox.expand(),
+              ),
+            ),
           ],
         ),
       ),

@@ -75,7 +75,6 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
     debugLabel: 'bookshelf top bar toggle',
   );
   bool _available = true;
-  bool _pointerActive = false;
   bool _focusActive = false;
 
   @override
@@ -92,16 +91,10 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
     setBookshelfPreviewFocus(this, active: active);
   }
 
-  void _setPointer(bool active) {
-    if (active == _pointerActive) return;
-    _pointerActive = active;
-    setBookshelfPreviewPointer(this, active: active);
-  }
-
   // `chrome.setBookshelf()` without arguments unregisters the toggle for a
-  // frame, which removes the MouseRegion without delivering `onExit`. Release
-  // the claims after the frame so a stationary pointer cannot strand the
-  // preview open.
+  // frame, which drops focus without the focus node necessarily reporting it.
+  // Release the claims after the frame so a stationary switch cannot strand
+  // the preview open.
   void _releaseWhenStillUnavailable() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _available) return;
@@ -121,9 +114,8 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
   Widget build(BuildContext context) {
     final chrome = DesktopChromeScope.maybeOf(context);
     if (chrome?.bookshelfAvailable != true) {
-      if (_available || _pointerActive || _focusActive) {
+      if (_available || _focusActive) {
         _available = false;
-        _pointerActive = false;
         _focusActive = false;
         _releaseWhenStillUnavailable();
       }
@@ -142,20 +134,16 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
         }
         return KeyEventResult.ignored;
       },
-      child: MouseRegion(
-        onEnter: (_) => _setPointer(true),
-        onExit: (_) => _setPointer(false),
-        child: Semantics(
-          toggled: chrome!.bookshelfExpanded,
-          child: IconButton(
-            focusNode: _focusNode,
-            tooltip: 'Toggle bookshelf'.tl,
-            icon: const Icon(
-              Icons.view_sidebar_outlined,
-              size: AppSizes.shellIconSize,
-            ),
-            onPressed: chrome.toggleBookshelf,
+      child: Semantics(
+        toggled: chrome!.bookshelfExpanded,
+        child: IconButton(
+          focusNode: _focusNode,
+          tooltip: 'Toggle bookshelf'.tl,
+          icon: const Icon(
+            Icons.view_sidebar_outlined,
+            size: AppSizes.shellIconSize,
           ),
+          onPressed: chrome.toggleBookshelf,
         ),
       ),
     );

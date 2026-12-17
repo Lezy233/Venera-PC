@@ -21,6 +21,15 @@ const _previewSearchKey = ValueKey('hover-preview-search');
 
 void _noop() {}
 
+Offset _edgeHotZonePoint(WidgetTester tester) {
+  final rect = tester.getRect(
+    find.byKey(const ValueKey('bookshelf-edge-hot-zone')),
+  );
+  // Stay clear of the Linux virtual window frame's 8px resize strip, which
+  // sits outside the inset content but overlaps this test coordinate space.
+  return Offset(rect.left + rect.width * 0.75, 450);
+}
+
 /// Per-test global state: app data directory, language, implicit preferences,
 /// view metrics and the window_manager channel.
 ///
@@ -106,6 +115,7 @@ Future<_Shell> _pumpShell(
   WidgetTester tester, {
   required bool expanded,
   Size size = const Size(1400, 900),
+  Widget? page,
 }) async {
   final environment = _Environment.begin(
     tester,
@@ -137,7 +147,7 @@ Future<_Shell> _pumpShell(
             paneActions: const [],
             observer: NaviObserver(),
             navigatorKey: shell.navigator,
-            pageBuilder: (_) => const SizedBox.expand(key: _contentKey),
+            pageBuilder: (_) => page ?? const SizedBox.expand(key: _contentKey),
           ),
         ),
       ),
@@ -233,9 +243,10 @@ void main() {
       expect(shell.preview, findsNothing);
 
       final mouse = await _mouse(tester);
-      await mouse.moveTo(tester.getCenter(shell.toggle));
+      await mouse.moveTo(_edgeHotZonePoint(tester));
       await tester.pump();
-      // Entering the switch only starts the debounce; nothing renders yet.
+      // Entering the edge hot zone only starts the debounce; nothing renders
+      // yet.
       expect(shell.preview, findsNothing);
       expect(shell.contentLeft, before);
 
@@ -261,35 +272,43 @@ void main() {
     },
   );
 
-  testWidgets('hovering the bookshelf switch never writes the bookshelfExpanded '
-      'preference', (tester) async {
-    final shell = await _pumpShell(tester, expanded: false);
-    final before = appdata.implicitData['bookshelfExpanded'];
-    expect(before, isFalse);
-    // `saveSetting` is the only path that persists the preference, and it
-    // writes implicitData.json. No file after the hover is a zero-write proof.
-    expect(shell.implicitFile.existsSync(), isFalse);
+  testWidgets(
+    'hovering the bookshelf switch does not reveal the preview or write the '
+    'bookshelfExpanded preference while the edge hot zone does',
+    (tester) async {
+      final shell = await _pumpShell(tester, expanded: false);
+      final before = appdata.implicitData['bookshelfExpanded'];
+      expect(before, isFalse);
+      // `saveSetting` is the only path that persists the preference, and it
+      // writes implicitData.json. No file after hover is a zero-write proof.
+      expect(shell.implicitFile.existsSync(), isFalse);
 
-    final mouse = await _mouse(tester);
-    await mouse.moveTo(tester.getCenter(shell.toggle));
-    await tester.pump(AppMotion.fast);
-    expect(shell.preview, findsOneWidget);
-    await mouse.moveTo(const Offset(1200, 700));
-    await tester.pump(AppMotion.fast);
-    expect(shell.preview, findsNothing);
+      final mouse = await _mouse(tester);
+      await mouse.moveTo(tester.getCenter(shell.toggle));
+      await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      expect(shell.preview, findsNothing);
 
-    expect(appdata.implicitData['bookshelfExpanded'], before);
-    expect(shell.implicitFile.existsSync(), isFalse);
+      await mouse.moveTo(_edgeHotZonePoint(tester));
+      await tester.pump(AppMotion.fast);
+      expect(shell.preview, findsOneWidget);
+      await mouse.moveTo(const Offset(1200, 700));
+      await tester.pump();
+      await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      expect(shell.preview, findsNothing);
 
-    // Control: clicking the switch is the real save path, proving the probe
-    // above would have observed a write.
-    await tester.tap(shell.toggle);
-    await tester.pump();
-    await settleSidebarWork(tester, () => appdata.writeImplicitData());
-    expect(appdata.implicitData['bookshelfExpanded'], isTrue);
-    expect(shell.implicitFile.existsSync(), isTrue);
-    expect(tester.takeException(), isNull);
-  });
+      expect(appdata.implicitData['bookshelfExpanded'], before);
+      expect(shell.implicitFile.existsSync(), isFalse);
+
+      // Control: clicking the switch is the real save path, proving the probe
+      // above would have observed a write.
+      await tester.tap(shell.toggle);
+      await tester.pump();
+      await settleSidebarWork(tester, () => appdata.writeImplicitData());
+      expect(appdata.implicitData['bookshelfExpanded'], isTrue);
+      expect(shell.implicitFile.existsSync(), isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'hover preview survives the gap when the pointer enters the panel within '
@@ -297,11 +316,11 @@ void main() {
     (tester) async {
       final shell = await _pumpShell(tester, expanded: false);
       final mouse = await _mouse(tester);
-      await mouse.moveTo(tester.getCenter(shell.toggle));
+      await mouse.moveTo(_edgeHotZonePoint(tester));
       await tester.pump(AppMotion.fast);
       expect(shell.preview, findsOneWidget);
 
-      // Leaving the switch starts the grace timer; entering the panel cancels
+      // Leaving the edge starts the grace timer; entering the panel cancels
       // it before it fires.
       await mouse.moveTo(tester.getCenter(shell.preview));
       await tester.pump();
@@ -319,12 +338,12 @@ void main() {
   );
 
   testWidgets(
-    'hover preview closes when the pointer leaves the switch and never enters '
+    'hover preview closes when the pointer leaves the edge and never enters '
     'the panel',
     (tester) async {
       final shell = await _pumpShell(tester, expanded: false);
       final mouse = await _mouse(tester);
-      await mouse.moveTo(tester.getCenter(shell.toggle));
+      await mouse.moveTo(_edgeHotZonePoint(tester));
       await tester.pump(AppMotion.fast);
       expect(shell.preview, findsOneWidget);
 
@@ -344,7 +363,7 @@ void main() {
     (tester) async {
       final shell = await _pumpShell(tester, expanded: false);
       final mouse = await _mouse(tester);
-      await mouse.moveTo(tester.getCenter(shell.toggle));
+      await mouse.moveTo(_edgeHotZonePoint(tester));
       await tester.pump(AppMotion.fast);
       expect(shell.preview, findsOneWidget);
 
@@ -402,7 +421,7 @@ void main() {
       size: const Size(600, 900),
     );
     final mouse = await _mouse(tester);
-    await mouse.moveTo(tester.getCenter(shell.toggle));
+    await mouse.moveTo(_edgeHotZonePoint(tester));
     await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
     expect(shell.preview, findsNothing);
     // The compact overlay behaviour is unchanged: no scrim until the switch is
@@ -416,7 +435,7 @@ void main() {
   ) async {
     final shell = await _pumpShell(tester, expanded: true);
     final mouse = await _mouse(tester);
-    await mouse.moveTo(tester.getCenter(shell.toggle));
+    await mouse.moveTo(_edgeHotZonePoint(tester));
     await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
     expect(shell.preview, findsNothing);
     expect(tester.takeException(), isNull);
@@ -435,9 +454,83 @@ void main() {
     await tester.pump();
 
     final mouse = await _mouse(tester);
-    await mouse.moveTo(tester.getCenter(shell.toggle));
+    await mouse.moveTo(_edgeHotZonePoint(tester));
     await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
     expect(shell.preview, findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'keyboard focus on the top-bar switch still opens the preview and Escape '
+    'closes it and returns focus to the switch',
+    (tester) async {
+      final shell = await _pumpShell(tester, expanded: false);
+      expect(shell.preview, findsNothing);
+
+      final toggleButton = tester.widget<IconButton>(
+        find.ancestor(
+          of: find.byIcon(Icons.view_sidebar_outlined),
+          matching: find.byType(IconButton),
+        ),
+      );
+      toggleButton.focusNode!.requestFocus();
+      await tester.pump();
+      await tester.pump();
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'bookshelf top bar toggle',
+      );
+      expect(shell.preview, findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump();
+      expect(shell.preview, findsNothing);
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'bookshelf top bar toggle',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'the edge hot zone does not intercept clicks or scrolling on the content',
+    (tester) async {
+      var taps = 0;
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+      final shell = await _pumpShell(
+        tester,
+        expanded: false,
+        page: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => taps++,
+          child: ListView(
+            controller: scrollController,
+            children: const [SizedBox(height: 2000)],
+          ),
+        ),
+      );
+      final hotZone = find.byKey(const ValueKey('bookshelf-edge-hot-zone'));
+      expect(hotZone, findsOneWidget);
+      expect(tester.getSize(hotZone).width, AppSizes.sidebarEdgeHotZoneWidth);
+
+      final mouse = await _mouse(tester);
+      await mouse.moveTo(_edgeHotZonePoint(tester));
+      await tester.pump();
+
+      // Still inside the debounce window, so no preview covers the content.
+      expect(shell.preview, findsNothing);
+      await tester.tapAt(_edgeHotZonePoint(tester));
+      await tester.pump();
+      expect(taps, 1);
+
+      final before = scrollController.offset;
+      await tester.dragFrom(_edgeHotZonePoint(tester), const Offset(0, -200));
+      await tester.pump();
+      expect(scrollController.offset, greaterThan(before));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

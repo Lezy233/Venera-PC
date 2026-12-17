@@ -1,11 +1,11 @@
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 
-/// True while the pointer is over one of the bookshelf toggles.
+/// True while the pointer is over the window's left-edge hot zone.
 ///
-/// Written by `DesktopBookshelfToggle` (merged top bar) and by the local
-/// toolbar toggle in `BookshelfWorkspace`, read by `BookshelfWorkspace` to
-/// decide whether the collapsed bookshelf preview is visible.
+/// Written by `BookshelfWorkspace`'s edge hover region, read by
+/// `BookshelfWorkspace` to decide whether the collapsed bookshelf preview is
+/// visible. Hovering a sidebar toggle no longer claims the pointer.
 final ValueNotifier<bool> bookshelfPreviewPointer = ValueNotifier<bool>(false);
 
 /// True while one of the bookshelf toggles holds keyboard focus.
@@ -31,7 +31,7 @@ typedef BookshelfPreviewDismissRequest = bool Function();
 
 BookshelfPreviewDismissRequest? _dismissRequest;
 
-/// Reports whether [owner] currently has the pointer over its toggle.
+/// Reports whether [owner] currently has the pointer over its preview trigger.
 void setBookshelfPreviewPointer(Object owner, {required bool active}) {
   if (active) {
     _pointerOwners.add(owner);

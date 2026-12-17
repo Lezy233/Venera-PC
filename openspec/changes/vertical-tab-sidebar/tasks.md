@@ -35,10 +35,10 @@
 
 ## 5. 边缘热区悬停预览
 
-- [ ] 5.1 在 `AppSizes` 新增 `sidebarEdgeHotZoneWidth`（初值 8 逻辑像素），在 `BookshelfWorkspace` 左侧加不拦截点击的悬停热区（`MouseRegion`），指针进入热区触发既有预览显示（延迟沿用现有 `AppMotion` 值，≤300ms）；指针离开面板仍走既有宽限期关闭。验收点：热区不遮挡内容区点击/滚动。
-- [ ] 5.2 `DesktopBookshelfToggle` 的 `MouseRegion` 悬停不再写 `bookshelfPreviewPointer`（不再由开关悬停触发预览）；点击开关仍切换固定展开/收起；键盘焦点在开关仍可显示预览（无障碍等价保留，Escape 关、焦点回开关）。验收点：悬停开关不出现预览、聚焦开关出现预览。
-- [ ] 5.3 互斥保持不变：仅宽窗口 + 已收起 + 非沉浸时触发；compact、已展开、沉浸阅读不触发；预览不改变内容区布局、不写 `bookshelfExpanded`。验收点：四条用例。
-- [ ] 5.4 竖向模式下预览内为固定入口 + 竖向标签列表；点击固定入口（如搜索）后打中新标签并关闭预览。验收点：一次点击生效。
+- [x] 5.1 在 `AppSizes` 新增 `sidebarEdgeHotZoneWidth`（初值 8 逻辑像素），在 `BookshelfWorkspace` 左侧加不拦截点击的悬停热区（`MouseRegion`），指针进入热区触发既有预览显示（延迟沿用现有 `AppMotion` 值，≤300ms）；指针离开面板仍走既有宽限期关闭。验收点：热区不遮挡内容区点击/滚动。备注（2026-12-18）：`AppSizes.sidebarEdgeHotZoneWidth = 8`；`BookshelfWorkspace` 的 `Stack` 顶层新增 `ValueKey('bookshelf-edge-hot-zone')` `Positioned` + `MouseRegion(hitTestBehavior: HitTestBehavior.translucent)`，仅 hover 监听、进入后在 `_previewEligible` 时写 `bookshelfPreviewPointer`，延迟/宽限期沿用 `AppMotion.fast` 160ms；`bookshelf_hover_preview_test.dart` 验证延迟显示、移开宽限期关闭、面板内保持，以及左边缘点击与滚动正常落到内容区。
+- [x] 5.2 `DesktopBookshelfToggle` 的 `MouseRegion` 悬停不再写 `bookshelfPreviewPointer`（不再由开关悬停触发预览）；点击开关仍切换固定展开/收起；键盘焦点在开关仍可显示预览（无障碍等价保留，Escape 关、焦点回开关）。验收点：悬停开关不出现预览、聚焦开关出现预览。备注（2026-12-18）：移除 `DesktopBookshelfToggle` 与其本地工具栏开关的 pointer hover claim，保留点击切换与焦点 claim/`registerBookshelfPreviewTriggerFocus`；测试覆盖悬停开关不触发预览、点击仍写 `bookshelfExpanded`、顶栏开关聚焦立即显示预览、Escape 关闭且焦点回开关。
+- [x] 5.3 互斥保持不变：仅宽窗口 + 已收起 + 非沉浸时触发；compact、已展开、沉浸阅读不触发；预览不改变内容区布局、不写 `bookshelfExpanded`。验收点：四条用例。备注（2026-12-18）：`_previewEligible`（宽窗非 compact + 已收起 + 非沉浸）同时约束热区 claim 与预览渲染；切换形态时释放热区 claim 并重置状态；compact/expanded/immersive 三条边缘热区不触发用例 + 内容区 `left` 不变/不写偏好用例均通过。
+- [x] 5.4 竖向模式下预览内为固定入口 + 竖向标签列表；点击固定入口（如搜索）后打中新标签并关闭预览。验收点：一次点击生效。备注（2026-12-18）：预览继续复用 `widget.navigation`，因此 F 卡把侧栏内容切到固定入口 + `VerticalTabList` 后预览自动同源；`BookshelfPreviewActivationDismiss` 在点击完成时关闭预览且入口自身回调先执行；本卡以横向 Search 预览点击（`searchCalls == 1` 且预览关闭）保证一次点击链路，竖向内容由 F 卡接入验收。
 
 ## 6. 删除标签栏右键菜单
 
