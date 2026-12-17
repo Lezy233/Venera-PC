@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,9 +8,11 @@ import 'package:venera_next/app_shell/main_page.dart';
 import 'package:venera_next/app_shell/workspace/desktop_workspace.dart';
 import 'package:venera_next/app_shell/workspace/vertical_tab_list.dart';
 import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
+import 'package:venera_next/components/bookshelf_preview.dart';
 import 'package:venera_next/components/bookshelf_workspace.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/components/window_frame.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/favorites/favorites_manager.dart';
 import 'package:venera_next/features/favorites/favorites_scope.dart';
 import 'package:venera_next/features/favorites/local_favorites_page.dart';
@@ -36,7 +39,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<_Harness> pumpWorkspace(WidgetTester tester) async {
+  Future<_Harness> pumpWorkspace(
+    WidgetTester tester, {
+    bool bookshelfExpanded = true,
+  }) async {
     final root = Directory.systemTemp.createTempSync('vertical-sidebar-');
     final oldPath = App.dataPath, oldCache = App.cachePath;
     final oldSettings = Map<String, dynamic>.from(
@@ -51,6 +57,7 @@ void main() {
     appdata.settings['favoritesFilterPanelOpen'] = false;
     appdata.settings['workspaceTabBarPosition'] = 'top';
     appdata.implicitData.clear();
+    appdata.implicitData['bookshelfExpanded'] = bookshelfExpanded;
     appdata.implicitData['favoriteFolder'] = {
       'name': 'Continuity',
       'isNetwork': false,
@@ -347,6 +354,75 @@ void main() {
       await tester.dragFrom(blank, const Offset(60, 0));
       await tester.pumpAndSettle();
       expect(calls.where((method) => method == 'startDragging'), hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'the left edge hot zone previews the fixed entries and vertical tab list in side mode',
+    (tester) async {
+      resetBookshelfPreview();
+      addTearDown(resetBookshelfPreview);
+      await pumpWorkspace(tester, bookshelfExpanded: false);
+      appdata.settings['workspaceTabBarPosition'] = 'side';
+      await settleWorkspace(tester);
+
+      // Collapsed: nothing of the sidebar is mounted yet.
+      expect(find.byType(VerticalTabList), findsNothing);
+      final preview = find.byKey(const ValueKey('bookshelf-hover-preview'));
+      expect(preview, findsNothing);
+      final bodyLeft = tester
+          .getTopLeft(find.byKey(const ValueKey('favorites-body')))
+          .dx;
+
+      final hotZone = find.byKey(const ValueKey('bookshelf-edge-hot-zone'));
+      expect(hotZone, findsOneWidget);
+      expect(tester.getSize(hotZone).width, AppSizes.sidebarEdgeHotZoneWidth);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(1200, 700));
+      await tester.pump();
+
+      final rect = tester.getRect(hotZone);
+      await mouse.moveTo(Offset(rect.left + rect.width * 0.75, 450));
+      await tester.pump();
+      // Entering the hot zone only starts the debounce.
+      expect(preview, findsNothing);
+
+      await tester.pump(AppMotion.fast);
+      expect(preview, findsOneWidget);
+      expect(
+        find.descendant(of: preview, matching: find.byType(VerticalTabList)),
+        findsOneWidget,
+      );
+      for (final kind in [
+        'search',
+        'home',
+        'favorites',
+        'explore',
+        'categories',
+      ]) {
+        expect(
+          find.descendant(
+            of: preview,
+            matching: find.byKey(ValueKey('vertical-tab-entry-$kind')),
+          ),
+          findsOneWidget,
+        );
+      }
+
+      // The preview floats: the content does not move, the preference stays
+      // collapsed and no favorites tree appears in the panel.
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('favorites-body'))).dx,
+        bodyLeft,
+      );
+      expect(appdata.implicitData['bookshelfExpanded'], isFalse);
+      expect(
+        find.byKey(const ValueKey('favorites-sidebar-tree')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
     },
   );
 }

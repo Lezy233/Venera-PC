@@ -311,6 +311,65 @@ void main() {
   );
 
   testWidgets(
+    'entering the left edge shows the preview within 300 ms and leaves the '
+    'collapsed preference untouched',
+    (tester) async {
+      final shell = await _pumpShell(tester, expanded: false);
+      final before = shell.contentLeft;
+      expect(shell.implicitFile.existsSync(), isFalse);
+
+      final mouse = await _mouse(tester);
+      await mouse.moveTo(_edgeHotZonePoint(tester));
+      await tester.pump();
+      // The pointer is inside the hot zone but the debounce has not fired.
+      expect(shell.preview, findsNothing);
+
+      // The spec bound is 300 ms; the debounce (`AppMotion.fast`) is shorter.
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(shell.preview, findsOneWidget);
+      expect(shell.contentLeft, before);
+
+      // Re-reading the preference still reports the collapsed state.
+      expect(appdata.implicitData['bookshelfExpanded'], isFalse);
+      expect(shell.implicitFile.existsSync(), isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'clicking the switch while the preview is open pins the sidebar and drops '
+    'the floating panel',
+    (tester) async {
+      final shell = await _pumpShell(tester, expanded: false);
+      final collapsedLeft = shell.contentLeft;
+
+      final mouse = await _mouse(tester);
+      await mouse.moveTo(_edgeHotZonePoint(tester));
+      await tester.pump(AppMotion.fast);
+      expect(shell.preview, findsOneWidget);
+
+      await tester.tap(shell.toggle);
+      await tester.pump();
+      await settleSidebarWork(tester, () => appdata.writeImplicitData());
+
+      // The pinned sidebar replaces the floating panel and writes the
+      // preference through the real save path.
+      expect(shell.preview, findsNothing);
+      expect(appdata.implicitData['bookshelfExpanded'], isTrue);
+      expect(shell.implicitFile.existsSync(), isTrue);
+      expect(shell.contentLeft, greaterThan(collapsedLeft));
+
+      // Pinned: the left edge no longer produces a floating preview.
+      await mouse.moveTo(const Offset(1200, 700));
+      await tester.pump();
+      await mouse.moveTo(_edgeHotZonePoint(tester));
+      await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      expect(shell.preview, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'hover preview survives the gap when the pointer enters the panel within '
     'the grace period',
     (tester) async {
@@ -427,6 +486,13 @@ void main() {
     // The compact overlay behaviour is unchanged: no scrim until the switch is
     // clicked.
     expect(find.byKey(const ValueKey('bookshelf-scrim')), findsNothing);
+
+    // Clicking the switch still opens the compact overlay, and the edge hot
+    // zone keeps producing no floating preview.
+    await tester.tap(shell.toggle);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bookshelf-scrim')), findsOneWidget);
+    expect(shell.preview, findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -456,6 +522,18 @@ void main() {
     final mouse = await _mouse(tester);
     await mouse.moveTo(_edgeHotZonePoint(tester));
     await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+    expect(shell.preview, findsNothing);
+
+    // Keyboard focus on the switch is no exception while reading.
+    final toggleButton = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.view_sidebar_outlined),
+        matching: find.byType(IconButton),
+      ),
+    );
+    toggleButton.focusNode!.requestFocus();
+    await tester.pump();
+    await tester.pump();
     expect(shell.preview, findsNothing);
     expect(tester.takeException(), isNull);
   });
