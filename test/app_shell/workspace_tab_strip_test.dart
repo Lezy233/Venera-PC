@@ -1,6 +1,5 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
@@ -60,55 +59,29 @@ void main() {
   Finder tabFor(WorkspaceRecord record, int index) =>
       find.byKey(ValueKey(record.tabs[index].id));
 
-  PopupMenuItem menuItem(WidgetTester tester, String label) =>
-      tester.widget<PopupMenuItem>(
-        find.ancestor(
-          of: find.text(label),
-          matching: find.byWidgetPredicate((w) => w is PopupMenuItem),
-        ),
-      );
-
   List<String> order(WorkspaceRecord record) => [
     for (final tab in record.tabs) tab.current.arguments['title'] as String,
   ];
 
-  testWidgets(
-    'menu disables endpoints and reorders through the drag callback',
-    (tester) async {
-      final record = await pumpStrip(tester, ['One', 'Two', 'Three']);
-      final activeId = record.activeId;
-
-      await _secondaryTap(tester, tabFor(record, 0));
-      await tester.pumpAndSettle();
-
-      expect(menuItem(tester, 'Move left').enabled, isFalse);
-      expect(menuItem(tester, 'Move right').enabled, isTrue);
-      expect(workspaceTabDragActive.value, isFalse);
-
-      await tester.tap(find.text('Move right'));
-      await tester.pumpAndSettle();
-      expect(order(record), ['Two', 'One', 'Three']);
-      expect(record.activeId, activeId);
-      expect(record.active!.current.arguments['title'] as String, 'Two');
-      expect(workspaceTabDragActive.value, isFalse);
-    },
-  );
-
-  testWidgets('last tab can only move left', (tester) async {
+  testWidgets('right-click opens no context menu and never reorders', (
+    tester,
+  ) async {
     final record = await pumpStrip(tester, ['One', 'Two', 'Three']);
     final activeId = record.activeId;
 
-    await _secondaryTap(tester, tabFor(record, 2));
-    await tester.pumpAndSettle();
+    // Dragging is the only reorder entry; a right click on either endpoint
+    // must leave the strip untouched.
+    for (final index in const [0, 2]) {
+      await _secondaryTap(tester, tabFor(record, index));
+      await tester.pumpAndSettle();
 
-    expect(menuItem(tester, 'Move left').enabled, isTrue);
-    expect(menuItem(tester, 'Move right').enabled, isFalse);
-
-    await tester.tap(find.text('Move left'));
-    await tester.pumpAndSettle();
-    expect(order(record), ['One', 'Three', 'Two']);
-    expect(record.activeId, activeId);
-    expect(workspaceTabDragActive.value, isFalse);
+      expect(find.byType(PopupMenuItem), findsNothing);
+      expect(find.text('Move left'), findsNothing);
+      expect(find.text('Move right'), findsNothing);
+      expect(order(record), ['One', 'Two', 'Three']);
+      expect(record.activeId, activeId);
+      expect(workspaceTabDragActive.value, isFalse);
+    }
   });
 
   testWidgets('right-click does not activate the tab or start a drag', (
@@ -119,13 +92,9 @@ void main() {
 
     await _secondaryTap(tester, tabFor(record, 0));
     await tester.pumpAndSettle();
-    expect(find.text('Move left'), findsOneWidget);
-    expect(record.activeId, activeId);
-    expect(workspaceTabDragActive.value, isFalse);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(find.text('Move left'), findsNothing);
+    expect(find.byType(PopupMenuItem), findsNothing);
+    expect(record.activeId, activeId);
     expect(order(record), ['One', 'Two', 'Three']);
     expect(workspaceTabDragActive.value, isFalse);
   });

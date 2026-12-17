@@ -213,20 +213,36 @@ void main() {
     matching: find.byKey(ValueKey(id)),
   );
 
-  Future<void> openTabMenu(
-    WidgetTester tester,
-    String id, {
-    required String item,
-  }) async {
+  /// Right-click must stay inert: the tab context menu is gone, so a
+  /// secondary click may neither open a menu nor enter the drag state.
+  Future<void> expectNoTabMenu(WidgetTester tester, String id) async {
     await tester.tap(
       tabKey(id),
       buttons: kSecondaryMouseButton,
       kind: PointerDeviceKind.mouse,
     );
     await tester.pumpAndSettle();
-    expect(find.text(item), findsOneWidget);
-    await tester.tap(find.text(item));
+    expect(find.byType(PopupMenuItem), findsNothing);
+    expect(find.text('Move left'), findsNothing);
+    expect(find.text('Move right'), findsNothing);
+    expect(workspaceTabDragActive.value, isFalse);
+  }
+
+  /// Dragging a tab is the only remaining reorder entry point.
+  Future<void> dragTab(WidgetTester tester, String id, double dx) async {
+    final gesture = await tester.startGesture(tester.getCenter(tabKey(id)));
+    await tester.pump();
+    const steps = 10;
+    for (var step = 0; step < steps; step++) {
+      await gesture.moveBy(Offset(dx / steps, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.up();
+    // The drop animation runs first; the reorder (and its debounced snapshot
+    // write) only lands once that animation completes.
     await tester.pumpAndSettle();
+    await settleWorkspace(tester);
   }
 
   testWidgets(
@@ -309,7 +325,7 @@ void main() {
       final focusB = FocusManager.instance.primaryFocus;
       expect(focusB?.debugLabel, 'comic-card-selection');
 
-      // Back to A, then reorder through the real right-click entry point.
+      // Back to A, then reorder through the only remaining entry point: a drag.
       await tester.tap(tabKey(firstTabId));
       await settleWorkspace(tester);
       expect(tester.state(find.byType(SearchResultPage)), same(resultsA));
@@ -318,8 +334,8 @@ void main() {
       ];
       expect(requestsBefore.first, 1);
 
-      await openTabMenu(tester, firstTabId, item: 'Move right');
-      await settleWorkspace(tester);
+      await expectNoTabMenu(tester, firstTabId);
+      await dragTab(tester, firstTabId, 240);
 
       expect(
         [for (final tab in host.record.tabs) tab.id],
@@ -410,8 +426,8 @@ void main() {
     final secondTabId = host.record.activeId!;
     expect(secondTabId, isNot(firstTabId));
 
-    await openTabMenu(tester, secondTabId, item: 'Move left');
-    await settleWorkspace(tester);
+    await expectNoTabMenu(tester, secondTabId);
+    await dragTab(tester, secondTabId, -240);
 
     expect(
       [for (final tab in host.record.tabs) tab.id],

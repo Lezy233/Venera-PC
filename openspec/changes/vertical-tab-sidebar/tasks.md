@@ -42,8 +42,8 @@
 
 ## 6. 删除标签栏右键菜单
 
-- [ ] 6.1 删除 `workspace_tab_strip.dart` 中标签右键菜单相关代码（`onSecondaryTap` 上报、`_showMenu`、`Move left`/`Move right` 文案与样式），删除或调整对应测试。验收点：右键标签不出现菜单、不进入拖动状态。
-- [ ] 6.2 清理 `assets/translation.json` 中不再被引用的相关词条（先确认无其它引用）。验收点：`grep` 无残留引用。
+- [x] 6.1 删除 `workspace_tab_strip.dart` 中标签右键菜单相关代码（`onSecondaryTap` 上报、`_showMenu`、`Move left`/`Move right` 文案与样式），删除或调整对应测试。验收点：右键标签不出现菜单、不进入拖动状态。备注（2026-12-18）：已删 `_Tab.onSecondaryTap` 入参与字段、`_TabState.onSecondaryTapUp`（连带只剩空壳的外层 `GestureDetector`）、`_TabMenuAction` 枚举与顶层 `_showTabMenu`；`_menuAnchor` 与 `_AllTabsButton._showMenu`（All N 弹单）保留。测试改为断言无菜单：`workspace_tab_strip_test.dart` 两个用例（首/末标签右键均无 `PopupMenuItem`、无 `Move left/right`、顺序与激活不变、不进入拖动状态），`workspace_tab_reorder_lifecycle_test.dart` 新增 `expectNoTabMenu` + 改用真实拖动 `dragTab` 作为唯一重排入口。
+- [x] 6.2 清理 `assets/translation.json` 中不再被引用的相关词条（先确认无其它引用）。验收点：`grep` 无残留引用。备注（2026-12-18）：`grep` 确认 `Move left` / `Move right` 仍被 `lib/foundation/shortcuts/shortcut_registry.dart` 的 `reader.moveLeft` / `reader.moveRight` 动作标题引用（`lib/features/settings/keyboard_shortcuts.dart` 经 `action.titleKey.tl` 展示），删除会破坏快捷键页中文显示，故 zh_CN（`:49-50`）与 zh_TW（`:1196-1197`）词条保留；标签栏右键菜单侧引用已清零（`grep` 无 `_showTabMenu` / `_TabMenuAction` / `onSecondaryTap`）。
 
 ## 7. 测试
 
