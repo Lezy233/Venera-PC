@@ -110,3 +110,8 @@
 - 根因：`linux/my_application.cc` 在 Wayland 上 `use_header_bar=TRUE` 调 `gtk_window_set_titlebar(GtkHeaderBar)`，GTK 据此创建 CSD 阴影/隐形缩放边（窗口 geometry 外的 margins）；niri FAQ 说明这类 margins 属于 window-initiated resize，会被识别为拖边缩放（`prefer-no-csd` 只会让客户端省掉 CSD，GTK 此处仍创建了 header bar）。
 - 修法：去掉 GtkHeaderBar 创建与 `gtk_window_set_titlebar`，仅 `gtk_window_set_title(window, window_title)` + `gtk_window_set_decorated(window, FALSE)`；应用外壳完全由 Flutter `WindowFrame` 绘制。niri 自带的 Mod+右键交互缩放仍可用（走 niri resize_edges_under + ResizeGrab），不依赖 CSD margins。
 - 验证：niri-stage 启动 debug 构建，拖左右边缘断言 `niri msg --json windows` 的 `window_size` 不变；左边缘 hover 显示预览。
+
+### J. Q 卡残留：VirtualWindowFrame 的 DragToResizeArea
+
+- Q 卡在 niri-stage 复核时发现 `lib/components/window_frame.dart` 的 Linux `VirtualWindowFrame` 仍包裹 `DragToResizeArea`（8px 边缘，`onPanStart → windowManager.startResizing`），实测贴边 x≈5 处仍偶发触发一次窗口缩放；这 8px 正是「抢走」左边缘侧栏热区的部分。
+- 二次修复：移除 `VirtualWindowFrame.build` 的 `DragToResizeArea` 外壳，仅保留 `Padding` + 虚拟边框（圆角/阴影）与原有内边距；窗口尺寸完全交给合成器（niri 用 Mod+右键）。边缘不再注册缩放 `MouseRegion`/`GestureDetector`。

@@ -24,7 +24,12 @@
 
 ### Requirement: Linux 窗口不携带客户端装饰缩放边
 
-Linux 桌面外壳 MUST NOT 挂载 GTK 标题栏或客户端装饰（CSD）缩放边距：窗口 MUST 以自绘 Flutter 外壳呈现无边框内容，GTK 层 MUST 使用 `gtk_window_set_title` 而非 `gtk_window_set_titlebar`/GtkHeaderBar，并保持 `gtk_window_set_decorated(window, FALSE)`。在 niri 等支持 window-initiated resize 的合成器下，拖拽窗口左右边缘 MUST NOT 改变窗口宽高；左边缘的侧栏悬停热区 MUST 完整落在应用内容上（不被缩放边占据）。窗口标题、窗口按钮与拖动区 MUST 保持既有行为；niri 自身 `Mod`+右键拖动的交互缩放不受影响。
+Linux 桌面外壳 MUST NOT 挂载 GTK 标题栏或客户端装饰（CSD）缩放边距：窗口 MUST 以自绘 Flutter 外壳呈现无边框内容，GTK 层 MUST 使用 `gtk_window_set_title` 而非 `gtk_window_set_titlebar`/GtkHeaderBar，并保持 `gtk_window_set_decorated(window, FALSE)`。应用自身的 `VirtualWindowFrame` MUST NOT 使用 `DragToResizeArea` 或任何边缘缩放手柄（`windowManager.startResizing` 等），窗口四条边缘 MUST NOT 出现缩放光标。在 niri 等支持 window-initiated resize 的合成器下，拖拽窗口左右边缘 MUST NOT 改变窗口宽高；左边缘的侧栏悬停热区 MUST 完整落在应用内容上（不被缩放边占据）。窗口标题、窗口按钮与拖动区 MUST 保持既有行为；niri 自身 `Mod`+右键拖动的交互缩放不受影响。
+
+#### Scenario: 应用内边缘无缩放手柄
+
+- **WHEN** 用户把指针移到窗口边缘或按住左键拖动边缘（在应用窗口内容范围内）
+- **THEN** 不出现缩放手柄或缩放光标，窗口尺寸不变，指针事件按内容区处理
 
 #### Scenario: niri 拖窗口边缘不缩放
 

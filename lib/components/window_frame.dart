@@ -899,7 +899,6 @@ class _VirtualWindowFrameState extends State<VirtualWindowFrame>
     with WindowListener {
   bool _isFocused = true;
   bool _isMaximized = false;
-  bool _isFullScreen = false;
 
   @override
   void initState() {
@@ -929,12 +928,15 @@ class _VirtualWindowFrameState extends State<VirtualWindowFrame>
 
   @override
   Widget build(BuildContext context) {
-    return DragToResizeArea(
-      enableResizeEdges: (_isMaximized || _isFullScreen) ? [] : null,
-      child: Padding(
-        padding: EdgeInsets.all(_isMaximized ? 0 : AppSpacing.xs),
-        child: _buildVirtualWindowFrame(context),
-      ),
+    // No DragToResizeArea here: on niri (and other Wayland tiling
+    // compositors) its 8 px edge bands both stole the left-edge sidebar hover
+    // hot zone and initiated client-side window resizes that conflict with
+    // the compositor's own tiling/resize model. Window sizing belongs to the
+    // compositor (niri: Mod + right-drag); keep only the virtual frame and
+    // its padding.
+    return Padding(
+      padding: EdgeInsets.all(_isMaximized ? 0 : AppSpacing.xs),
+      child: _buildVirtualWindowFrame(context),
     );
   }
 
@@ -963,20 +965,6 @@ class _VirtualWindowFrameState extends State<VirtualWindowFrame>
   void onWindowUnmaximize() {
     setState(() {
       _isMaximized = false;
-    });
-  }
-
-  @override
-  void onWindowEnterFullScreen() {
-    setState(() {
-      _isFullScreen = true;
-    });
-  }
-
-  @override
-  void onWindowLeaveFullScreen() {
-    setState(() {
-      _isFullScreen = false;
     });
   }
 }
