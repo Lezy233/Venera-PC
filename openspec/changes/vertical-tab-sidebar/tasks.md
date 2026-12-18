@@ -74,3 +74,11 @@
 - [x] 10.4 阅读器路由不参与导航手势跟踪：`TrackpadSwipeDetector._start`（及更新）在 `isReaderRoute()` 为真时不跟踪、不显示指示器/动画；补阅读页 pan-zoom 无导航指示器且不打断翻页的回归测试。备注（2026-12-18）：`_start` 改为 `enabled() && !isReaderRoute()`；`_update` 在 `isReaderRoute()` 时取消跟踪并立即 `_hideIndicator()`；`_evaluate` 保留 `isReaderRoute()` 兜底。`trackpad_swipe_test.dart` 新增 3 例：阅读路由双向滑动全程无指示器且不触发 onBack/onForward、手势中切到阅读路由取消并隐藏、阅读路由事件仍下传给子 Listener（不吞事件）；原非阅读页用例全部保留通过。`continuous_input_test.dart` 复核双指 pan-zoom 滚动/fling 未被干扰。本文件 18 通过 0 skip、continuous_input 4 通过 0 skip；analyze 0 项；format 无改动。
 - [x] 10.5 回归与门禁：受影响测试全绿、全量 `./tool/test.sh` 0 失败、analyze 0、format、架构/结构/发布校验、openspec strict 通过；更新 delivery.md（修复说明与提交）。
 - [ ] 10.6 owner 复验（macOS + niri）：按 9.1–9.4 与打回四条逐条复验。
+
+## 11. 验收打回修复第二轮（2026-12-18）
+
+- [ ] 11.1 悬停识别区加宽：`AppSizes.sidebarEdgeHotZoneWidth` 由 8 调到 16（同步相关测试与文档），保持不拦截内容交互；进入延迟与宽限期不变。验收点：token 值 16、相关测试更新、内容点击/滚动仍正常。
+- [ ] 11.2 指针在侧边栏内不自动收起：移除预览内点击即关闭（`BookshelfPreviewActivationDismiss` 的 onActivated → `_hidePreviewNow` 行为）；预览仅因指针离开（经宽限期）、Escape 或不满足条件而关闭；新建标签、关闭当前标签、切换标签、点击导航/搜索/设置后指针仍在面板内时预览保持显示；更新既有断言并补回归（新建/关闭后保持、移出后收起）。验收点：交互与测试。
+- [ ] 11.3 竖向标签列表布局：新建标签按钮置于侧边栏最顶部（固定入口之前、始终可见）；设置按钮置于侧边栏左下角底部，点击以既有语义打开设置（往当前标签栈推 settings），传入 `onOpenSettings`；固定入口顺序与列表在新建按钮之下、设置之上；补/更新测试。验收点：测试与 widget 结构。
+- [ ] 11.4 回归与门禁：受影响测试全绿、全量 `./tool/test.sh` 0 失败、analyze 0、format、架构/结构/发布校验、openspec strict 通过；更新 delivery.md；勾选 11.4。验收点：计数写入交付说明。
+- [ ] 11.5 owner 复验（macOS + niri）：按 9.x、10.6 及本轮三条逐条复验。验收点：逐条勾选并写结论。

@@ -78,3 +78,20 @@
 ### D. 阅读器排除导航手势
 
 - `TrackpadSwipeDetector._start` 改为 `_tracking = widget.enabled() && !widget.isReaderRoute()`；`_update` 再次防御（路由可能在手势中切到 reader）；这样阅读页内不会显示方向指示器/动画，也不会进入 `_evaluate`。`_evaluate` 保留 `isReaderRoute()` 兜底。
+
+## 补充二（2026-12-18 验收打回第二轮）
+
+### E. 边缘热区加宽
+
+- `AppSizes.sidebarEdgeHotZoneWidth` 8 → 16 逻辑像素；热区只监听 hover 不拦截内容，延迟/宽限期不变。
+
+### F. 预览不因点击自动收起
+
+- 删除 `BookshelfPreviewActivationDismiss` 的「点击即隐藏预览」行为：移除 `onActivated` 触发 `_hidePreviewNow` 的路径（组件可移除或改为空壳）。
+- 预览的收起只由：指针移出面板经宽限期、Escape、不满足显示条件（compact/expanded/immersive）触发；点击新建/关闭/切换标签/导航/搜索/设置后不再收起，只要指针仍在面板内。
+- 注意「移动端/窄窗覆盖层」语义不受影响；横向模式的旧「点击导航即关预览」断言改为「保持」并补测。
+
+### G. 竖向列表：顶部新建与左下角设置
+
+- `VerticalTabList` 结构调整：① 顶部第一项为「新建标签」按钮（始终可见）→ ② 固定入口行 → ③ 普通标签列表 → ④ 底部左下角「设置」按钮（icon 靠左），由 `DesktopWorkspace` 传入 `onOpenSettings`（`_showSettings`：`openCurrent(WorkspaceRouteRecord(kind: settings))`）。
+- 设置入口此前在 `sideNavigation` 替换掉 `buildBookshelfNavigation` 后丢失，本轮补回并固定在侧栏左下角。
