@@ -13,7 +13,7 @@
 - `lib/features/favorites/favorites_page.dart` / `local_favorites_page.dart` / `network_favorites_page.dart` / `side_bar.dart`：竖向模式收藏页内显示分组导航选择器，侧栏不渲染收藏树。
 - `lib/features/settings/app.dart`：设置「工作区」新增「标签栏位置」选项。
 - `lib/foundation/application_preferences.dart`：新增 `WorkspacePreferences.tabBarPosition`（`ChoicePreference('workspaceTabBarPosition', 'top', ['top', 'side'])`）。
-- `lib/design_system/tokens.dart`：新增 `AppSizes.sidebarEdgeHotZoneWidth = 8`。
+- `lib/design_system/tokens.dart`：新增 `AppSizes.sidebarEdgeHotZoneWidth = 16`（§11.1 由 8 加宽）。
 - `assets/translation.json`：新增 `Tab bar position` / `Top` / `Side` 双语文案；删除仅被右键菜单使用的 `Move left` / `Move right`。
 - `doc/architecture/dependency_baseline.json`：登记 `app_shell/workspace/vertical_tab_list.dart` 到 `ui_files`。
 - 测试：新增 `workspace_vertical_tabs_test.dart`（18 项，覆盖 §7.1 场景）、`vertical_tab_list_test.dart`（6 项）、`workspace_vertical_sidebar_test.dart`（3 项）；修改 `bookshelf_hover_preview_test.dart`、`desktop_top_bar_test.dart`、`workspace_tab_strip_test.dart`、`workspace_tab_reorder_lifecycle_test.dart`、`workspace_settings_test.dart`、`application_preferences_test.dart`、`sidebar_sections_test.dart`。
@@ -35,7 +35,7 @@
 
 ## 边缘热区参数
 
-- 热区宽度：`AppSizes.sidebarEdgeHotZoneWidth = 8` 逻辑像素（窗口左侧边缘）。
+- 热区宽度：`AppSizes.sidebarEdgeHotZoneWidth = 16` 逻辑像素（窗口左侧边缘；§11.1 加宽，延迟与宽限期不变）。
 - 进入延迟：沿用现有预览延迟 `AppMotion.fast`（160ms，≤300ms 要求）；离开面板经既有宽限期关闭。
 - 热区仅 hover 监听，不拦截内容区点击/拖动/滚动；悬停顶栏侧栏开关不再触发预览；键盘焦点在开关仍可打开预览，Escape 关闭并把焦点送回开关。
 - 仅宽窗口 + 已收起 + 非沉浸阅读时触发；compact / 已展开 / 沉浸不触发；不改变内容区布局、不写 `bookshelfExpanded`。

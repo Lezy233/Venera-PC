@@ -69,7 +69,7 @@ abstract final class AppSizes {
   static const double comicSelectionHandleSize = 44;
   static const double comicPreviewCoverHeight = 200;
   static const double bookshelfWidth = 224;
-  static const double sidebarEdgeHotZoneWidth = 8;
+  static const double sidebarEdgeHotZoneWidth = 16;
   static const double workspaceToolbarHeight = 48;
   static const double workspaceTabWidth = 216;
   static const double workspaceTabHeight = 44;

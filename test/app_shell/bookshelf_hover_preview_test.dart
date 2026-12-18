@@ -103,6 +103,7 @@ class _Shell {
   final DesktopChromeController chrome;
   final GlobalKey<NavigatorState> navigator = GlobalKey<NavigatorState>();
   int searchCalls = 0;
+  int settingsCalls = 0;
 
   WidgetTester get tester => environment.tester;
   Finder get preview => find.byKey(_previewKey);
@@ -128,7 +129,7 @@ Future<_Shell> _pumpShell(
   final shell = _Shell(environment, DesktopChromeController());
   addTearDown(shell.dispose);
   shell.chrome.bindGlobalActions(
-    openSettings: _noop,
+    openSettings: () => shell.settingsCalls++,
     openSearch: () => shell.searchCalls++,
     navigate: (_) {},
     back: _noop,
@@ -146,8 +147,19 @@ Future<_Shell> _pumpShell(
                 icon: Icons.book_outlined,
                 activeIcon: Icons.book,
               ),
+              PaneItemEntry(
+                label: 'Explore',
+                icon: Icons.explore_outlined,
+                activeIcon: Icons.explore,
+              ),
             ],
-            paneActions: const [],
+            paneActions: [
+              PaneActionEntry(
+                label: 'Settings',
+                icon: Icons.settings_outlined,
+                onTap: () => shell.settingsCalls++,
+              ),
+            ],
             observer: NaviObserver(),
             navigatorKey: shell.navigator,
             pageBuilder: (_) => page ?? const SizedBox.expand(key: _contentKey),
@@ -420,13 +432,20 @@ void main() {
   );
 
   testWidgets(
-    'clicking Search inside the hover preview opens global search and closes '
-    'the preview',
+    'clicking Search, navigation or Settings inside the hover preview keeps '
+    'the preview open while the pointer stays in the panel, then closes after '
+    'the pointer leaves and the grace period elapses',
     (tester) async {
       final shell = await _pumpShell(tester, expanded: false);
       final mouse = await _mouse(tester);
       await mouse.moveTo(_edgeHotZonePoint(tester));
       await tester.pump(AppMotion.fast);
+      expect(shell.preview, findsOneWidget);
+
+      // Park the real pointer inside the panel before clicking, as a user
+      // would after entering from the edge.
+      await mouse.moveTo(tester.getCenter(shell.preview));
+      await tester.pump();
       expect(shell.preview, findsOneWidget);
 
       final search = find.descendant(
@@ -436,8 +455,36 @@ void main() {
       expect(search, findsOneWidget);
       await tester.tap(search);
       await tester.pump();
-
       expect(shell.searchCalls, 1);
+      expect(shell.preview, findsOneWidget);
+
+      // Switching a navigation item rebuilds the preview content; the panel
+      // must stay mounted and visible.
+      final explore = find.descendant(
+        of: shell.preview,
+        matching: find.text('Explore'),
+      );
+      expect(explore, findsOneWidget);
+      await tester.tap(explore);
+      await tester.pump();
+      expect(tester.state<NaviPaneState>(find.byType(NaviPane)).currentPage, 1);
+      expect(shell.preview, findsOneWidget);
+
+      final settings = find.descendant(
+        of: shell.preview,
+        matching: find.text('Settings'),
+      );
+      expect(settings, findsOneWidget);
+      await tester.tap(settings);
+      await tester.pump();
+      expect(shell.settingsCalls, 1);
+      expect(shell.preview, findsOneWidget);
+
+      // Leaving the panel still starts the existing grace timer.
+      await mouse.moveTo(const Offset(1200, 700));
+      await tester.pump();
+      expect(shell.preview, findsOneWidget);
+      await tester.pump(AppMotion.fast);
       expect(shell.preview, findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -675,7 +722,8 @@ void main() {
       );
       final hotZone = find.byKey(const ValueKey('bookshelf-edge-hot-zone'));
       expect(hotZone, findsOneWidget);
-      expect(tester.getSize(hotZone).width, AppSizes.sidebarEdgeHotZoneWidth);
+      expect(AppSizes.sidebarEdgeHotZoneWidth, 16);
+      expect(tester.getSize(hotZone).width, 16);
 
       final mouse = await _mouse(tester);
       await mouse.moveTo(_edgeHotZonePoint(tester));

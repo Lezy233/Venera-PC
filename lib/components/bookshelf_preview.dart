@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 
 /// True while the pointer is over the window's left-edge hot zone.
@@ -102,61 +101,4 @@ void resetBookshelfPreview() {
   _dismissRequest = null;
   bookshelfPreviewPointer.value = false;
   bookshelfPreviewFocus.value = false;
-}
-
-/// Closes the preview when its content is activated by the pointer.
-///
-/// The preview re-renders `widget.navigation`, which is also used by the fixed
-/// sidebar, so the preview cannot hook the individual Search/navigation
-/// entries. It can observe the pointer though: a press and release that stay
-/// within [kTouchSlop] is a click on an entry (or on the panel background),
-/// while a drag (scrolling the navigation list) is left alone. The listener
-/// runs after the tapped entry's own callback, so navigation/global search is
-/// already dispatched when the preview closes.
-class BookshelfPreviewActivationDismiss extends StatefulWidget {
-  const BookshelfPreviewActivationDismiss({
-    super.key,
-    required this.onActivated,
-    required this.child,
-  });
-
-  /// Called after a click on the preview content.
-  final VoidCallback onActivated;
-  final Widget child;
-
-  @override
-  State<BookshelfPreviewActivationDismiss> createState() =>
-      _BookshelfPreviewActivationDismissState();
-}
-
-class _BookshelfPreviewActivationDismissState
-    extends State<BookshelfPreviewActivationDismiss> {
-  Offset? _downPosition;
-
-  void _handlePointerDown(PointerDownEvent event) {
-    _downPosition = event.position;
-  }
-
-  void _handlePointerUp(PointerUpEvent event) {
-    final down = _downPosition;
-    _downPosition = null;
-    if (down == null) return;
-    if ((event.position - down).distance > kTouchSlop) return;
-    widget.onActivated();
-  }
-
-  void _handlePointerCancel(PointerCancelEvent event) {
-    _downPosition = null;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: _handlePointerDown,
-      onPointerUp: _handlePointerUp,
-      onPointerCancel: _handlePointerCancel,
-      child: widget.child,
-    );
-  }
 }

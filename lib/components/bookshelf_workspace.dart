@@ -568,8 +568,9 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
               // preview's Search entry and navigation items.
               //
               // The panel keeps the preview alive while the pointer or focus
-              // is inside it, and any completed click (Search/navigation) both
-              // runs the shared entry's own callback and closes the preview.
+              // is inside it. Clicks and the rebuilds they trigger never close
+              // it; only leaving the panel (after the grace period), Escape or
+              // losing preview eligibility does.
               Positioned(
                 key: const ValueKey('bookshelf-hover-preview'),
                 left: 0,
@@ -582,27 +583,24 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
                   child: Focus(
                     canRequestFocus: false,
                     onFocusChange: _handlePreviewFocusChange,
-                    child: BookshelfPreviewActivationDismiss(
-                      onActivated: _hidePreviewNow,
-                      child: FocusTraversalGroup(
-                        policy: ReadingOrderTraversalPolicy(),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            boxShadow: AppShadows.floating(scheme),
-                          ),
-                          child: Material(
-                            color: scheme.shellSurface,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                border: Border(
-                                  right: BorderSide(
-                                    color: scheme.shellBorder,
-                                    width: AppSizes.hairline,
-                                  ),
+                    child: FocusTraversalGroup(
+                      policy: ReadingOrderTraversalPolicy(),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          boxShadow: AppShadows.floating(scheme),
+                        ),
+                        child: Material(
+                          color: scheme.shellSurface,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border(
+                                right: BorderSide(
+                                  color: scheme.shellBorder,
+                                  width: AppSizes.hairline,
                                 ),
                               ),
-                              child: _buildSidebarContent(),
                             ),
+                            child: _buildSidebarContent(),
                           ),
                         ),
                       ),

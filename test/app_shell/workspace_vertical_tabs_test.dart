@@ -10,9 +10,11 @@ import 'package:venera_next/app_shell/workspace/desktop_workspace.dart';
 import 'package:venera_next/app_shell/workspace/vertical_tab_list.dart';
 import 'package:venera_next/app_shell/workspace/workspace_store.dart';
 import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
+import 'package:venera_next/components/bookshelf_preview.dart';
 import 'package:venera_next/components/bookshelf_workspace.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/components/window_frame.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/comic_details/comic_details.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/features/comic_widgets/comic_widgets.dart';
@@ -876,6 +878,106 @@ void main() {
   // ---------------------------------------------------------------------
   // Requirement: 竖向模式与侧栏形态
   // ---------------------------------------------------------------------
+
+  testWidgets(
+    'side mode preview stays open across new, switch, close and fixed-entry '
+    'clicks while the pointer remains in the panel, then closes after leaving',
+    (tester) async {
+      resetBookshelfPreview();
+      addTearDown(resetBookshelfPreview);
+      final host = await createHost(
+        tester,
+        storedPosition: WorkspacePreferences.tabBarPositionSide,
+      );
+      appdata.implicitData['bookshelfExpanded'] = false;
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+      expect(workspace.hasSideTabBar, isTrue);
+
+      final preview = find.byKey(const ValueKey('bookshelf-hover-preview'));
+      expect(preview, findsNothing);
+      final hotZone = find.byKey(const ValueKey('bookshelf-edge-hot-zone'));
+      expect(hotZone, findsOneWidget);
+      expect(AppSizes.sidebarEdgeHotZoneWidth, 16);
+      expect(tester.getSize(hotZone).width, 16);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(1200, 700));
+      await tester.pump();
+
+      final rect = tester.getRect(hotZone);
+      await mouse.moveTo(Offset(rect.left + rect.width * 0.75, 450));
+      await tester.pump();
+      expect(preview, findsNothing);
+      await tester.pump(AppMotion.fast);
+      expect(preview, findsOneWidget);
+
+      // Move the pointer into the floating panel; all following clicks happen
+      // while it stays there.
+      await mouse.moveTo(tester.getCenter(preview));
+      await tester.pump();
+      expect(preview, findsOneWidget);
+
+      final initialCount = workspace.record.tabs.length;
+      final newTab = find.descendant(
+        of: preview,
+        matching: find.text('New tab'),
+      );
+      expect(newTab, findsOneWidget);
+      await tester.tap(newTab);
+      await settle(tester);
+      expect(workspace.record.tabs, hasLength(initialCount + 1));
+      expect(preview, findsOneWidget);
+
+      // Switch to the first tab.
+      final firstId = workspace.record.tabs.first.id;
+      final firstTab = find.descendant(
+        of: preview,
+        matching: find.byKey(ValueKey(firstId)),
+      );
+      expect(firstTab, findsOneWidget);
+      await tester.tapAt(tester.getTopLeft(firstTab) + const Offset(40, 20));
+      await settle(tester);
+      expect(workspace.record.activeId, firstId);
+      expect(preview, findsOneWidget);
+
+      // Close the current (active) tab.
+      final closeButton = find.descendant(
+        of: firstTab,
+        matching: find.byTooltip('Close tab'),
+      );
+      expect(closeButton, findsOneWidget);
+      await tester.tap(closeButton);
+      await settle(tester);
+      expect(workspace.record.tabs, hasLength(initialCount));
+      expect(workspace.record.activeId, isNot(firstId));
+      expect(preview, findsOneWidget);
+
+      // Clicking a fixed entry creates and activates a new tab, still open.
+      final favoritesEntry = find.descendant(
+        of: preview,
+        matching: find.byKey(const ValueKey('vertical-tab-entry-favorites')),
+      );
+      expect(favoritesEntry, findsOneWidget);
+      await tester.tap(favoritesEntry);
+      await settle(tester);
+      expect(workspace.record.tabs, hasLength(initialCount + 1));
+      expect(
+        workspace.record.active!.current.kind,
+        WorkspacePageKind.favorites,
+      );
+      expect(preview, findsOneWidget);
+
+      // Only leaving the panel and crossing the grace period closes it.
+      await mouse.moveTo(const Offset(1200, 700));
+      await tester.pump();
+      expect(preview, findsOneWidget);
+      await tester.pump(AppMotion.fast);
+      expect(preview, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('side mode sidebar renders no favorites tree', (tester) async {
     final host = await createHost(tester);
