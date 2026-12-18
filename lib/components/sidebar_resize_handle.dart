@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
 
@@ -136,14 +137,14 @@ class _SidebarResizeHandleState extends State<SidebarResizeHandle> {
                   button: true,
                   label: label,
                   child: DecoratedBox(
-                    decoration: BoxDecoration(
+                    decoration: appSurface(
                       color: colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
+                      radius: 6,
+                      side: BorderSide(
                         color: colorScheme.outlineVariant,
                         width: 0.6,
                       ),
-                      boxShadow: [
+                      shadows: [
                         BoxShadow(
                           color: colorScheme.shadow.toOpacity(0.18),
                           blurRadius: 4,

@@ -1,6 +1,8 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/tokens.dart';
 
 class BlurEffect extends StatelessWidget {
   final Widget child;
@@ -18,8 +20,11 @@ class BlurEffect extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: borderRadius ?? BorderRadius.zero,
+    return appClipRRect(
+      // Shared components default to `AppRadius.md`; full-width callers whose
+      // surface carries no corner (app bars, full-bleed viewers) pass
+      // `BorderRadius.zero` explicitly (`design-spec.md` §1, §2.2).
+      borderRadius: borderRadius ?? BorderRadius.circular(AppRadius.md),
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(
           sigmaX: blur,

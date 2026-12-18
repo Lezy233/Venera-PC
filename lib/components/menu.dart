@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/navigation_admission.dart';
 
 /// One mounted UI owner retains its pending/open context menu.
@@ -362,7 +364,7 @@ class _MenuContentsState extends State<_MenuContents> {
       child: Material(
         elevation: 8,
         color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(4),
+        shape: appSuperellipse(radius: AppRadius.sm),
         clipBehavior: Clip.antiAlias,
         child: SingleChildScrollView(
           controller: _scroll,
@@ -388,7 +390,7 @@ class _MenuContentsState extends State<_MenuContents> {
                             );
                           }
                         },
-                        borderRadius: BorderRadius.circular(4),
+                        customBorder: appSuperellipse(radius: AppRadius.sm),
                         onTap: () => widget.onSelect(entry),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(minHeight: 48),

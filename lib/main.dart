@@ -313,6 +313,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       ),
       fontFamily: font,
       fontFamilyFallback: fallback,
+      // Desktop pointer interaction must not play the Material touch ripple;
+      // hover/pressed feedback stays on the widget's own overlay colors
+      // (`design-spec.md` §2.3, §7.1).
+      splashFactory: NoSplash.splashFactory,
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ButtonStyle(
           mouseCursor: WidgetStatePropertyAll(SystemMouseCursors.click),

@@ -2,6 +2,8 @@ import 'package:venera_next/foundation/operation_failure.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
 
@@ -35,7 +37,7 @@ class Flyout extends StatefulWidget {
     this.enableLongPress = false,
     this.enableSecondaryTap = false,
     this.withInkWell = false,
-    this.borderRadius = 0,
+    this.borderRadius = AppRadius.md,
     this.controller,
     this.navigator,
   });
@@ -89,7 +91,7 @@ class FlyoutState extends State<Flyout> {
   Widget build(BuildContext context) {
     if (widget.withInkWell) {
       return ClickInkWell(
-        borderRadius: BorderRadius.circular(widget.borderRadius),
+        customBorder: appSuperellipse(radius: widget.borderRadius),
         onTap: widget.enableTap ? show : null,
         onDoubleTap: widget.enableDoubleTap ? show : null,
         onLongPress: widget.enableLongPress ? show : null,
@@ -204,19 +206,19 @@ class FlyoutContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return IntrinsicWidth(
       child: BlurEffect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         child: Material(
-          borderRadius: BorderRadius.circular(8),
+          shape: appSuperellipse(),
           type: MaterialType.card,
           color: context.colorScheme.surface.toOpacity(0.82),
           child: Container(
             constraints: const BoxConstraints(minWidth: minFlyoutWidth),
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: context.brightness == ui.Brightness.dark
-                  ? Border.all(color: context.colorScheme.outlineVariant)
-                  : null,
+            decoration: appSurface(
+              radius: AppRadius.md,
+              side: context.brightness == ui.Brightness.dark
+                  ? BorderSide(color: context.colorScheme.outlineVariant)
+                  : BorderSide.none,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,

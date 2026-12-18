@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
 import 'package:venera_next/components/window_frame.dart';
@@ -462,8 +463,8 @@ class _SettingsSaveFeedbackState extends State<_SettingsSaveFeedback> {
                 liveRegion: true,
                 child: Material(
                   color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                  shape: appSuperellipse(
+                    radius: AppRadius.lg,
                     side: BorderSide(
                       color: Theme.of(context).colorScheme.outlineVariant,
                       width: AppSizes.hairline,
