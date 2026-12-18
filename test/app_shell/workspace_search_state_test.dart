@@ -1,4 +1,3 @@
-import 'package:venera_next/features/settings/settings_page.dart';
 import 'package:venera_next/features/search/search_selection.dart';
 import 'package:venera_next/features/search/search_page.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
@@ -6,6 +5,7 @@ import 'package:venera_next/components/select.dart';
 import '../support/creator_search_source.dart';
 import 'dart:io';
 import '../support/comic_card_actions.dart';
+import '../support/shell_navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:venera_next/components/scroll.dart';
@@ -367,19 +367,11 @@ void main() {
         ),
       );
       await settleWorkspace();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(SearchPage),
-          matching: find.byType(BackButton),
-        ),
-      );
+      // Neither the search bar nor the settings column below it draws a back
+      // button inside the workspace shell; the shell's back pops each in turn.
+      await tapShellBack(tester);
       await settleWorkspace();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(SettingsPage),
-          matching: find.byIcon(Icons.arrow_back),
-        ),
-      );
+      await tapShellBack(tester);
       await settleWorkspace();
       expect(tester.state(find.byType(LocalFavoritesPage)), same(originalPage));
       expect(

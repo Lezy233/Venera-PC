@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_next/features/local_comics/local.dart';
+import 'package:venera_next/features/settings/setting_components.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/file_interaction.dart';
 import 'package:venera_next/foundation/translations.dart';
@@ -57,37 +58,48 @@ class _LocalStorageSettingsState extends State<LocalStorageSettings> {
   Widget build(BuildContext context) {
     final manager = widget.manager ?? LocalManager();
     final recovering = manager.requiresStorageRecovery;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    // Both rows sit in the page's group panel, so they share its separators.
+    return SettingRowList(
       children: [
-        ListTile(
-          title: Text('Storage Path for local comics'.tl),
-          subtitle: Semantics(
-            liveRegion: recovering,
-            child: Text(
-              recovering ? 'Local storage needs recovery'.tl : manager.path,
+        SettingsJumpAnchor(
+          title: 'Storage Path for local comics'.tl,
+          child: ListTile(
+            title: Text('Storage Path for local comics'.tl),
+            subtitle: Semantics(
+              liveRegion: recovering,
+              child: Text(
+                recovering ? 'Local storage needs recovery'.tl : manager.path,
+              ),
+            ),
+            trailing: IconButton(
+              tooltip: 'Copy'.tl,
+              icon: const Icon(Icons.copy),
+              onPressed: recovering
+                  ? null
+                  : () {
+                      Clipboard.setData(ClipboardData(text: manager.path));
+                      context.showMessage(
+                        message: 'Path copied to clipboard'.tl,
+                      );
+                    },
             ),
           ),
-          trailing: IconButton(
-            tooltip: 'Copy'.tl,
-            icon: const Icon(Icons.copy),
-            onPressed: recovering
-                ? null
-                : () {
-                    Clipboard.setData(ClipboardData(text: manager.path));
-                    context.showMessage(message: 'Path copied to clipboard'.tl);
-                  },
-          ),
         ),
-        ListTile(
-          title: Text(
-            recovering ? 'Recover Local Storage'.tl : 'Set New Storage Path'.tl,
+        SettingsJumpAnchor(
+          title: (recovering ? 'Recover Local Storage' : 'Set New Storage Path')
+              .tl,
+          child: ListTile(
+            title: Text(
+              recovering
+                  ? 'Recover Local Storage'.tl
+                  : 'Set New Storage Path'.tl,
+            ),
+            trailing: TextButton(
+              onPressed: () => _run(manager),
+              child: Text(recovering ? 'Retry'.tl : 'Set'.tl),
+            ),
+            onTap: () => _run(manager),
           ),
-          trailing: TextButton(
-            onPressed: () => _run(manager),
-            child: Text(recovering ? 'Retry'.tl : 'Set'.tl),
-          ),
-          onTap: () => _run(manager),
         ),
       ],
     );

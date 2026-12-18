@@ -58,11 +58,14 @@ Widget _host({Brightness brightness = Brightness.light, double scale = 1}) =>
       home: const OverlayWidget(Scaffold(body: ExploreSettings())),
     );
 
+/// Switch and select rows are [SettingRow]s; sliders and navigation rows stay
+/// [ListTile]s, so match either row container.
+final _row = find.byWidgetPredicate(
+  (widget) => widget is SettingRow || widget is ListTile,
+);
+
 Future<Finder> _show(WidgetTester tester, String title) async {
-  final field = find.ancestor(
-    of: find.text(title),
-    matching: find.byType(ListTile),
-  );
+  final field = find.ancestor(of: find.text(title), matching: _row);
   // Advance the lazy slivers without dragging through an editable slider.
   for (var i = 0; i < 40 && field.evaluate().isEmpty; i++) {
     final position = tester
@@ -168,14 +171,19 @@ void main() {
             jsonDecode(jsonEncode(appdata.toJson()['settings'])) as Map;
         await tester.pumpWidget(_host());
         final list = await _show(tester, 'Display mode of comic list');
-        await tester.tap(
-          find.descendant(
-            of: list,
-            matching: find.byIcon(Icons.arrow_drop_down),
-          ),
+        // Two exclusive options render as a segmented control: both segments
+        // are visible at once and one tap selects the value.
+        expect(
+          find.descendant(of: list, matching: find.text('Paging')),
+          findsOneWidget,
         );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Continuous').last);
+        expect(
+          find.descendant(of: list, matching: find.text('Continuous')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.descendant(of: list, matching: find.text('Continuous')),
+        );
         await tester.pump();
         await _flush(tester, appdata.saveData(false));
         final saved = _saved(root);

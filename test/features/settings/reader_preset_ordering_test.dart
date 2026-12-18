@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_next/components/select.dart';
 import 'package:venera_next/features/settings/reader_presets.dart';
 import 'package:venera_next/features/reader/brightness.dart';
 import 'package:venera_next/features/reader/quick_settings_panel.dart';
@@ -337,21 +338,13 @@ void main() {
             ),
           ),
         );
-        final dropdown = find.byType(DropdownButtonFormField<String>);
-        expect(
-          tester.widget<DropdownButtonFormField<String>>(dropdown).initialValue,
-          'B',
-        );
+        final dropdown = find.byType(SelectField<String>);
+        expect(tester.widget<SelectField<String>>(dropdown).value, 'B');
         expect(
           tester
-              .widget<DropdownButton<String>>(
-                find.descendant(
-                  of: dropdown,
-                  matching: find.byType(DropdownButton<String>),
-                ),
-              )
-              .items!
-              .map((i) => i.value),
+              .widget<SelectField<String>>(dropdown)
+              .options
+              .map((option) => option.value),
           ['', 'C', 'A', 'B'],
         );
         await tester.tap(dropdown);
@@ -379,22 +372,14 @@ void main() {
       );
       final dropdown = find.descendant(
         of: find.byType(ReaderPresetSelector),
-        matching: find.byType(DropdownButtonFormField<String>),
+        matching: find.byType(SelectField<String>),
       );
-      expect(
-        tester.widget<DropdownButtonFormField<String>>(dropdown).initialValue,
-        'B',
-      );
+      expect(tester.widget<SelectField<String>>(dropdown).value, 'B');
       expect(
         tester
-            .widget<DropdownButton<String>>(
-              find.descendant(
-                of: dropdown,
-                matching: find.byType(DropdownButton<String>),
-              ),
-            )
-            .items!
-            .map((i) => i.value),
+            .widget<SelectField<String>>(dropdown)
+            .options
+            .map((option) => option.value),
         ['', 'C', 'A', 'B'],
       );
       expect(targets.last.selectedId, 'B');
@@ -413,10 +398,8 @@ void main() {
       );
       expect(
         tester
-            .widget<DropdownButtonFormField<String>>(
-              find.byType(DropdownButtonFormField<String>),
-            )
-            .initialValue,
+            .widget<SelectField<String>>(find.byType(SelectField<String>))
+            .value,
         '',
       );
       await tester.pumpWidget(const SizedBox());

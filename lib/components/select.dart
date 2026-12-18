@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
 
 import 'consts.dart';
+import 'floating_menu.dart';
 import 'gesture.dart';
 
 class Select extends StatelessWidget {
@@ -30,74 +33,28 @@ class Select extends StatelessWidget {
     final colorScheme = context.colorScheme;
     final textMinWidth = math.max(0.0, (minWidth ?? 96) - 34);
     return Container(
-      decoration: BoxDecoration(
+      decoration: appSurface(
         color: colorScheme.surfaceContainerHigh,
-        border: Border.all(color: colorScheme.outline),
-        borderRadius: BorderRadius.circular(4),
+        side: BorderSide(color: colorScheme.outline),
+        radius: AppRadius.sm,
       ),
       child: ClickInkWell(
-        borderRadius: BorderRadius.circular(4),
+        customBorder: appSuperellipse(radius: AppRadius.sm),
         onTap: onTap == null
             ? null
             : () async {
                 final renderBox = context.findRenderObject() as RenderBox;
-                final offset = renderBox.localToGlobal(Offset.zero);
-                final size = renderBox.size;
-                final selected = await showMenu<String>(
+                final selected = await showFloatingMenu<int>(
                   context: context,
-                  useRootNavigator: true,
-                  elevation: 3,
-                  color: colorScheme.surfaceContainerHigh,
-                  constraints: const BoxConstraints(
-                    minWidth: 120,
-                    maxWidth: 280,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
-                    side: BorderSide(color: colorScheme.outlineVariant),
-                  ),
-                  position: RelativeRect.fromLTRB(
-                    offset.dx,
-                    offset.dy + size.height + 2,
-                    offset.dx + size.width,
-                    offset.dy,
-                  ),
-                  items: [
+                  anchor: renderBox.localToGlobal(Offset.zero) & renderBox.size,
+                  options: [
                     for (var index = 0; index < values.length; index++)
-                      PopupMenuItem<String>(
-                        value: values[index],
-                        height: 28,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 18,
-                              child: values[index] == current
-                                  ? Icon(
-                                      Icons.check,
-                                      size: 14,
-                                      color: colorScheme.onSurface,
-                                    )
-                                  : null,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                values[index],
-                                style: const TextStyle(fontSize: 13),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      FloatingMenuOption(value: index, label: values[index]),
                   ],
+                  selected: current == null ? null : values.indexOf(current!),
+                  maxWidth: 280,
                 );
-                if (selected != null) {
-                  final index = values.indexOf(selected);
-                  if (index >= 0) onTap?.call(index);
-                }
+                if (selected != null) onTap?.call(selected);
               },
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -122,6 +79,137 @@ class Select extends StatelessWidget {
             ),
           ],
         ).padding(const EdgeInsets.fromLTRB(10, 5, 4, 5)),
+      ),
+    );
+  }
+}
+
+/// One choice of a [SelectField].
+class SelectFieldOption<T> {
+  const SelectFieldOption({required this.value, required this.label});
+
+  final T value;
+
+  final String label;
+}
+
+/// A labelled dropdown field: the current choice sits inside a
+/// `contentSurfaceRaised` container with a 1px `contentBorder` and
+/// `AppRadius.md`, and the choices open in [showFloatingMenu] — the same
+/// floating surface [Select] uses. See `design-spec.md` §4.
+class SelectField<T> extends StatelessWidget {
+  const SelectField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  /// Field label shown above the current value.
+  final String label;
+
+  final T value;
+
+  final List<SelectFieldOption<T>> options;
+
+  /// Null disables the field, e.g. while a save or its recovery is pending.
+  final ValueChanged<T>? onChanged;
+
+  String get _currentLabel {
+    for (final option in options) {
+      if (option.value == value) return option.label;
+    }
+    return '';
+  }
+
+  Future<void> _open(BuildContext context) async {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final selected = await showFloatingMenu<T>(
+      context: context,
+      anchor: box.localToGlobal(Offset.zero) & box.size,
+      options: [
+        for (final option in options)
+          FloatingMenuOption(value: option.value, label: option.label),
+      ],
+      selected: value,
+    );
+    if (selected != null) onChanged?.call(selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final shape = appSuperellipse(
+      radius: AppRadius.md,
+      side: BorderSide(color: scheme.contentBorder, width: AppSizes.hairline),
+    );
+    final enabled = onChanged != null;
+    final current = _currentLabel;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      value: current,
+      child: Material(
+        color: scheme.contentSurfaceRaised,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled ? () => _open(context) : null,
+          customBorder: shape,
+          hoverColor: scheme.onSurface.withValues(alpha: AppOpacity.hover),
+          focusColor: scheme.accent.withValues(alpha: AppOpacity.hover),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.sm,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: AppFontSize.bodySmall,
+                          color: enabled
+                              ? scheme.onSurfaceVariant
+                              : scheme.disabledForeground,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        current,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppFontSize.body,
+                          color: enabled
+                              ? scheme.onSurface
+                              : scheme.disabledForeground,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.arrow_drop_down,
+                  size: AppSizes.shellIconSize,
+                  color: enabled
+                      ? scheme.onSurfaceVariant
+                      : scheme.disabledForeground,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -174,12 +262,12 @@ class _FilterChipFixedWidthState extends State<FilterChipFixedWidth> {
       textStyle: Theme.of(context).textTheme.labelLarge,
       child: ClickInkWell(
         onTap: () => widget.onSelected(true),
-        borderRadius: const BorderRadius.all(Radius.circular(8)),
+        customBorder: appSuperellipse(radius: AppRadius.md),
         child: AnimatedContainer(
           duration: fastAnimationDuration,
-          decoration: BoxDecoration(
-            border: Border.all(color: Theme.of(context).colorScheme.outline),
-            borderRadius: const BorderRadius.all(Radius.circular(8)),
+          decoration: appSurface(
+            side: BorderSide(color: Theme.of(context).colorScheme.outline),
+            radius: AppRadius.md,
             color: selected
                 ? Theme.of(context).colorScheme.primaryContainer
                 : null,
@@ -315,19 +403,19 @@ class OptionChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: fastAnimationDuration,
-      decoration: BoxDecoration(
+      decoration: appSurface(
         color: isSelected
             ? context.colorScheme.secondaryContainer
             : context.colorScheme.surface,
-        border: isSelected
-            ? Border.all(color: context.colorScheme.secondaryContainer)
-            : Border.all(color: context.colorScheme.outline),
-        borderRadius: BorderRadius.circular(8),
+        side: isSelected
+            ? BorderSide(color: context.colorScheme.secondaryContainer)
+            : BorderSide(color: context.colorScheme.outline),
+        radius: AppRadius.md,
       ),
       child: Material(
         color: Colors.transparent,
         child: ClickInkWell(
-          borderRadius: BorderRadius.circular(8),
+          customBorder: appSuperellipse(radius: AppRadius.md),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),

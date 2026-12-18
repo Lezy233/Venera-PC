@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:venera_next/components/floating_menu.dart';
 import 'package:venera_next/components/select.dart';
 import 'package:venera_next/features/settings/setting_components.dart';
 import 'package:venera_next/features/local_comics/local.dart';
@@ -287,7 +288,7 @@ void main() {
         final count = host.record.tabs.length;
         await tester.tap(find.text('Settings').hitTestable());
         await settleWorkspace();
-        await tester.tap(find.text('APP').hitTestable());
+        await tester.tap(find.text('Appearance & Layout').hitTestable());
         await settleWorkspace();
         final closeField = find.widgetWithText(
           SelectSetting,
@@ -315,11 +316,21 @@ void main() {
         );
         final stack = host.record.active!.routes.map((r) => r.id).toList();
         Future<void> choose(Finder field, String label) async {
-          await tester.tap(
-            find.descendant(of: field, matching: find.byType(Select)),
+          final select = find.descendant(
+            of: field,
+            matching: find.byType(Select),
           );
-          await tester.pumpAndSettle();
-          await tester.tap(find.widgetWithText(PopupMenuItem<String>, label));
+          if (select.evaluate().isEmpty) {
+            // Two exclusive options render as an always-visible segmented
+            // control: one tap on the segment picks the value.
+            await tester.tap(
+              find.descendant(of: field, matching: find.text(label)),
+            );
+          } else {
+            await tester.tap(select);
+            await tester.pumpAndSettle();
+            await tester.tap(find.widgetWithText(FloatingMenuItem, label));
+          }
           await settleWorkspace();
           expect(
             host.record.tabs.length,

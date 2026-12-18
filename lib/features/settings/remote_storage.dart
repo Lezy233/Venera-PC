@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
-import 'package:venera_next/components/scroll.dart';
 import 'package:venera_next/components/settings_save_state.dart';
 import 'package:venera_next/features/settings/setting_components.dart';
 import 'package:venera_next/features/settings/webdav_connection_fields.dart';
@@ -14,6 +13,7 @@ import 'package:venera_next/foundation/res.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/webdav_connection.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
+import 'package:venera_next/components/panel_host.dart';
 
 /// Single remote-storage entry: one shared WebDAV connection plus the three
 /// purpose groups that consume it.
@@ -76,10 +76,11 @@ class _RemoteStorageSettingsState
         appdata.settings[webDavConnectionPendingConfirmationKey] == true;
     return protectSettings(
       Material(
-        child: SmoothCustomScrollView(
+        child: SettingsScrollBody(
           controller: _scrollController,
           slivers: [
-            SliverAppbar(title: Text('Remote Storage'.tl)),
+            if (!PanelHostScope.isPanelEntry(context))
+              SliverAppbar(title: Text('Remote Storage'.tl)),
             settingsSaveStatus.toSliver(),
             if (pendingMigration) _migrationNotice().toSliver(),
             SettingPartTitle(
@@ -88,44 +89,48 @@ class _RemoteStorageSettingsState
             ),
             _connectionForm().toSliver(),
             SettingPartTitle(title: 'Purposes'.tl, icon: Icons.cloud_sync),
-            _purposeGroup(
-              title: 'Data Sync'.tl,
-              description:
-                  'Sync app settings and favorites data with your WebDAV server.'
-                      .tl,
-              icon: Icons.sync,
-              enabledKey: WebDavPurposes.dataSync,
-              onConfigure: () => showPopUpWidget(
-                context,
-                const DataSyncWebdavSetting(showConnection: false),
-              ),
-            ).toSliver(),
-            _purposeGroup(
-              title: 'Comic Archive Backup'.tl,
-              description:
-                  'Back up and restore local comic CBZ archives only. Reading and app data sync are not affected.'
-                      .tl,
-              icon: Icons.archive_outlined,
-              enabledKey: WebDavPurposes.backup,
-              onConfigure: () => showPopUpWidget(
-                context,
-                const BackupWebdavSetting(showConnection: false),
-              ),
-            ).toSliver(),
-            _purposeGroup(
-              title: 'WebDAV Comic Library'.tl,
-              description:
-                  'Read comics from the server directory structure. CBZ files remain available for archive backup.'
-                      .tl,
-              icon: Icons.menu_book_outlined,
-              enabledKey: WebDavPurposes.library,
-              onConfigure: () => showPopUpWidget(
-                context,
-                WebDavComicLibrarySetting(
-                  WebDavLibraryScope.of(context),
-                  showConnection: false,
+            SettingGroup(
+              children: [
+                _purposeGroup(
+                  title: 'Data Sync'.tl,
+                  description:
+                      'Sync app settings and favorites data with your WebDAV server.'
+                          .tl,
+                  icon: Icons.sync,
+                  enabledKey: WebDavPurposes.dataSync,
+                  onConfigure: () => showPopUpWidget(
+                    context,
+                    const DataSyncWebdavSetting(showConnection: false),
+                  ),
                 ),
-              ),
+                _purposeGroup(
+                  title: 'Comic Archive Backup'.tl,
+                  description:
+                      'Back up and restore local comic CBZ archives only. Reading and app data sync are not affected.'
+                          .tl,
+                  icon: Icons.archive_outlined,
+                  enabledKey: WebDavPurposes.backup,
+                  onConfigure: () => showPopUpWidget(
+                    context,
+                    const BackupWebdavSetting(showConnection: false),
+                  ),
+                ),
+                _purposeGroup(
+                  title: 'WebDAV Comic Library'.tl,
+                  description:
+                      'Read comics from the server directory structure. CBZ files remain available for archive backup.'
+                          .tl,
+                  icon: Icons.menu_book_outlined,
+                  enabledKey: WebDavPurposes.library,
+                  onConfigure: () => showPopUpWidget(
+                    context,
+                    WebDavComicLibrarySetting(
+                      WebDavLibraryScope.of(context),
+                      showConnection: false,
+                    ),
+                  ),
+                ),
+              ],
             ).toSliver(),
             const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
           ],

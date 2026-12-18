@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/components/message.dart';
+import 'package:venera_next/components/select.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/features/settings/setting_components.dart';
 import 'package:venera_next/foundation/app.dart';
@@ -202,6 +203,7 @@ void main() {
                     optionTranslation: const {
                       '0': 'Default option',
                       'other': 'Other option',
+                      'third': 'Third option',
                     },
                   );
                 }
@@ -211,6 +213,7 @@ void main() {
                   optionTranslation: const {
                     '0': 'Default option',
                     'other': 'Other option',
+                    'third': 'Third option',
                   },
                 );
               },
@@ -218,10 +221,13 @@ void main() {
           ),
         );
         expect(tester.takeException(), isNull);
+        // Three options stay a dropdown, so the choice is committed after the
+        // row has already been rebuilt for a different field.
         await tester.tap(
-          width < 450
-              ? find.byType(ListTile)
-              : find.byIcon(Icons.arrow_drop_down),
+          find.descendant(
+            of: find.byType(SelectSetting),
+            matching: find.byType(Select),
+          ),
         );
         await tester.pumpAndSettle();
         updateHost(() => key = 'initialPage');

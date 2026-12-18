@@ -2,14 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/appbar.dart';
+import 'package:venera_next/components/select.dart';
 import 'package:venera_next/components/settings_save_state.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/appdata.dart';
-import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/reader_presets.dart';
 import 'package:venera_next/foundation/translations.dart';
 
 import 'setting_components.dart';
+import 'package:venera_next/components/panel_host.dart';
+import 'package:venera_next/features/settings/settings_page.dart';
 
 /// Both entry points use the same library and scoped apply path. The selection
 /// is restored from a scoped reference and checked against effective values.
@@ -107,20 +109,24 @@ class _ReaderPresetSelectorState
     final work = context
         .getInheritedWidgetOfExactType<SettingsSaveScope>()
         ?.work;
-    await context.to(() {
-      final page = ReaderPresetManagement(
-        store: store,
-        onApplied: (id, keys) {
-          if (store.isCurrent &&
-              widget.store.scope == store.scope &&
-              widget.store.comicId == store.comicId &&
-              widget.store.sourceKey == store.sourceKey) {
-            _applied(id, keys);
-          }
-        },
-      );
-      return work == null ? page : SettingsSaveScope(work: work, child: page);
-    });
+    await SettingsPage.openEditor(
+      context,
+      title: 'Reading mode presets'.tl,
+      builder: () {
+        final page = ReaderPresetManagement(
+          store: store,
+          onApplied: (id, keys) {
+            if (store.isCurrent &&
+                widget.store.scope == store.scope &&
+                widget.store.comicId == store.comicId &&
+                widget.store.sourceKey == store.sourceKey) {
+              _applied(id, keys);
+            }
+          },
+        );
+        return work == null ? page : SettingsSaveScope(work: work, child: page);
+      },
+    );
   }
 
   @override
@@ -152,27 +158,18 @@ class _ReaderPresetSelectorState
                 horizontal: AppSpacing.lg,
                 vertical: AppSpacing.sm,
               ),
-              child: DropdownButtonFormField<String>(
+              child: SelectField<String>(
                 key: ValueKey('reader-preset-selection-$selected'),
-                initialValue: selected,
-                decoration: InputDecoration(
-                  labelText:
-                      (widget.showManagement ? 'Current preset' : 'Preset').tl,
-                ),
-                isExpanded: true,
-                items: [
-                  DropdownMenuItem(value: '', child: Text('None'.tl)),
+                label: (widget.showManagement ? 'Current preset' : 'Preset').tl,
+                value: selected,
+                options: [
+                  SelectFieldOption(value: '', label: 'None'.tl),
                   for (final preset in presets)
-                    DropdownMenuItem(
-                      value: preset.id,
-                      child: Text(preset.name, overflow: TextOverflow.ellipsis),
-                    ),
+                    SelectFieldOption(value: preset.id, label: preset.name),
                 ],
                 onChanged: savingSettings || recovery != null
                     ? null
-                    : (id) {
-                        if (id != null) unawaited(_apply(id));
-                      },
+                    : (id) => unawaited(_apply(id)),
               ),
             ),
             if (selected.isNotEmpty)
@@ -369,114 +366,140 @@ class _ReaderPresetManagementState extends State<ReaderPresetManagement> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: Appbar(title: Text('Reading mode presets'.tl)),
+        // The floating panel owns the title bar of its entry page.
+        appBar: PanelHostScope.isPanelEntry(context)
+            ? null
+            : Appbar(title: Text('Reading mode presets'.tl)),
         body: SafeArea(
-          child: ReorderableListView.builder(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            buildDefaultDragHandles: false,
-            onReorderStart: (index) {
-              _dragItems = presets;
-              _dragIds = presets.map((p) => p.id).toList();
-              _dragIndex = index;
-            },
-            onReorderEnd: (index) {
-              // No callback follows a drop back into the original slot.
-              if (index == _dragIndex || index == (_dragIndex ?? -2) + 1) {
-                _dragIds = null;
-                _dragItems = null;
-                _dragIndex = null;
-                _refresh();
-              }
-            },
-            onReorderItem: (oldIndex, newIndex) =>
-                _reorder(presets.map((p) => p.id).toList(), oldIndex, newIndex),
-            itemCount: presets.length,
-            header: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    onPressed: _locked ? null : _name,
-                    child: Text('New preset'.tl),
-                  ),
-                ),
-                if (widget.store.recovery != null) ...[
-                  Text(
-                    'Save failed; recovery incomplete'.tl,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+          child: LayoutBuilder(
+            builder: (context, constraints) => ReorderableListView.builder(
+              // A reorderable list is not sliver built, so it centers and
+              // caps its content with padding instead: the viewport (and its
+              // scrollbar) keeps spanning the whole settings pane.
+              // See `design-spec.md` §7.2.
+              padding: EdgeInsets.symmetric(
+                horizontal:
+                    AppSpacing.lg +
+                    settingsContentHorizontalInset(constraints.maxWidth),
+                vertical: AppSpacing.lg,
+              ),
+              buildDefaultDragHandles: false,
+              onReorderStart: (index) {
+                _dragItems = presets;
+                _dragIds = presets.map((p) => p.id).toList();
+                _dragIndex = index;
+              },
+              onReorderEnd: (index) {
+                // No callback follows a drop back into the original slot.
+                if (index == _dragIndex || index == (_dragIndex ?? -2) + 1) {
+                  _dragIds = null;
+                  _dragItems = null;
+                  _dragIndex = null;
+                  _refresh();
+                }
+              },
+              onReorderItem: (oldIndex, newIndex) => _reorder(
+                presets.map((p) => p.id).toList(),
+                oldIndex,
+                newIndex,
+              ),
+              itemCount: presets.length,
+              header: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: _locked ? null : _name,
+                      child: Text('New preset'.tl),
                     ),
                   ),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () async {
-                            try {
-                              await _edit(widget.store.retryRecovery);
-                            } catch (error) {
-                              if (mounted) {
-                                setState(() => _error = error.toString());
+                  if (widget.store.recovery != null) ...[
+                    Text(
+                      'Save failed; recovery incomplete'.tl,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () async {
+                              try {
+                                await _edit(widget.store.retryRecovery);
+                              } catch (error) {
+                                if (mounted) {
+                                  setState(() => _error = error.toString());
+                                }
                               }
-                            }
-                          },
-                    child: Text('Retry recovery'.tl),
-                  ),
-                ],
-                if (widget.store.orderRecovery != null) ...[
-                  Text(
-                    'Save failed; recovery incomplete'.tl,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                            },
+                      child: Text('Retry recovery'.tl),
                     ),
-                  ),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () async {
-                            final owner = widget.store.capture();
-                            try {
-                              await _edit(owner.retryOrderRecovery);
-                            } catch (error) {
-                              if (mounted && owner.isCurrent) {
-                                setState(() => _error = error.toString());
+                  ],
+                  if (widget.store.orderRecovery != null) ...[
+                    Text(
+                      'Save failed; recovery incomplete'.tl,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () async {
+                              final owner = widget.store.capture();
+                              try {
+                                await _edit(owner.retryOrderRecovery);
+                              } catch (error) {
+                                if (mounted && owner.isCurrent) {
+                                  setState(() => _error = error.toString());
+                                }
                               }
-                            }
-                          },
-                    child: Text('Retry recovery'.tl),
-                  ),
-                ],
-                if (_error != null)
-                  Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                            },
+                      child: Text('Retry recovery'.tl),
                     ),
+                  ],
+                  if (_error != null)
+                    Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  if (presets.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xl,
+                      ),
+                      child: Text(
+                        'No presets yet. Create one from your current reading settings.'
+                            .tl,
+                      ),
+                    ),
+                ],
+              ),
+              itemBuilder: (context, index) {
+                final preset = presets[index];
+                return Focus(
+                  key: ValueKey(preset.id),
+                  focusNode: _rowFocus.putIfAbsent(
+                    preset.id,
+                    () => FocusNode(),
                   ),
-                if (presets.isEmpty)
-                  Padding(
+                  skipTraversal: true,
+                  child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.xl,
+                      vertical: AppSpacing.sm,
                     ),
-                    child: Text(
-                      'No presets yet. Create one from your current reading settings.'
-                          .tl,
-                    ),
-                  ),
-              ],
-            ),
-            itemBuilder: (context, index) {
-              final preset = presets[index];
-              return Focus(
-                key: ValueKey(preset.id),
-                focusNode: _rowFocus.putIfAbsent(preset.id, () => FocusNode()),
-                skipTraversal: true,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
+                    // Drag handle, name and actions share one line and one
+                    // vertical centre; the name shrinks and ellipsizes so a
+                    // narrow pane never pushes the actions out.
+                    // See `design-spec.md` §7.2.
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: AppSizes.settingsRowMinHeight,
+                      ),
+                      child: Row(
                         children: [
                           ReorderableDragStartListener(
                             key: ValueKey('preset-drag-${preset.id}'),
@@ -506,16 +529,11 @@ class _ReaderPresetManagementState extends State<ReaderPresetManagement> {
                               message: preset.name,
                               child: Text(
                                 preset.name,
-                                maxLines: 2,
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ),
-                        ],
-                      ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
                           IconButton(
                             key: ValueKey('preset-up-${preset.id}'),
                             tooltip: 'Move up'.tl,
@@ -566,11 +584,11 @@ class _ReaderPresetManagementState extends State<ReaderPresetManagement> {
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),

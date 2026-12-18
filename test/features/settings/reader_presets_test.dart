@@ -50,13 +50,11 @@ Future<void> _drain(
 
 Finder get _presetDropdown => find.descendant(
   of: find.byType(ReaderPresetSelector),
-  matching: find.byType(DropdownButtonFormField<String>),
+  matching: find.byType(SelectField<String>),
 );
 
 Future<void> _select(WidgetTester tester, String id) async {
-  tester.widget<DropdownButtonFormField<String>>(_presetDropdown).onChanged!(
-    id,
-  );
+  tester.widget<SelectField<String>>(_presetDropdown).onChanged!(id);
   await _drain(tester);
 }
 
@@ -503,9 +501,7 @@ void main() {
       await _select(tester, preset!.id);
       expect(find.text('Saved'), findsOneWidget);
       expect(
-        tester
-            .widget<DropdownButtonFormField<String>>(_presetDropdown)
-            .initialValue,
+        tester.widget<SelectField<String>>(_presetDropdown).value,
         preset.id,
       );
       final disk =
@@ -519,9 +515,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(page());
       expect(
-        tester
-            .widget<DropdownButtonFormField<String>>(_presetDropdown)
-            .initialValue,
+        tester.widget<SelectField<String>>(_presetDropdown).value,
         preset.id,
       );
       await tester.pumpWidget(const SizedBox());
@@ -530,9 +524,7 @@ void main() {
       );
       await tester.pumpWidget(page());
       expect(
-        tester
-            .widget<DropdownButtonFormField<String>>(_presetDropdown)
-            .initialValue,
+        tester.widget<SelectField<String>>(_presetDropdown).value,
         preset.id,
       );
       await tester.pumpWidget(const SizedBox());
@@ -592,9 +584,7 @@ void main() {
             .onSelectionChanged!({ReaderSettingsScope.defaults});
         await _drain(tester);
         expect(
-          tester
-              .widget<DropdownButtonFormField<String>>(_presetDropdown)
-              .initialValue,
+          tester.widget<SelectField<String>>(_presetDropdown).value,
           scope == ReaderSettingsScope.defaults ? preset.id : '',
         );
         expect(tester.takeException(), isNull);
@@ -675,12 +665,7 @@ void main() {
       expect(appdata.settings['readerSideMargin'], 22);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<DropdownButtonFormField<String>>(_presetDropdown)
-            .initialValue,
-        '',
-      );
+      expect(tester.widget<SelectField<String>>(_presetDropdown).value, '');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
@@ -775,9 +760,7 @@ void main() {
       );
       await tester.pumpWidget(page());
       final blocked = Directory('${root.path}/appdata.json.tmp')..createSync();
-      tester
-          .widget<DropdownButtonFormField<String>>(_presetDropdown)
-          .onChanged!(next!.id);
+      tester.widget<SelectField<String>>(_presetDropdown).onChanged!(next!.id);
       for (var i = 0; i < 100 && store.recovery == null; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),
@@ -790,28 +773,19 @@ void main() {
       expect(find.text('Saved'), findsNothing);
       expect(appdata.settings['readerSideMargin'], 0);
       expect(
-        tester
-            .widget<DropdownButtonFormField<String>>(_presetDropdown)
-            .onChanged,
+        tester.widget<SelectField<String>>(_presetDropdown).onChanged,
         isNull,
       );
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(page());
       expect(find.text('Save failed; recovery incomplete'), findsOneWidget);
-      expect(
-        tester
-            .widget<DropdownButtonFormField<String>>(_presetDropdown)
-            .initialValue,
-        '',
-      );
+      expect(tester.widget<SelectField<String>>(_presetDropdown).value, '');
       blocked.deleteSync();
       await tester.tap(find.text('Retry recovery'));
       await _drain(tester);
       expect(store.recovery, isNull);
       expect(
-        tester
-            .widget<DropdownButtonFormField<String>>(_presetDropdown)
-            .initialValue,
+        tester.widget<SelectField<String>>(_presetDropdown).value,
         old!.id,
       );
       expect(effects, isEmpty);
@@ -846,9 +820,9 @@ void main() {
         ),
       );
       await tester.pumpWidget(page());
-      tester
-          .widget<DropdownButtonFormField<String>>(_presetDropdown)
-          .onChanged!(preset!.id);
+      tester.widget<SelectField<String>>(_presetDropdown).onChanged!(
+        preset!.id,
+      );
       appdata.settings['deviceId'] = 'other-device';
       await tester.pumpWidget(page());
       release.complete();
@@ -862,12 +836,67 @@ void main() {
       await tester.pump();
       expect(store.selectedId, preset.id);
       expect(
-        tester
-            .widget<DropdownButtonFormField<String>>(_presetDropdown)
-            .initialValue,
+        tester.widget<SelectField<String>>(_presetDropdown).value,
         preset.id,
       );
       await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'preset row keeps drag handle, name and actions on one line at every width',
+    (tester) async {
+      const longName =
+          'A very long reading preset name that has to ellipsize instead of '
+          'pushing the actions out of the panel';
+      appdata.settings['readerModePresets'] = [
+        {
+          'id': 'row',
+          'name': longName,
+          'values': {'readerMode': 'galleryRightToLeft'},
+        },
+      ];
+      const store = ReaderPresetStore();
+      for (final width in [390.0, 1000.0]) {
+        tester.view.physicalSize = Size(width, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ReaderPresetManagement(store: store, onApplied: (_, _) {}),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final name = find.text(longName);
+        final apply = find.text('Apply');
+        final handle = find.byKey(const ValueKey('preset-drag-row'));
+        expect(name, findsOneWidget);
+        expect(apply, findsOneWidget);
+        expect(handle, findsOneWidget);
+        // One horizontal line: the name, the drag handle and the actions share
+        // a vertical centre instead of stacking on two rows.
+        final centre = tester.getCenter(name).dy;
+        expect(
+          tester.getCenter(apply).dy,
+          moreOrLessEquals(centre, epsilon: 2),
+        );
+        expect(
+          tester.getCenter(handle).dy,
+          moreOrLessEquals(centre, epsilon: 2),
+        );
+        expect(
+          tester.getCenter(find.byTooltip('Move up')).dy,
+          moreOrLessEquals(centre, epsilon: 2),
+        );
+        // The name shrinks first: the actions stay inside the row.
+        expect(
+          tester.getRect(name).right,
+          lessThanOrEqualTo(tester.getRect(apply).left + 0.5),
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      }
     },
   );
 }

@@ -171,7 +171,8 @@ void main() {
     expect(find.text('Scope: This comic'), findsOneWidget);
     expect(find.text('Number of images preloaded'), findsNothing);
     expect(find.byType(SwitchListTile), findsNWidgets(5));
-    expect(find.byType(DropdownButtonFormField<String>), findsNWidgets(2));
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    expect(find.byType(SelectField<String>), findsOneWidget);
     final slider = tester.getRect(find.byType(Slider));
     expect(slider.top, greaterThan(0));
     expect(slider.bottom, lessThan(700));
@@ -460,13 +461,9 @@ void main() {
     final blocked = Directory('${root.path}/appdata.json')..createSync();
     final selectorFind = find.byType(ReaderPresetSelector);
     final dropdown = find.byWidgetPredicate(
-      (widget) =>
-          widget is DropdownButtonFormField<String> &&
-          widget.decoration.labelText == 'Preset',
+      (widget) => widget is SelectField<String> && widget.label == 'Preset',
     );
-    tester.widget<DropdownButtonFormField<String>>(dropdown).onChanged!(
-      preset.id,
-    );
+    tester.widget<SelectField<String>>(dropdown).onChanged!(preset.id);
     for (var i = 0; i < 500 && find.text('Retry').evaluate().isEmpty; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
@@ -487,14 +484,9 @@ void main() {
     // B3: retrying recovery persists the restored valid state and must not
     // replay the failed preset application by itself.
     expect(comicStore.selectedId, isNull);
-    expect(
-      tester.widget<DropdownButtonFormField<String>>(dropdown).initialValue,
-      '',
-    );
+    expect(tester.widget<SelectField<String>>(dropdown).value, '');
     // An explicit new selection then saves normally.
-    tester.widget<DropdownButtonFormField<String>>(dropdown).onChanged!(
-      preset.id,
-    );
+    tester.widget<SelectField<String>>(dropdown).onChanged!(preset.id);
     await _flush(
       tester,
       tester.state<SettingsSaveState>(selectorFind).waitForSettingsSave(),
@@ -525,17 +517,12 @@ void main() {
     );
     expect(comicStore.selectedId, preset.id);
     final dropdown = find.byWidgetPredicate(
-      (widget) =>
-          widget is DropdownButtonFormField<String> &&
-          widget.decoration.labelText == 'Preset',
+      (widget) => widget is SelectField<String> && widget.label == 'Preset',
     );
-    tester.widget<DropdownButtonFormField<String>>(dropdown).onChanged!('');
+    tester.widget<SelectField<String>>(dropdown).onChanged!('');
     await _flush(tester, selector.waitForSettingsSave());
     expect(comicStore.selectedId, isNull);
-    expect(
-      tester.widget<DropdownButtonFormField<String>>(dropdown).initialValue,
-      '',
-    );
+    expect(tester.widget<SelectField<String>>(dropdown).value, '');
     await tester.runAsync(() => appdata.saveData(false));
     expect(appdata.settings.readerPresetId(comicStore.selectionKey), isNull);
   });
@@ -557,7 +544,7 @@ void main() {
     expect(preset.name, 'Reader wide');
 
     // Select through the real dropdown in the quick panel.
-    await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+    await tester.tap(find.byType(SelectField<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reader wide').last);
     await tester.pump();
@@ -597,10 +584,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<DropdownButtonFormField<String>>(
-            find.byType(DropdownButtonFormField<String>).last,
-          )
-          .initialValue,
+          .widget<SelectField<String>>(find.byType(SelectField<String>))
+          .value,
       preset.id,
     );
 

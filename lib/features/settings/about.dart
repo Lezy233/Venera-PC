@@ -5,13 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:venera_next/components/appbar.dart';
-import 'package:venera_next/components/scroll.dart';
+import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/components/panel_host.dart';
 import 'package:venera_next/features/settings/setting_components.dart';
 import 'package:venera_next/features/settings/debug.dart';
 import 'package:venera_next/features/settings/logs.dart';
+import 'package:venera_next/features/settings/settings_page.dart';
 import 'package:venera_next/features/settings/sponsors.dart';
 import 'package:venera_next/foundation/app.dart';
-import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
 import 'package:venera_next/components/application_update_prompt.dart';
@@ -63,9 +64,9 @@ class _AboutSettingsState extends State<AboutSettings> {
 
   @override
   Widget build(BuildContext context) {
-    return SmoothCustomScrollView(
+    return SettingsScrollBody(
       slivers: [
-        SliverAppbar(title: Text("About".tl)),
+        SliverAppbar(title: Text("About & Advanced".tl)),
         SizedBox(
           height: 112,
           width: double.infinity,
@@ -73,9 +74,7 @@ class _AboutSettingsState extends State<AboutSettings> {
             child: Container(
               width: 112,
               height: 112,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(136),
-              ),
+              decoration: appSurface(radius: 136),
               clipBehavior: Clip.antiAlias,
               child: const Image(
                 image: AssetImage("assets/app_icon.png"),
@@ -94,66 +93,102 @@ class _AboutSettingsState extends State<AboutSettings> {
             const SizedBox(height: 8),
           ],
         ).toSliver(),
-        ListTile(
-          title: Text("Check for updates".tl),
-          trailing: FilledButton(
-            onPressed: _checking == null ? _checkUpdate : null,
-            child: _checkingNetwork
-                ? SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      semanticsLabel: 'Check for updates'.tl,
-                    ),
-                  )
-                : Text('Check'.tl),
-          ),
-        ).toSliver(),
-        ListTile(
-          title: Text("Changelog".tl),
-          trailing: const Icon(Icons.keyboard_arrow_right),
-          onTap: () {
-            context.to(() => const ChangelogPage());
-          },
-        ).toSliver(),
-        SwitchSetting.preference(
-          title: "Check for updates on startup".tl,
-          preference: AppPreferences.checkUpdateOnStart,
-        ).toSliver(),
-        ListTile(
-          title: const Text("Github"),
-          trailing: const Icon(Icons.open_in_new),
-          onTap: () {
-            launchUrlString("https://github.com/Lezy233/Venera-PC");
-          },
-        ).toSliver(),
-        ListTile(
-          title: Text("Sponsors".tl),
-          trailing: const Icon(Icons.keyboard_arrow_right),
-          onTap: () {
-            context.to(() => const SponsorsPage());
-          },
+        SettingGroup(
+          children: [
+            SettingsJumpAnchor(
+              title: "Check for updates".tl,
+              child: ListTile(
+                title: Text("Check for updates".tl),
+                trailing: FilledButton(
+                  onPressed: _checking == null ? _checkUpdate : null,
+                  child: _checkingNetwork
+                      ? SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: 'Check for updates'.tl,
+                          ),
+                        )
+                      : Text('Check'.tl),
+                ),
+              ),
+            ),
+            SettingsJumpAnchor(
+              title: "Changelog".tl,
+              child: ListTile(
+                title: Text("Changelog".tl),
+                trailing: const Icon(Icons.keyboard_arrow_right),
+                onTap: () {
+                  SettingsPage.openEditor(
+                    context,
+                    title: "Changelog".tl,
+                    builder: () => const ChangelogPage(),
+                  );
+                },
+              ),
+            ),
+            SwitchSetting.preference(
+              title: "Check for updates on startup".tl,
+              preference: AppPreferences.checkUpdateOnStart,
+            ),
+            SettingsJumpAnchor(
+              title: "Github",
+              child: ListTile(
+                title: const Text("Github"),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: () {
+                  launchUrlString("https://github.com/Lezy233/Venera-PC");
+                },
+              ),
+            ),
+            SettingsJumpAnchor(
+              title: "Sponsors".tl,
+              child: ListTile(
+                title: Text("Sponsors".tl),
+                trailing: const Icon(Icons.keyboard_arrow_right),
+                onTap: () {
+                  SettingsPage.openEditor(
+                    context,
+                    title: "Sponsors".tl,
+                    builder: () => const SponsorsPage(),
+                  );
+                },
+              ),
+            ),
+          ],
         ).toSliver(),
         SettingPartTitle(title: "Advanced".tl, icon: Icons.build),
-        CallbackSetting(
-          title: "Debug".tl,
-          subtitle:
-              "Run JavaScript and inspect comic source behavior. Intended for troubleshooting."
-                  .tl,
-          actionTitle: "Open".tl,
-          callback: () {
-            context.to(() => const DebugPage());
-          },
-        ).toSliver(),
-        CallbackSetting(
-          title: "Logs".tl,
-          subtitle:
-              "Inspect application logs and share them when reporting a problem."
-                  .tl,
-          actionTitle: "Open".tl,
-          callback: () {
-            context.to(() => const LogsPage());
-          },
+        SettingGroup(
+          children: [
+            CallbackSetting(
+              title: "Debug".tl,
+              subtitle:
+                  "Run JavaScript and inspect comic source behavior. Intended for troubleshooting."
+                      .tl,
+              actionTitle: "Open".tl,
+              callback: () {
+                SettingsPage.openEditor(
+                  context,
+                  title: "Debug".tl,
+                  builder: () => const DebugPage(),
+                );
+              },
+            ),
+            CallbackSetting(
+              title: "Logs".tl,
+              subtitle:
+                  "Inspect application logs and share them when reporting a problem."
+                      .tl,
+              actionTitle: "Open".tl,
+              callback: () {
+                SettingsPage.openEditor(
+                  context,
+                  title: "Logs".tl,
+                  builder: () => const LogsPage(),
+                );
+              },
+            ),
+          ],
         ).toSliver(),
       ],
     );
@@ -172,10 +207,12 @@ class _ChangelogPageState extends State<ChangelogPage> {
 
   @override
   Widget build(BuildContext context) {
+    // In the floating settings panel the panel's header owns the title.
+    final inPanel = PanelHostScope.isPanelEntry(context);
     return Material(
-      child: SmoothCustomScrollView(
+      child: SettingsScrollBody(
         slivers: [
-          SliverAppbar(title: Text("Changelog".tl)),
+          if (!inPanel) SliverAppbar(title: Text("Changelog".tl)),
           FutureBuilder(
             future: _changelog,
             builder: (context, snapshot) {

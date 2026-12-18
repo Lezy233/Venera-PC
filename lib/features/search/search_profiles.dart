@@ -5,6 +5,7 @@ import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'search_profile.dart';
 import 'search_page.dart' show SearchOptionWidget;
+import 'package:venera_next/components/panel_host.dart';
 
 String _profileError(Object error) =>
     error is FormatException &&
@@ -136,21 +137,34 @@ class _SearchProfilesSettingsState extends State<SearchProfilesSettings> {
   @override
   Widget build(BuildContext context) {
     final profiles = manager.all;
+    final createProfile = IconButton(
+      onPressed: () async {
+        final profile = await _nameDialog();
+        if (mounted && profile != null) await _edit(profile);
+      },
+      icon: const Icon(Icons.add),
+      tooltip: 'Create search profile'.tl,
+    );
     return CustomScrollView(
       slivers: [
-        SliverAppbar(
-          title: Text('Search profiles'.tl),
-          actions: [
-            IconButton(
-              onPressed: () async {
-                final profile = await _nameDialog();
-                if (mounted && profile != null) await _edit(profile);
-              },
-              icon: const Icon(Icons.add),
-              tooltip: 'Create search profile'.tl,
+        if (PanelHostScope.isPanelEntry(context))
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: createProfile,
+              ),
             ),
-          ],
-        ),
+          )
+        else
+          SliverAppbar(
+            title: Text('Search profiles'.tl),
+            actions: [createProfile],
+          ),
         if (profiles.isEmpty)
           SliverToBoxAdapter(
             child: Padding(
