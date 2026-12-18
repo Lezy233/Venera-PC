@@ -61,10 +61,10 @@
 
 ## 9. 真实入口验收（待 owner）
 
-- [ ] 9.1 侧栏收起 → 指针移到窗口左边缘 → 预览展开（横向与竖向各一次）；内容区不位移；离开后收起；悬停顶栏开关不再出预览。验收点：与 spec 逐条一致。
-- [ ] 9.2 切到侧边标签栏：五个固定入口顺序正确；点「收藏」新建收藏标签；连点两次得到两个独立收藏标签；固定入口不能拖动/关闭。验收点：实际操作记录。
-- [ ] 9.3 竖向标签上下拖动换位（Linux niri 与 macOS 各一次）；激活标签与内容现场不变；空白双击/新建按钮可用；漫画拖入列表可用。验收点：操作记录。
-- [ ] 9.4 右键标签无菜单；切回顶部位置后横向标签行、拖动、窗口拖动与原有行为不变；重启后位置偏好保持。验收点：确认。
+- [x] 9.1 侧栏收起 → 指针移到窗口左边缘 → 预览展开（横向与竖向各一次）；内容区不位移；离开后收起；悬停顶栏开关不再出预览。验收点：与 spec 逐条一致。（2026-12-18 owner 实机验收通过）
+- [x] 9.2 切到侧边标签栏：五个固定入口顺序正确；点「收藏」新建收藏标签；连点两次得到两个独立收藏标签；固定入口不能拖动/关闭。验收点：实际操作记录。（2026-12-18 owner 实机验收通过）
+- [x] 9.3 竖向标签上下拖动换位（Linux niri 与 macOS 各一次）；激活标签与内容现场不变；空白双击/新建按钮可用；漫画拖入列表可用。验收点：操作记录。（2026-12-18 owner 实机验收通过）
+- [x] 9.4 右键标签无菜单；切回顶部位置后横向标签行、拖动、窗口拖动与原有行为不变；重启后位置偏好保持。验收点：确认。（2026-12-18 owner 实机验收通过）
 
 ## 10. 验收打回修复（2026-12-18）
 
@@ -73,7 +73,7 @@
 - [x] 10.3 拖拽标签期间保持悬停预览：把 `workspaceTabDragActive` 接入预览隐藏判定（拖拽进行中禁止收起；拖拽结束后按指针位置恢复宽限期规则）；补回归测试。备注（2026-12-18）：`workspaceTabDragActive` 定义迁至 `foundation/workspace_tab_drag.dart`（`workspace_tab_strip.dart` 继续导出同名全局 notifier，已登记 `dependency_baseline.json` 的 `ui_files`）以避开 `components -> app_shell` 受限导入；`BookshelfWorkspace` 在 `initState`/`dispose` 订阅/退订，拖拽中取消隐藏计时器且 `_schedulePreviewHide` 与计时器回调均跳过，拖拽结束为 false 后按 `_syncPreviewFromTriggers` 重走指针/触发区宽限期规则；`bookshelf_hover_preview_test.dart` 新增 3 例：拖拽中移出面板不收起且松手在外按宽限期收起、松手仍在面板内保持、dispose 后 notifier 变更无异常。
 - [x] 10.4 阅读器路由不参与导航手势跟踪：`TrackpadSwipeDetector._start`（及更新）在 `isReaderRoute()` 为真时不跟踪、不显示指示器/动画；补阅读页 pan-zoom 无导航指示器且不打断翻页的回归测试。备注（2026-12-18）：`_start` 改为 `enabled() && !isReaderRoute()`；`_update` 在 `isReaderRoute()` 时取消跟踪并立即 `_hideIndicator()`；`_evaluate` 保留 `isReaderRoute()` 兜底。`trackpad_swipe_test.dart` 新增 3 例：阅读路由双向滑动全程无指示器且不触发 onBack/onForward、手势中切到阅读路由取消并隐藏、阅读路由事件仍下传给子 Listener（不吞事件）；原非阅读页用例全部保留通过。`continuous_input_test.dart` 复核双指 pan-zoom 滚动/fling 未被干扰。本文件 18 通过 0 skip、continuous_input 4 通过 0 skip；analyze 0 项；format 无改动。
 - [x] 10.5 回归与门禁：受影响测试全绿、全量 `./tool/test.sh` 0 失败、analyze 0、format、架构/结构/发布校验、openspec strict 通过；更新 delivery.md（修复说明与提交）。
-- [ ] 10.6 owner 复验（macOS + niri）：按 9.1–9.4 与打回四条逐条复验。
+- [x] 10.6 owner 复验（macOS + niri）：按 9.1–9.4 与打回四条逐条复验。（2026-12-18 owner 实机验收通过）
 
 ## 11. 验收打回修复第二轮（2026-12-18）
 
@@ -81,7 +81,7 @@
 - [x] 11.2 指针在侧边栏内不自动收起：移除预览内点击即关闭（`BookshelfPreviewActivationDismiss` 的 onActivated → `_hidePreviewNow` 行为）；预览仅因指针离开（经宽限期）、Escape 或不满足条件而关闭；新建标签、关闭当前标签、切换标签、点击导航/搜索/设置后指针仍在面板内时预览保持显示；更新既有断言并补回归（新建/关闭后保持、移出后收起）。验收点：交互与测试。备注（2026-12-18）：删除 `lib/components/bookshelf_preview.dart` 的 `BookshelfPreviewActivationDismiss` 及 `kTouchSlop` 导入，`BookshelfWorkspace` 预览面板直接挂 `MouseRegion > Focus > FocusTraversalGroup`，不再有 onActivated → `_hidePreviewNow` 路径；收起仍仅由指针移出宽限期、Escape、条件失效（compact/expanded/immersive）触发。`bookshelf_hover_preview_test.dart` 既有 Search 用例改为「点击 Search/导航项/Settings 后指针留在面板内预览保持，内容重建后仍保持，指针移出并过宽限期才关闭」；`workspace_vertical_tabs_test.dart` 新增竖向预览用例覆盖新建标签、切换标签、关闭当前标签、点击固定入口后保持及移出宽限期关闭。
 - [x] 11.3 竖向标签列表布局：新建标签按钮置于侧边栏最顶部（固定入口之前、始终可见）；设置按钮置于侧边栏左下角底部，点击以既有语义打开设置（往当前标签栈推 settings），传入 `onOpenSettings`；固定入口顺序与列表在新建按钮之下、设置之上；补/更新测试。验收点：测试与 widget 结构。备注（2026-12-18）：`VerticalTabList` 结构改为顶部新建按钮（`ValueKey('vertical-tab-new')`，`Tooltip('New tab')`）→ 分隔线 → 固定入口行 → 分隔线 → 普通标签列表 → 分隔线 → 左下角设置按钮（`ValueKey('vertical-tab-settings')`，`Tooltip('Settings')`，`TextButton.icon` 图标在左）；新增 required `onOpenSettings`，`DesktopWorkspace` 传 `_openSettings`（`openCurrent(WorkspaceRouteRecord(kind: WorkspacePageKind.settings))`）恢复侧边模式设置入口；两个按钮均可键盘聚焦 Enter 激活，复用既有 `.tl` 词条。测试：`vertical_tab_list_test.dart` 新增布局顺序/左下角/图标靠左/点击回调与键盘聚焦用例，适配构造参数与空白双击坐标；`workspace_vertical_tabs_test.dart` 新增侧边模式顶部新建、固定入口顺序不变、底部设置经键盘与点击打开 `SettingsPage`（当前标签栈推入 settings）用例，更新长列表与空白双击定位。`vertical_tab_list_test` + `workspace_vertical_tabs_test` 28 通过 0 skip；相关 `workspace_vertical_sidebar_test`/`workspace_side_platform_header_test`/`workspace_traffic_lights_test`/`bookshelf_hover_preview_test`/`workspace_settings_test` 29 通过 0 skip；`fvm flutter analyze --no-pub --fatal-infos --fatal-warnings` 0 项；format、架构/结构/发布校验与 `git diff --check` 干净。
 - [x] 11.4 回归与门禁：受影响测试全绿、全量 `./tool/test.sh` 0 失败、analyze 0、format、架构/结构/发布校验、openspec strict 通过；更新 delivery.md；勾选 11.4。验收点：计数写入交付说明。
-- [ ] 11.5 owner 复验（macOS + niri）：按 9.x、10.6 及本轮三条逐条复验。验收点：逐条勾选并写结论。
+- [x] 11.5 owner 复验（macOS + niri）：按 9.x、10.6 及本轮三条逐条复验。验收点：逐条勾选并写结论。（2026-12-18 owner 实机验收通过）
 
 ## 12. 验收打回修复第三轮（2026-12-18）
 
@@ -90,4 +90,4 @@
 - [x] 12.3 回归与门禁：受影响测试全绿、全量 `./tool/test.sh` 0 失败、analyze 0、format、架构/结构/发布校验、openspec strict 通过；更新 delivery.md；勾选 12.3。验收点：计数写入交付说明。
 
 - [x] 12.4 Linux 去 GTK CSD 缩放边（niri 边缘拖拽缩放与左侧热区冲突）：`linux/my_application.cc` 不创建/挂载 `GtkHeaderBar`（不调用 `gtk_window_set_titlebar`，改用 `gtk_window_set_title` 设置标题），保留 `gtk_window_set_decorated(window, FALSE)`，确保 GTK 不再生成 CSD 隐形缩放边距；不破坏窗口标题、`/显示窗口按钮（Flutter 自绘）与拖动区。验收点：niri-stage 实测拖窗口左右边缘宽度不再变化（`niri msg --json windows` `window_size` 不变）、左边缘 16px 热区可正常显示悬停预览、debug 构建成功。备注（2026-12-18）：`linux/my_application.cc` 删除 `use_header_bar` 分支与 `GtkHeaderBar`/`gtk_window_set_titlebar`，改为 `gtk_window_set_title(window, window_title)`，保留 `gtk_window_set_decorated(window, FALSE)` 与透明视觉逻辑；`screen` 改用 `gdk_screen_get_default()` 并判空，避免 Wayland-only 编译未声明。`fvm flutter build linux --debug --no-pub` 成功（`build/linux/x64/debug/bundle/venera-pc`）；niri-stage `t5`（1600x1000）实测：标题 `Venera-PC-Dev`，初始 `window_size [762,952]`，`niri-stage move + drag` 左边缘 x=0/4→150、右边缘 x=764/765→900 后 `window_size` 均保持 `[762,952]`；点击开关收起后指针移至左边缘 x=12（16px 热区内）触发悬停预览（截图确认侧栏出现、内容不位移）；`fvm flutter analyze --no-pub --fatal-infos --fatal-warnings` 0 项，架构/结构/发布校验与 `openspec validate --strict` 通过，`git diff --check` 干净，`pubspec.lock` 零差异；stage 已 `down`。 补充（2026-12-18 复核）：另移除 `window_frame.dart` 中 Linux `VirtualWindowFrame` 的 `DragToResizeArea`（8px 边缘 `windowManager.startResizing`），不再显示缩放光标、不再吞左缘热区；niri 自身 Mod+右键缩放保留。
-- [ ] 12.5 owner 复验（macOS + niri）：按 §9、§10.6、§11.5、§12 逐条复验。验收点：逐条勾选并写结论。
+- [x] 12.5 owner 复验（macOS + niri）：按 §9、§10.6、§11.5、§12 逐条复验。验收点：逐条勾选并写结论。（2026-12-18 owner 实机验收通过）

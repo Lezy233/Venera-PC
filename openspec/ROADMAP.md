@@ -6,6 +6,8 @@
 
 ## 执行顺序（依赖关系）
 
+**2026-12-18 归档（覆盖上方状态）**：owner 实机验收全部通过，`vertical-tab-sidebar` 归档为 `archive/2026-12-18-vertical-tab-sidebar`（tasks 52/52，含 §9 实机、§10.6、§11.5、§12.5 复验）。`validate --specs --strict` **49 passed / 0 failed**，活动 change **0**，归档 **49**。本 change 落地：`workspaceTabBarPosition` 位置偏好（顶部默认/侧边）；竖向标签列表（最顶部新建按钮、五个固定入口永远新建、可拖动普通标签、左下角设置）；标签栏右键菜单移除；左缘 16px 热区悬停预览（指针在侧栏内不自动收起、拖拽放下完成重排后再评估）；macOS/Linux 侧边模式去顶栏并把后退/前进/开关收进侧栏顶部，macOS 红绿灯随侧栏显隐（原生 `setTrafficLightsVisible`），Windows 保留顶栏；收藏树只在收藏页内（窄窗选择器）；Linux 去 GTK CSD 与 VirtualWindowFrame `DragToResizeArea` 窗口缩放边；阅读器路由退出导航手势跟踪。全量 6003 通过 / 150 跳过 / 0 失败；analyze 0。（`openspec validate --archived` 仍有 4 个历史归档 change 带未勾任务：favorite-series、restore-spm-dependency-strategy、reader-skip-first-page-selection、toast-overlay-visibility，非本次引入。）
+
 **2026-12-18 第三轮打回已修（待 owner 复验）**：`vertical-tab-sidebar` §12 完成（`a78cf75`/`dcbc223`）：竖向拖拽 B→A 的预览收起/重排丢失（250ms 放下动画 vs 160ms 隐藏定时竞态，改为 onReorder 后释放 + 按放下位置保持预览）；Linux（niri）窗口边缘鼠标缩放冲突（去 GtkHeaderBar/CSD 缩放边距 + 去 VirtualWindowFrame 的 DragToResizeArea；niri-stage 实测拖边 window_size 保持 [762,952]，左缘悬停命中）。全量 6003 通过 / 150 跳过 / 0 失败，analyze 0，架构/结构/发布校验与 openspec strict 通过；§9、§10.6、§11.5、§12.5 待 owner 实机复验。
 
 **2026-12-18 第二轮打回已修（待 owner 复验）**：`vertical-tab-sidebar` §11 完成（`404de52`/`8ba97e5`）：侧栏左边缘热区 8→16；预览内点击（新建/关闭/切换标签、导航、搜索、设置）不再自动收起，只有指针移出/宽限期/Escape/失效才关闭；竖向标签列表顶部为新建标签按钮、固定入口与标签列表居中、左下角为设置按钮。全量 6000 通过 / 150 跳过 / 0 失败，analyze 0，架构/结构/发布校验与 openspec strict 通过；§9、§10.6、§11.5 待 owner 实机复验。
