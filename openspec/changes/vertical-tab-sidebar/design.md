@@ -95,3 +95,11 @@
 
 - `VerticalTabList` 结构调整：① 顶部第一项为「新建标签」按钮（始终可见）→ ② 固定入口行 → ③ 普通标签列表 → ④ 底部左下角「设置」按钮（icon 靠左），由 `DesktopWorkspace` 传入 `onOpenSettings`（`_showSettings`：`openCurrent(WorkspaceRouteRecord(kind: settings))`）。
 - 设置入口此前在 `sideNavigation` 替换掉 `buildBookshelfNavigation` 后丢失，本轮补回并固定在侧栏左下角。
+
+## 补充三（2026-12-18 验收打回第三轮）
+
+### H. 拖拽保持必须覆盖放下动画直到 onReorder
+
+- Flutter 3.47.7 `SliverReorderableList` 的 `_DragInfo._proxyAnimation` 反向动画 250ms，`_dropCompleted()` 才调 `onReorder`。
+- 现状 `workspaceTabDragActive=false` 写在 `vertical_tab_list.dart` 的 Listener `onPointerUp/onPointerCancel`（指针一松就写）→ `BookshelfWorkspace._handleTabDragActiveChanged` 调 `_syncPreviewFromTriggers` → `_schedulePreviewHide` 160ms 定时 → 预览卸载 → 列表 dispose → `onReorder` 永远不执行。这同时解释了「松手时侧栏收起 + 标签没换位」。
+- 修法：`VerticalTabList` 改为拖拽中保持 active，`onReorder` 执行完才清；无位移点击/取消走兜底释放定时（>250ms）。释放时记录放下指针全局坐标，`BookshelfWorkspace` 判断是否落在预览矩形内：在则保持预览（并监听后续指针移动/悬停，移出再收），不在则按既有宽限期收起。
