@@ -6,6 +6,18 @@
 
 ## 执行顺序（依赖关系）
 
+**2026-12-18 归档（覆盖上方状态）**：owner 实机验收全部通过，`vertical-tab-sidebar` 归档为 `archive/2026-12-18-vertical-tab-sidebar`（tasks 52/52，含 §9 实机、§10.6、§11.5、§12.5 复验）。`validate --specs --strict` **49 passed / 0 failed**，活动 change **0**，归档 **49**。本 change 落地：`workspaceTabBarPosition` 位置偏好（顶部默认/侧边）；竖向标签列表（最顶部新建按钮、五个固定入口永远新建、可拖动普通标签、左下角设置）；标签栏右键菜单移除；左缘 16px 热区悬停预览（指针在侧栏内不自动收起、拖拽放下完成重排后再评估）；macOS/Linux 侧边模式去顶栏并把后退/前进/开关收进侧栏顶部，macOS 红绿灯随侧栏显隐（原生 `setTrafficLightsVisible`），Windows 保留顶栏；收藏树只在收藏页内（窄窗选择器）；Linux 去 GTK CSD 与 VirtualWindowFrame `DragToResizeArea` 窗口缩放边；阅读器路由退出导航手势跟踪。全量 6003 通过 / 150 跳过 / 0 失败；analyze 0。（`openspec validate --archived` 仍有 4 个历史归档 change 带未勾任务：favorite-series、restore-spm-dependency-strategy、reader-skip-first-page-selection、toast-overlay-visibility，非本次引入。）
+
+**2026-12-18 第三轮打回已修（待 owner 复验）**：`vertical-tab-sidebar` §12 完成（`a78cf75`/`dcbc223`）：竖向拖拽 B→A 的预览收起/重排丢失（250ms 放下动画 vs 160ms 隐藏定时竞态，改为 onReorder 后释放 + 按放下位置保持预览）；Linux（niri）窗口边缘鼠标缩放冲突（去 GtkHeaderBar/CSD 缩放边距 + 去 VirtualWindowFrame 的 DragToResizeArea；niri-stage 实测拖边 window_size 保持 [762,952]，左缘悬停命中）。全量 6003 通过 / 150 跳过 / 0 失败，analyze 0，架构/结构/发布校验与 openspec strict 通过；§9、§10.6、§11.5、§12.5 待 owner 实机复验。
+
+**2026-12-18 第二轮打回已修（待 owner 复验）**：`vertical-tab-sidebar` §11 完成（`404de52`/`8ba97e5`）：侧栏左边缘热区 8→16；预览内点击（新建/关闭/切换标签、导航、搜索、设置）不再自动收起，只有指针移出/宽限期/Escape/失效才关闭；竖向标签列表顶部为新建标签按钮、固定入口与标签列表居中、左下角为设置按钮。全量 6000 通过 / 150 跳过 / 0 失败，analyze 0，架构/结构/发布校验与 openspec strict 通过；§9、§10.6、§11.5 待 owner 实机复验。
+
+**2026-12-18 验收打回已修（待 owner 复验）**：`vertical-tab-sidebar` §10 四张修复卡完成（`a7fed8a`/`7e86b12`/`8b8930b`/`9b771fd`）：侧边模式 macOS/Linux 去独立顶栏并把后退/前进/开关收进侧栏顶部（Windows 保留顶栏）、macOS 原生红绿灯随侧栏显隐、拖拽标签期间悬停预览保持不收起、阅读器路由在导航手势起始即退出跟踪不再显示前进后退指示器。全量 5996 通过 / 150 跳过 / 0 失败，analyze 0，架构/结构/发布校验与 openspec strict 通过；§9 与 §10.6 待 owner 实机复验。
+
+**2026-12-18 实施完成（待 owner 验收）**：`vertical-tab-sidebar` 八张模型卡（A–G2）+ 自检卡（H）全部完成，提交 `503e25a…da38f70` + 自检提交；tasks 36 项已勾 32 项，剩 §9 四条实机验收待 owner。要点：`workspaceTabBarPosition`（默认 top）设置项；竖向标签列表（五固定入口永远新建 + 可拖动普通标签）；侧栏预览改左边缘 8px 热区触发（开关悬停不再触发）；删除标签右键菜单（`Move left/Right`）与相关文案；竖向模式收藏树改在收藏页内（窄窗选择器）。全量 5978 通过 / 150 跳过 / 0 失败（+36），analyze 0，架构/结构/发布校验/openspec strict 全绿。
+
+**2026-12-18 立项（覆盖上方状态）**：新建活动 change `vertical-tab-sidebar`（**仅 spec 草案，未开工**）：纵向标签栏（Zen Browser 参考，书签侧栏顶部五个固定入口「搜索/主页/收藏/发现/分类」置顶、点击永远新建对应根页面标签 + 下方可拖动竖向普通标签列表），设置「工作区 → 标签栏位置」顶部/侧边（默认顶部）；删除标签栏右键菜单 `Move left/Right`；侧栏折叠态预览改为窗口左边缘热区触发；竖向模式下收藏树只在收藏标签页内出现（侧栏不渲染）。已与 owner 敲定：固定入口是按钮不是常驻标签（否决方案 2/3）、点击永远新建、收藏树只在收藏页。开工待 owner 放行。活动 change 1，正式 specs 48。
+
 **2026-12-15 收尾（覆盖上方）**：活动 change **清零**，`validate --specs --strict` **48 passed / 0 failed**，归档 **48**。本轮清掉四笔债：① js 测试假红（缺 `LD_LIBRARY_PATH`，非代码问题，新增 `tool/test.sh`，全量 5934 通过 0 失败）；② preset 写入绕过 `enabled`（写进去读不回，影响 18 个键）；③ 4 条 UI 跨 feature 依赖（allowlist 62→58）；④ WNACG 作者解析黑名单可由用户维护（按 owner 裁定「跳过黑名单里的组」）。`trackpad-swipe-linux-scroll` 经 owner 实测**现有实现已可前进后退**，不再需要改动，该 change 撤销立项（未产生代码）。版本文件已同步到 **1.20.0 / build 236**（`release.json`、`pubspec.yaml`、`CHANGELOG.md` 三者一致，`release_version.py --check --tag v1.20.0` 通过），合并与打 tag 由 owner 手动执行。
 
 **2026-12-15 状态（覆盖下方历史）**：活动 change 清零，`validate --specs --strict` **45 passed / 0 failed**，归档 40 → **45**。本轮收尾四个 change：`bookshelf-hover-preview`（24/24）、`workspace-tab-management`（21/21）、`macos-tab-drag-window-conflict`（8/8）、`tab-strip-reorderable-list`（17/17，标签行改用 `ReorderableListView`，Linux 在 niri-stage 实机验证拖动换位）。macOS 拖标签变拖窗口的根因：隐藏标题栏的 `.fullSizeContentView` 让 NSThemeFrame 在条带内发起窗口拖动，最终用 `isMovable = false` + `startDragging()`（`performDrag` 不依赖 `isMovable`）解决。遗留待登记：preset 写入绕过 comic `enabled=true`（reader-settings change Out of Scope）、Windows/Linux 触控板前进手势（BACKLOG）、`js_*` 测试依赖缺失的 `libflutter_qjs_plugin.so`。

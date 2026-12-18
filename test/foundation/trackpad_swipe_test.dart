@@ -245,6 +245,93 @@ void main() {
     expect(forward, 0);
   });
 
+  testWidgets('reader route never shows the indicator in either direction', (
+    tester,
+  ) async {
+    await mount(tester);
+    reader = true;
+    const start = Offset(400, 300);
+    for (final direction in const [1.0, -1.0]) {
+      final id = await startGesture(tester, start);
+      await updateGesture(
+        tester,
+        id,
+        start: start,
+        pan: Offset(40 * direction, 1),
+      );
+      expect(indicator(), findsNothing);
+      await updateGesture(
+        tester,
+        id,
+        start: start,
+        pan: Offset(140 * direction, 2),
+      );
+      expect(indicator(), findsNothing);
+      await endGesture(tester, id, start: start);
+      expect(indicator(), findsNothing);
+    }
+    expect(back, 0);
+    expect(forward, 0);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(indicator(), findsNothing);
+  });
+
+  testWidgets('switching to the reader route mid-gesture cancels and hides', (
+    tester,
+  ) async {
+    await mount(tester);
+    const start = Offset(400, 300);
+    final id = await startGesture(tester, start);
+    await updateGesture(tester, id, start: start, pan: const Offset(40, 1));
+    expect(indicator(), findsOneWidget);
+
+    reader = true;
+    await updateGesture(tester, id, start: start, pan: const Offset(140, 2));
+    expect(indicator(), findsNothing);
+
+    await endGesture(tester, id, start: start);
+    expect(back, 0);
+    expect(forward, 0);
+    expect(indicator(), findsNothing);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(indicator(), findsNothing);
+  });
+
+  testWidgets('reader route leaves pan-zoom events for the child', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 600);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var childUpdates = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TrackpadSwipeDetector(
+          enabled: () => enabled,
+          isReaderRoute: () => true,
+          onBack: () => back++,
+          onForward: () => forward++,
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerPanZoomUpdate: (_) => childUpdates++,
+            child: const ColoredBox(color: Colors.white),
+          ),
+        ),
+      ),
+    );
+
+    await panZoom(
+      tester,
+      start: const Offset(400, 300),
+      pans: const [Offset(40, 1), Offset(90, 2), Offset(140, 2)],
+    );
+    expect(childUpdates, 3);
+    expect(indicator(), findsNothing);
+    expect(back, 0);
+    expect(forward, 0);
+  });
+
   testWidgets(
     'right swipe shows a growing left-side back indicator that fades after success',
     (tester) async {

@@ -55,6 +55,7 @@ class NaviPane extends StatefulWidget {
     this.onPageChanged,
     this.bookshelf = false,
     this.workspace,
+    this.sideNavigation,
     this.onWorkspaceNavigate,
     required this.observer,
     required this.navigatorKey,
@@ -73,6 +74,7 @@ class NaviPane extends StatefulWidget {
 
   final bool bookshelf;
   final Widget? workspace;
+  final Widget? sideNavigation;
   final ValueChanged<int>? onWorkspaceNavigate;
 
   final NaviObserver observer;
@@ -316,6 +318,9 @@ class NaviPaneState extends State<NaviPane>
   }
 
   Widget buildBookshelfNavigation() {
+    if (widget.sideNavigation != null) {
+      return SafeArea(child: widget.sideNavigation!);
+    }
     return SafeArea(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

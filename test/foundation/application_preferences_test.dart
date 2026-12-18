@@ -68,6 +68,51 @@ void main() {
   });
 
   test(
+    'workspace tab bar position defaults to top and rejects invalid values',
+    () {
+      const preference = WorkspacePreferences.tabBarPosition;
+      expect(preference.key, 'workspaceTabBarPosition');
+      expect(applicationPreferenceDefaults[preference.key], 'top');
+      for (final raw in <Object?>[
+        null,
+        '',
+        'bottom',
+        'TOP',
+        1,
+        true,
+        <Object?>[],
+        <String, Object?>{},
+      ]) {
+        expect(preference.normalize(raw), 'top', reason: '$raw');
+      }
+      expect(preference.normalize('top'), 'top');
+      expect(preference.normalize('side'), 'side');
+    },
+  );
+
+  test('old settings without a tab bar position read back as top', () {
+    final raw = appdata.toJson()['settings'] as Map<String, dynamic>;
+    final hadKey = raw.containsKey('workspaceTabBarPosition');
+    final previous = raw['workspaceTabBarPosition'];
+    addTearDown(() {
+      if (hadKey) {
+        raw['workspaceTabBarPosition'] = previous;
+      } else {
+        raw.remove('workspaceTabBarPosition');
+      }
+    });
+    final store = GlobalPreferenceStore(appdata.settings);
+    raw.remove('workspaceTabBarPosition');
+    expect(store.read(WorkspacePreferences.tabBarPosition), 'top');
+    raw['workspaceTabBarPosition'] = 'diagonal';
+    expect(store.read(WorkspacePreferences.tabBarPosition), 'top');
+    raw['workspaceTabBarPosition'] = 'side';
+    expect(store.read(WorkspacePreferences.tabBarPosition), 'side');
+    store.write(WorkspacePreferences.tabBarPosition, 'diagonal');
+    expect(appdata.settings['workspaceTabBarPosition'], 'top');
+  });
+
+  test(
     'global bindings preserve device exclusions and existing stored keys',
     () async {
       final directory = Directory.systemTemp.createTempSync(

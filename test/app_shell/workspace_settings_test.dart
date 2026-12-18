@@ -291,8 +291,13 @@ void main() {
         SelectSetting,
         'Application startup',
       );
+      final tabBarField = find.widgetWithText(
+        SelectSetting,
+        'Tab bar position',
+      );
       expect(closeField, findsOneWidget);
       expect(startupField, findsOneWidget);
+      expect(tabBarField, findsOneWidget);
       expect(
         find.descendant(
           of: closeField,
@@ -305,6 +310,10 @@ void main() {
           of: startupField,
           matching: find.text('Restore last tabs'),
         ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: tabBarField, matching: find.text('Top')),
         findsOneWidget,
       );
       final stack = host.record.active!.routes.map((r) => r.id).toList();
@@ -328,11 +337,25 @@ void main() {
       expect(appdata.settings['workspaceCloseTarget'], 'right');
       await choose(closeField, 'Left tab');
       await choose(startupField, 'Open favorites');
+      await choose(tabBarField, 'Side');
+      expect(appdata.settings['workspaceTabBarPosition'], 'side');
+      expect(host.tabBarPosition, 'side');
+      expect(find.byType(WorkspaceTabStrip), findsNothing);
+      expect(host.record.freeze()['version'], 1);
+      final sideData = jsonDecode(
+        File('${root.path}/appdata.json').readAsStringSync(),
+      )['settings'];
+      expect(sideData['workspaceTabBarPosition'], 'side');
+      await choose(tabBarField, 'Top');
+      expect(appdata.settings['workspaceTabBarPosition'], 'top');
+      expect(host.tabBarPosition, 'top');
+      expect(find.byType(WorkspaceTabStrip), findsOneWidget);
       final data = jsonDecode(
         File('${root.path}/appdata.json').readAsStringSync(),
       )['settings'];
       expect(data['workspaceCloseTarget'], 'left');
       expect(data['workspaceStartup'], 'fresh');
+      expect(data['workspaceTabBarPosition'], 'top');
       await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
       try {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
@@ -350,10 +373,41 @@ void main() {
             .map((c) => (c.sourceKey, c.id)),
         unorderedEquals(selectedIds.map((id) => ('workspace-fixture', id))),
       );
+      appdata.settings['workspaceTabBarPosition'] = 'side';
+      await settleWorkspace();
+      expect(host.tabBarPosition, 'side');
+      expect(find.byType(WorkspaceTabStrip), findsNothing);
+      expect(tester.state(find.byType(LocalFavoritesPage)), same(originalPage));
+      expect(originalController.offset, closeTo(420, .01));
+      expect(
+        tester
+            .widget<SliverGridComics>(find.byType(SliverGridComics))
+            .selections!
+            .keys
+            .map((c) => (c.sourceKey, c.id)),
+        unorderedEquals(selectedIds.map((id) => ('workspace-fixture', id))),
+      );
+      appdata.settings['workspaceTabBarPosition'] = 'top';
+      await settleWorkspace();
+      expect(host.tabBarPosition, 'top');
+      expect(find.byType(WorkspaceTabStrip), findsOneWidget);
+      expect(tester.state(find.byType(LocalFavoritesPage)), same(originalPage));
+      expect(originalController.offset, closeTo(420, .01));
+      expect(
+        tester
+            .widget<SliverGridComics>(find.byType(SliverGridComics))
+            .selections!
+            .keys
+            .map((c) => (c.sourceKey, c.id)),
+        unorderedEquals(selectedIds.map((id) => ('workspace-fixture', id))),
+      );
       await tester.runAsync(() => appdata.loadDataForTesting(root.path));
       await settleWorkspace();
       expect(appdata.settings['workspaceCloseTarget'], 'left');
       expect(appdata.settings['workspaceStartup'], 'fresh');
+      expect(appdata.settings['workspaceTabBarPosition'], 'top');
+      expect(host.tabBarPosition, 'top');
+      expect(find.byType(WorkspaceTabStrip), findsOneWidget);
       expect(host.record.tabs.length, count);
       expect(host.record.activeId, originalId);
       expect(tester.takeException(), isNull);

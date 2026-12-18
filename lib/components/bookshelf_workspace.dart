@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_next/components/settings_save_state.dart';
@@ -8,8 +9,10 @@ import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/foundation/translations.dart';
+import 'package:venera_next/foundation/workspace_tab_drag.dart';
 import 'desktop_chrome.dart';
 import 'desktop_top_bar.dart';
+import 'desktop_traffic_lights.dart';
 import 'bookshelf_preview.dart';
 
 /// Keeps the navigator at a fixed position in the tree across width changes.
@@ -45,18 +48,24 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   bool _toolbarToggleFocused = false;
 
   // Hover/focus preview: trigger claims are debounced into `_previewVisible`.
-  // The delay keeps a pointer sweeping across the top bar from flashing the
-  // panel, and the same-length grace period covers the gap between the switch
-  // and the panel. Both timers are cancelled in `dispose`; every callback also
-  // re-checks `mounted` so a closed preview can never call `setState`.
+  // The pointer trigger is the window's left-edge hot zone; the delay keeps a
+  // pointer sweeping past the edge from flashing the panel, and the same-length
+  // grace period covers the gap between the edge and the panel. Both timers are
+  // cancelled in `dispose`; every callback also re-checks `mounted` so a closed
+  // preview can never call `setState`.
   Timer? _previewShowTimer;
   Timer? _previewHideTimer;
   bool _previewVisible = false;
   bool _pointerOnPreview = false;
+  bool _previewPointerHeldAfterDrop = false;
+  final GlobalKey _previewPanelKey = GlobalKey(
+    debugLabel: 'bookshelf hover preview panel',
+  );
   bool _focusInPreview = false;
   bool _previewSuppressed = false;
   bool _previewPointerClaim = false;
   FocusNode? _suppressedFocusNode;
+  final DesktopTrafficLights _trafficLights = DesktopTrafficLights();
 
   @override
   void initState() {
@@ -69,6 +78,10 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     registerBookshelfPreviewDismissRequest(_handleDismissPreviewRequest);
     bookshelfPreviewPointer.addListener(_syncPreviewFromTriggers);
     bookshelfPreviewFocus.addListener(_syncPreviewFromTriggers);
+    workspaceTabDragActive.addListener(_handleTabDragActiveChanged);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(
+      _handleGlobalPointerRoute,
+    );
   }
 
   void _syncToggleFocus() {
@@ -80,6 +93,43 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
 
   bool get _previewEligible =>
       !compact && !expanded && chrome?.readerActions?.immersive != true;
+
+  /// macOS and Linux hide the independent title bar in side tab bar mode, so
+  /// the header controls live at the top of whichever sidebar surface is
+  /// actually visible (expanded, compact overlay or hover preview).
+  bool get _showSidebarHeader =>
+      (desktopShellIsMacOS || desktopShellIsLinux) &&
+      chrome?.sideTabBar == true;
+
+  bool get _showPreview =>
+      _previewVisible &&
+      !compact &&
+      !expanded &&
+      chrome?.readerActions?.immersive != true;
+
+  /// Whether any sidebar surface (pinned, compact overlay or hover preview) is
+  /// currently on screen and owns the folded header controls.
+  bool get _sidebarSurfaceVisible {
+    if (chrome?.readerActions?.immersive == true) return false;
+    if (compact) return overlay;
+    return expanded || _showPreview;
+  }
+
+  bool get _trafficLightsVisible =>
+      chrome?.sideTabBar != true || _sidebarSurfaceVisible;
+
+  void _syncTrafficLights() => _trafficLights.sync(_trafficLightsVisible);
+
+  Widget _buildSidebarContent() {
+    if (!_showSidebarHeader) return widget.navigation;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const DesktopSidebarHeader(),
+        Expanded(child: widget.navigation),
+      ],
+    );
+  }
 
   bool get _triggerClaimsActive =>
       bookshelfPreviewPointer.value || bookshelfPreviewFocus.value;
@@ -97,6 +147,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   void _resetPreviewState() {
     _cancelPreviewTimers();
     _pointerOnPreview = false;
+    _previewPointerHeldAfterDrop = false;
     _focusInPreview = false;
     _previewVisible = false;
   }
@@ -105,17 +156,19 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     final wasVisible = _previewVisible;
     _resetPreviewState();
     if (wasVisible && mounted) setState(() {});
+    if (mounted) _syncTrafficLights();
   }
 
   void _showPreviewNow() {
     _cancelPreviewTimers();
     if (_previewVisible || !mounted || !_previewEligible) return;
     setState(() => _previewVisible = true);
+    _syncTrafficLights();
   }
 
   /// Debounces trigger claims into the visible preview.
   ///
-  /// Pointer entry waits [AppMotion.fast] so sweeping across the top bar does
+  /// Pointer entry waits [AppMotion.fast] so sweeping past the window edge does
   /// not flash the panel; focus entry is immediate because keyboard intent is
   /// explicit. Leaving every trigger starts the same-length grace period, which
   /// the panel's own `MouseRegion` cancels when the pointer arrives (`2.4`).
@@ -169,13 +222,75 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   }
 
   void _schedulePreviewHide() {
+    if (workspaceTabDragActive.value) return;
     if (!_previewVisible || _previewHideTimer != null) return;
     _previewHideTimer = Timer(AppMotion.fast, () {
       _previewHideTimer = null;
       if (!mounted) return;
+      if (workspaceTabDragActive.value) return;
       if (_triggerClaimsActive || _pointerOnPreview || _focusInPreview) return;
       _hidePreviewNow();
     });
+  }
+
+  /// Keeps the preview open for the whole tab drag (the pointer may leave the
+  /// panel while reordering) and re-evaluates the existing grace-period rules
+  /// once the drag ends.
+  ///
+  /// A held vertical drag releases only after its drop animation and
+  /// `onReorder` complete, publishing the global drop position. If that point
+  /// is inside the floating panel the preview stays (and follows the pointer's
+  /// later movement so leaving still starts the grace period); otherwise the
+  /// existing grace-period rules close it.
+  void _handleTabDragActiveChanged() {
+    if (!mounted) return;
+    if (workspaceTabDragActive.value) {
+      workspaceTabDragReleasePosition.value = null;
+      _previewPointerHeldAfterDrop = false;
+      _previewHideTimer?.cancel();
+      _previewHideTimer = null;
+      return;
+    }
+    final dropPosition = workspaceTabDragReleasePosition.value;
+    workspaceTabDragReleasePosition.value = null;
+    if (!_previewVisible) return;
+    if (dropPosition != null) {
+      final rect = _previewPanelRect();
+      if (rect != null && rect.contains(dropPosition)) {
+        _pointerOnPreview = true;
+        _previewPointerHeldAfterDrop = true;
+        _previewHideTimer?.cancel();
+        _previewHideTimer = null;
+        return;
+      }
+      _pointerOnPreview = false;
+      _previewPointerHeldAfterDrop = false;
+    }
+    _syncPreviewFromTriggers();
+  }
+
+  Rect? _previewPanelRect() {
+    final box = _previewPanelKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  void _handleGlobalPointerRoute(PointerEvent event) {
+    if (event is PointerHoverEvent || event is PointerMoveEvent) {
+      _handlePreviewPointerPosition(event.position);
+    }
+  }
+
+  /// Re-evaluates a drop-held pointer from real hover/move events instead of
+  /// relying on the preview's `MouseRegion` to deliver a synthetic enter after
+  /// the drag proxy overlay is removed.
+  void _handlePreviewPointerPosition(Offset position) {
+    if (!_previewPointerHeldAfterDrop || !_previewVisible) return;
+    final rect = _previewPanelRect();
+    if (rect != null && rect.contains(position)) return;
+    _previewPointerHeldAfterDrop = false;
+    _pointerOnPreview = false;
+    _syncPreviewFromTriggers();
   }
 
   /// Escape closes the preview and hands focus back to the switch.
@@ -198,6 +313,15 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     return true;
   }
 
+  void _handleEdgeHotZoneEnter(PointerEnterEvent event) {
+    if (!_previewEligible) return;
+    setBookshelfPreviewPointer(this, active: true);
+  }
+
+  void _handleEdgeHotZoneExit(PointerExitEvent event) {
+    setBookshelfPreviewPointer(this, active: false);
+  }
+
   void _handlePreviewPointerEnter() {
     _pointerOnPreview = true;
     _previewHideTimer?.cancel();
@@ -206,6 +330,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
 
   void _handlePreviewPointerExit() {
     _pointerOnPreview = false;
+    _previewPointerHeldAfterDrop = false;
     _syncPreviewFromTriggers();
   }
 
@@ -235,8 +360,12 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     }
     // Compact, expanded and immersive all own their own branches (`2.7`); the
     // preview must never linger into them, and a pending debounce timer must
-    // not resurrect it afterwards.
-    if (!_previewEligible) _resetPreviewState();
+    // not resurrect it afterwards. Drop the edge hot-zone claim too so it
+    // cannot reopen the preview after the pointer leaves and returns.
+    if (!_previewEligible) {
+      _resetPreviewState();
+      setBookshelfPreviewPointer(this, active: false);
+    }
     _scheduleSync();
   }
 
@@ -246,6 +375,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
         toggle: toggle,
         expanded: compact ? overlay : expanded,
       );
+      _syncTrafficLights();
     }
   });
 
@@ -277,6 +407,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
         // preview would otherwise cover the now-fixed sidebar.
         if (expanded) _resetPreviewState();
       });
+      if (expanded) setBookshelfPreviewPointer(this, active: false);
       final value = expanded;
       final path = App.dataPath;
       unawaited(
@@ -305,10 +436,17 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     toolbarToggleFocus.removeListener(_syncToggleFocus);
     bookshelfPreviewPointer.removeListener(_syncPreviewFromTriggers);
     bookshelfPreviewFocus.removeListener(_syncPreviewFromTriggers);
+    workspaceTabDragActive.removeListener(_handleTabDragActiveChanged);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(
+      _handleGlobalPointerRoute,
+    );
     clearBookshelfPreviewClaims(this);
     toolbarToggleFocus.dispose();
     chrome?.setBookshelf();
     overlayFocus.dispose();
+    // Never leave the window without its native traffic lights after the
+    // sidebar surface unmounts; the bridge ignores non-macOS platforms.
+    _trafficLights.sync(true);
     super.dispose();
   }
 
@@ -331,7 +469,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     // the fixed sidebar (expanded) and the compact overlay (compact), so
     // `widget.navigation` is never mounted twice. `_previewVisible` already
     // follows those forms, the extra conditions are a guard (`2.7`).
-    final showPreview = _previewVisible && !immersive && !compact && !expanded;
+    final showPreview = _showPreview;
     return Focus(
       canRequestFocus: false,
       onKeyEvent: (_, event) {
@@ -381,23 +519,11 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
                             children: [
                               Semantics(
                                 toggled: compact ? overlay : expanded,
-                                child: MouseRegion(
-                                  onEnter: (_) => setBookshelfPreviewPointer(
-                                    this,
-                                    active: true,
-                                  ),
-                                  onExit: (_) => setBookshelfPreviewPointer(
-                                    this,
-                                    active: false,
-                                  ),
-                                  child: IconButton(
-                                    focusNode: toolbarToggleFocus,
-                                    tooltip: 'Toggle bookshelf'.tl,
-                                    onPressed: _toggle,
-                                    icon: const Icon(
-                                      Icons.view_sidebar_outlined,
-                                    ),
-                                  ),
+                                child: IconButton(
+                                  focusNode: toolbarToggleFocus,
+                                  tooltip: 'Toggle bookshelf'.tl,
+                                  onPressed: _toggle,
+                                  icon: const Icon(Icons.view_sidebar_outlined),
                                 ),
                               ),
                               if (chrome != null) ...[
@@ -488,7 +614,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
                           ),
                         ),
                       ),
-                      child: widget.navigation,
+                      child: _buildSidebarContent(),
                     ),
                   ),
                 ),
@@ -501,8 +627,9 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
               // preview's Search entry and navigation items.
               //
               // The panel keeps the preview alive while the pointer or focus
-              // is inside it, and any completed click (Search/navigation) both
-              // runs the shared entry's own callback and closes the preview.
+              // is inside it. Clicks and the rebuilds they trigger never close
+              // it; only leaving the panel (after the grace period), Escape or
+              // losing preview eligibility does.
               Positioned(
                 key: const ValueKey('bookshelf-hover-preview'),
                 left: 0,
@@ -510,32 +637,30 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
                 bottom: 0,
                 width: width,
                 child: MouseRegion(
+                  key: _previewPanelKey,
                   onEnter: (_) => _handlePreviewPointerEnter(),
                   onExit: (_) => _handlePreviewPointerExit(),
                   child: Focus(
                     canRequestFocus: false,
                     onFocusChange: _handlePreviewFocusChange,
-                    child: BookshelfPreviewActivationDismiss(
-                      onActivated: _hidePreviewNow,
-                      child: FocusTraversalGroup(
-                        policy: ReadingOrderTraversalPolicy(),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            boxShadow: AppShadows.floating(scheme),
-                          ),
-                          child: Material(
-                            color: scheme.shellSurface,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                border: Border(
-                                  right: BorderSide(
-                                    color: scheme.shellBorder,
-                                    width: AppSizes.hairline,
-                                  ),
+                    child: FocusTraversalGroup(
+                      policy: ReadingOrderTraversalPolicy(),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          boxShadow: AppShadows.floating(scheme),
+                        ),
+                        child: Material(
+                          color: scheme.shellSurface,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border(
+                                right: BorderSide(
+                                  color: scheme.shellBorder,
+                                  width: AppSizes.hairline,
                                 ),
                               ),
-                              child: widget.navigation,
                             ),
+                            child: _buildSidebarContent(),
                           ),
                         ),
                       ),
@@ -543,6 +668,21 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
                   ),
                 ),
               ),
+            // The left-edge hover strip only observes the pointer: translucent
+            // hit testing keeps clicks and scrolling on the content below.
+            Positioned(
+              key: const ValueKey('bookshelf-edge-hot-zone'),
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: AppSizes.sidebarEdgeHotZoneWidth,
+              child: MouseRegion(
+                hitTestBehavior: HitTestBehavior.translucent,
+                onEnter: _handleEdgeHotZoneEnter,
+                onExit: _handleEdgeHotZoneExit,
+                child: const SizedBox.expand(),
+              ),
+            ),
           ],
         ),
       ),

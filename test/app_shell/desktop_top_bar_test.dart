@@ -1,5 +1,7 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_next/components/bookshelf_preview.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/components/desktop_top_bar.dart';
 import 'package:venera_next/components/overlay_host.dart';
@@ -150,4 +152,54 @@ void main() {
 
     expect(find.byType(TextField), findsNothing);
   });
+
+  testWidgets(
+    'hovering the bookshelf switch no longer triggers the preview while focus '
+    'and click keep working',
+    (tester) async {
+      // The preview claims are process-wide singletons.
+      resetBookshelfPreview();
+      addTearDown(resetBookshelfPreview);
+      var toggles = 0;
+      final chrome = DesktopChromeController()
+        ..setBookshelf(toggle: () => toggles++, expanded: false);
+      addTearDown(chrome.dispose);
+
+      await tester.pumpWidget(
+        DesktopChromeScope(
+          controller: chrome,
+          child: const MaterialApp(
+            home: Scaffold(body: Center(child: DesktopBookshelfToggle())),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final switchFinder = find.byTooltip('Toggle bookshelf');
+      expect(switchFinder, findsOneWidget);
+
+      // A real hover must not claim the preview pointer any more.
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(900, 600));
+      await tester.pump();
+      await mouse.moveTo(tester.getCenter(switchFinder));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(bookshelfPreviewPointer.value, isFalse);
+      expect(bookshelfPreviewFocus.value, isFalse);
+
+      // Keyboard focus stays the accessible equivalent of the edge hot zone.
+      final button = tester.widget<IconButton>(find.byType(IconButton));
+      button.focusNode!.requestFocus();
+      await tester.pump();
+      expect(bookshelfPreviewFocus.value, isTrue);
+      expect(bookshelfPreviewPointer.value, isFalse);
+
+      // Clicking still toggles the pinned sidebar.
+      await tester.tap(switchFinder);
+      await tester.pump();
+      expect(toggles, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

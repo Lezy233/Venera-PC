@@ -13,7 +13,8 @@ import 'package:flutter/material.dart';
 /// - vertical movement (`|dy| >= |dx|`) never navigates;
 /// - at least 80 logical pixels of horizontal pan is required;
 /// - any start position inside the content area is accepted;
-/// - navigation only happens when the current route is not the reader;
+/// - the reader route is excluded from tracking from the start and on every
+///   update, so it never shows the indicator or navigates;
 /// - at most one callback per gesture, reset on `PointerPanZoomEnd`.
 ///
 /// While a horizontal swipe is in progress a Firefox-style circular arrow
@@ -143,7 +144,7 @@ class _TrackpadSwipeDetectorState extends State<TrackpadSwipeDetector> {
   }
 
   void _start(PointerPanZoomStartEvent event) {
-    _tracking = widget.enabled();
+    _tracking = widget.enabled() && !widget.isReaderRoute();
     _cancelled = !_tracking;
     _fired = false;
     _pan = Offset.zero;
@@ -151,6 +152,14 @@ class _TrackpadSwipeDetectorState extends State<TrackpadSwipeDetector> {
   }
 
   void _update(PointerPanZoomUpdateEvent event) {
+    if (widget.isReaderRoute()) {
+      // The route may switch to the reader mid-gesture; drop the gesture and
+      // make sure no indicator can appear over the reader.
+      _tracking = false;
+      _cancelled = true;
+      _hideIndicator();
+      return;
+    }
     if (!_tracking || _cancelled) return;
     if ((event.scale - 1).abs() > widget.scaleTolerance) {
       _cancelled = true;

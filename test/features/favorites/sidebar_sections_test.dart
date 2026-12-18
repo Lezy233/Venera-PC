@@ -30,6 +30,7 @@ import 'package:venera_next/features/favorites/local_favorites_page.dart';
 import 'package:venera_next/features/favorites/side_bar.dart';
 import 'package:venera_next/features/history/history.dart';
 import 'package:venera_next/foundation/app.dart';
+import 'package:venera_next/foundation/application_preferences.dart';
 import 'package:venera_next/routing/app_navigation.dart';
 import 'package:venera_next/foundation/app_data_operations.dart';
 import 'package:venera_next/foundation/appdata.dart';
@@ -831,6 +832,173 @@ void main() {
       await _flush(tester, Future.wait([barrier, owner.waitForSettingsSave()]));
       expect(_saved(root)[FavoriteSidebarSections.storageKey]['local'], false);
       expect(find.text('Retry'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'side tab bar selector marks the current group and toggles it with the keyboard',
+    (tester) async {
+      await _prepare(tester);
+      appdata.settings['workspaceTabBarPosition'] =
+          WorkspacePreferences.tabBarPositionSide;
+      appdata.implicitData['favoriteFolder'] = {
+        'name': 'A',
+        'isNetwork': false,
+      };
+      await tester.pumpWidget(_host(const FavoritesPage()));
+      await tester.pumpAndSettle();
+
+      // Side mode drops the persistent tree and opens the in-page selector.
+      expect(
+        find.byKey(const ValueKey('favorites-sidebar-tree')),
+        findsNothing,
+      );
+      final chooser = find.byWidgetPredicate(
+        (w) => w is FavoritesFolderSidebar && w.withAppbar,
+      );
+      expect(chooser, findsOneWidget);
+      for (final group in ['Local', 'Series', 'Network']) {
+        expect(
+          find.descendant(of: chooser, matching: find.text(group)),
+          findsOneWidget,
+        );
+      }
+
+      // Choosing a folder updates the content and closes the selector.
+      await tester.tap(find.descendant(of: chooser, matching: find.text('B')));
+      await tester.pump();
+      await _flush(
+        tester,
+        tester
+            .state<SettingsSaveState>(find.byType(FavoritesPage))
+            .waitForSettingsSave(),
+      );
+      await tester.pump();
+      expect(chooser, findsNothing);
+      expect(
+        tester
+            .widget<LocalFavoritesPage>(find.byType(LocalFavoritesPage))
+            .folder,
+        'B',
+      );
+
+      // The Folders entry reopens the selector.
+      await tester.tap(find.byTooltip('Folders'));
+      await tester.pump();
+      expect(chooser, findsOneWidget);
+
+      // Keyboard parity with the narrow chooser: the header toggles with Enter
+      // and the arrow keys, and marks the current folder once collapsed.
+      final header = find.descendant(
+        of: chooser,
+        matching: find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.label == 'Local',
+        ),
+      );
+      expect(header, findsOneWidget);
+      final node = tester
+          .widget<FocusableActionDetector>(
+            find.descendant(
+              of: header,
+              matching: find.byType(FocusableActionDetector),
+            ),
+          )
+          .focusNode!;
+      node.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(
+        tester
+            .widget<FavoritesFolderSidebar>(chooser)
+            .sections!
+            .expanded(FavoriteSidebarSection.local),
+        isFalse,
+      );
+      expect(
+        find.descendant(
+          of: chooser,
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Semantics &&
+                w.properties.label == 'Local, B' &&
+                w.properties.selected == true,
+          ),
+        ),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(
+        tester
+            .widget<FavoritesFolderSidebar>(chooser)
+            .sections!
+            .expanded(FavoriteSidebarSection.local),
+        isTrue,
+      );
+      await _flush(
+        tester,
+        tester
+            .state<SettingsSaveState>(find.byType(FavoritesPage))
+            .waitForSettingsSave(),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'side selector collapse state is shared with the restored tree and survives a restart',
+    (tester) async {
+      final root = await _prepare(tester);
+      appdata.settings['workspaceTabBarPosition'] =
+          WorkspacePreferences.tabBarPositionSide;
+      await tester.pumpWidget(_host(const FavoritesPage()));
+      await tester.pumpAndSettle();
+
+      final chooser = find.byWidgetPredicate(
+        (w) => w is FavoritesFolderSidebar && w.withAppbar,
+      );
+      expect(chooser, findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('favorites-sidebar-tree')),
+        findsNothing,
+      );
+
+      await tester.tap(
+        find.descendant(of: chooser, matching: find.text('Local')),
+      );
+      await _flush(
+        tester,
+        tester
+            .state<SettingsSaveState>(find.byType(FavoritesPage))
+            .waitForSettingsSave(),
+      );
+      expect(
+        find.descendant(of: chooser, matching: find.text('B')),
+        findsNothing,
+      );
+      expect(_saved(root)[FavoriteSidebarSections.storageKey]['local'], false);
+
+      // Back on top the persistent tree returns with the same collapsed state.
+      appdata.settings['workspaceTabBarPosition'] =
+          WorkspacePreferences.tabBarPositionTop;
+      await tester.pumpAndSettle();
+      expect(chooser, findsNothing);
+      expect(
+        find.byKey(const ValueKey('favorites-sidebar-tree')),
+        findsOneWidget,
+      );
+      expect(find.text('B'), findsNothing);
+
+      // Restart: reloading the real disk keeps the group collapsed.
+      await tester.pumpWidget(const SizedBox());
+      appdata.implicitData = {};
+      await tester.runAsync(() => appdata.doInit());
+      await tester.pumpWidget(_host(const FavoritesPage()));
+      await tester.pumpAndSettle();
+      expect(find.text('B'), findsNothing);
+      expect(find.text('Second series'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

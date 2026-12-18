@@ -1,8 +1,23 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:venera_next/foundation/app.dart';
+
+/// Desktop shell platform branches that honor
+/// [debugDefaultTargetPlatformOverride] in widget tests while leaving the
+/// process-wide [App] platform getters untouched.
+bool get desktopShellIsMacOS {
+  final override = debugDefaultTargetPlatformOverride;
+  return override == null ? App.isMacOS : override == TargetPlatform.macOS;
+}
+
+bool get desktopShellIsLinux {
+  final override = debugDefaultTargetPlatformOverride;
+  return override == null ? App.isLinux : override == TargetPlatform.linux;
+}
 
 /// Reader actions exposed to the desktop menus and shortcuts.
 class DesktopReaderActions {
@@ -44,6 +59,19 @@ class DesktopChromeController extends ChangeNotifier {
   DesktopWorkspaceActions? _workspaceActions;
   WidgetBuilder? _workspaceTabsBuilder;
   bool _workspaceTabsVisible = true;
+  bool _sideTabBar = false;
+
+  /// Whether the active workspace uses the vertical sidebar tab bar. The shell
+  /// uses this for the macOS/Linux platform adaptation where the independent
+  /// title bar folds into the sidebar header.
+  bool get sideTabBar => _sideTabBar;
+
+  void setSideTabBar(bool value) {
+    if (value == _sideTabBar) return;
+    _sideTabBar = value;
+    notifyListeners();
+  }
+
   WidgetBuilder? get workspaceTabsBuilder =>
       _workspaceTabsVisible ? _workspaceTabsBuilder : null;
   void setWorkspaceTabs({WidgetBuilder? builder, bool visible = true}) {

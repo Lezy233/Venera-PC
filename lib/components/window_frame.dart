@@ -394,19 +394,27 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
     final scheme = Theme.of(context).colorScheme;
     final chrome = DesktopChromeScope.maybeOf(context);
     final forward = chrome?.workspaceActions?.forward;
+    // Side tab bar mode folds the title bar into the sidebar on macOS/Linux
+    // (no server-side decorations there). Windows keeps the custom top bar
+    // because its window buttons and drag area live in it.
+    final isMacOS = desktopShellIsMacOS;
+    final isLinux = desktopShellIsLinux;
+    final showTopBar =
+        !isWindowFrameHidden &&
+        !(chrome?.sideTabBar == true && (isMacOS || isLinux));
     Widget body = Stack(
       children: [
         Positioned.fill(
           child: MediaQuery(
             data: MediaQuery.of(context).copyWith(
-              padding: isWindowFrameHidden
-                  ? null
-                  : const EdgeInsets.only(top: AppSizes.titleBarHeight),
+              padding: showTopBar
+                  ? const EdgeInsets.only(top: AppSizes.titleBarHeight)
+                  : null,
             ),
             child: widget.child,
           ),
         ),
-        if (!isWindowFrameHidden)
+        if (showTopBar)
           Positioned.fill(
             child: OverlayHost(
               child: DecoratedBox(
@@ -421,12 +429,13 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
                 child: Material(
                   color: scheme.shellSurface,
                   child: SizedBox(
+                    key: const ValueKey('window-frame-top-bar'),
                     height: AppSizes.titleBarHeight,
                     child: Stack(
                       children: [
                         Row(
                           children: [
-                            if (App.isMacOS)
+                            if (isMacOS)
                               const DragToMoveArea(
                                 child: SizedBox(
                                   height: double.infinity,
@@ -435,8 +444,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
                               )
                             else
                               const SizedBox(width: AppSpacing.sm),
-                            if (App.isMacOS)
-                              const SizedBox(width: AppSpacing.md),
+                            if (isMacOS) const SizedBox(width: AppSpacing.md),
                             const DesktopBookshelfToggle(),
                             if (chrome != null) ...[
                               IconButton(
@@ -481,7 +489,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
                                 onPressed: widget.debugAction,
                                 child: Text('Debug'),
                               ),
-                            if (!App.isMacOS) _WindowButtons(onClose: _onClose),
+                            if (!isMacOS) _WindowButtons(onClose: _onClose),
                           ],
                         ),
                         // Keep the command center at the exact window
@@ -497,7 +505,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
       ],
     );
 
-    if (App.isLinux) {
+    if (isLinux) {
       body = VirtualWindowFrame(child: body);
     }
 
@@ -891,7 +899,6 @@ class _VirtualWindowFrameState extends State<VirtualWindowFrame>
     with WindowListener {
   bool _isFocused = true;
   bool _isMaximized = false;
-  bool _isFullScreen = false;
 
   @override
   void initState() {
@@ -921,12 +928,15 @@ class _VirtualWindowFrameState extends State<VirtualWindowFrame>
 
   @override
   Widget build(BuildContext context) {
-    return DragToResizeArea(
-      enableResizeEdges: (_isMaximized || _isFullScreen) ? [] : null,
-      child: Padding(
-        padding: EdgeInsets.all(_isMaximized ? 0 : AppSpacing.xs),
-        child: _buildVirtualWindowFrame(context),
-      ),
+    // No DragToResizeArea here: on niri (and other Wayland tiling
+    // compositors) its 8 px edge bands both stole the left-edge sidebar hover
+    // hot zone and initiated client-side window resizes that conflict with
+    // the compositor's own tiling/resize model. Window sizing belongs to the
+    // compositor (niri: Mod + right-drag); keep only the virtual frame and
+    // its padding.
+    return Padding(
+      padding: EdgeInsets.all(_isMaximized ? 0 : AppSpacing.xs),
+      child: _buildVirtualWindowFrame(context),
     );
   }
 
@@ -955,20 +965,6 @@ class _VirtualWindowFrameState extends State<VirtualWindowFrame>
   void onWindowUnmaximize() {
     setState(() {
       _isMaximized = false;
-    });
-  }
-
-  @override
-  void onWindowEnterFullScreen() {
-    setState(() {
-      _isFullScreen = true;
-    });
-  }
-
-  @override
-  void onWindowLeaveFullScreen() {
-    setState(() {
-      _isFullScreen = false;
     });
   }
 }

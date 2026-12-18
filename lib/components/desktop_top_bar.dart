@@ -75,7 +75,6 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
     debugLabel: 'bookshelf top bar toggle',
   );
   bool _available = true;
-  bool _pointerActive = false;
   bool _focusActive = false;
 
   @override
@@ -92,16 +91,10 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
     setBookshelfPreviewFocus(this, active: active);
   }
 
-  void _setPointer(bool active) {
-    if (active == _pointerActive) return;
-    _pointerActive = active;
-    setBookshelfPreviewPointer(this, active: active);
-  }
-
   // `chrome.setBookshelf()` without arguments unregisters the toggle for a
-  // frame, which removes the MouseRegion without delivering `onExit`. Release
-  // the claims after the frame so a stationary pointer cannot strand the
-  // preview open.
+  // frame, which drops focus without the focus node necessarily reporting it.
+  // Release the claims after the frame so a stationary switch cannot strand
+  // the preview open.
   void _releaseWhenStillUnavailable() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _available) return;
@@ -121,9 +114,8 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
   Widget build(BuildContext context) {
     final chrome = DesktopChromeScope.maybeOf(context);
     if (chrome?.bookshelfAvailable != true) {
-      if (_available || _pointerActive || _focusActive) {
+      if (_available || _focusActive) {
         _available = false;
-        _pointerActive = false;
         _focusActive = false;
         _releaseWhenStillUnavailable();
       }
@@ -142,20 +134,16 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
         }
         return KeyEventResult.ignored;
       },
-      child: MouseRegion(
-        onEnter: (_) => _setPointer(true),
-        onExit: (_) => _setPointer(false),
-        child: Semantics(
-          toggled: chrome!.bookshelfExpanded,
-          child: IconButton(
-            focusNode: _focusNode,
-            tooltip: 'Toggle bookshelf'.tl,
-            icon: const Icon(
-              Icons.view_sidebar_outlined,
-              size: AppSizes.shellIconSize,
-            ),
-            onPressed: chrome.toggleBookshelf,
+      child: Semantics(
+        toggled: chrome!.bookshelfExpanded,
+        child: IconButton(
+          focusNode: _focusNode,
+          tooltip: 'Toggle bookshelf'.tl,
+          icon: const Icon(
+            Icons.view_sidebar_outlined,
+            size: AppSizes.shellIconSize,
           ),
+          onPressed: chrome.toggleBookshelf,
         ),
       ),
     );
@@ -205,6 +193,70 @@ class _SidebarToggleButton extends StatelessWidget {
       iconSize: AppSizes.shellIconSize,
       onPressed: enabled ? onTap : null,
       icon: icon,
+    );
+  }
+}
+
+/// Top-of-sidebar controls used when the side tab bar hides the independent
+/// title bar on macOS and Linux.
+///
+/// It mirrors the title bar's sidebar switch and history controls while
+/// keeping the window drag regions. On macOS the leading [DragToMoveArea]
+/// keeps the native traffic lights' width reserved; the native visibility
+/// bridge hooks in separately.
+class DesktopSidebarHeader extends StatelessWidget {
+  const DesktopSidebarHeader({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final chrome = DesktopChromeScope.maybeOf(context);
+    if (chrome == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final forward = chrome.workspaceActions?.forward;
+    final isMacOS = desktopShellIsMacOS;
+    return SizedBox(
+      key: const ValueKey('desktop-sidebar-header'),
+      height: AppSizes.titleBarHeight,
+      child: Row(
+        children: [
+          if (isMacOS)
+            const DragToMoveArea(
+              key: ValueKey('sidebar-traffic-lights-slot'),
+              child: SizedBox(
+                height: double.infinity,
+                width: AppSizes.macTrafficLightsWidth,
+              ),
+            )
+          else
+            const SizedBox(width: AppSpacing.sm),
+          if (isMacOS) const SizedBox(width: AppSpacing.md),
+          const DesktopBookshelfToggle(key: ValueKey('sidebar-header-toggle')),
+          IconButton(
+            key: const ValueKey('sidebar-header-back'),
+            tooltip: 'Back'.tl,
+            onPressed: chrome.canGoBack ? chrome.goBack : null,
+            icon: Icon(
+              Icons.arrow_back,
+              color: chrome.canGoBack ? null : scheme.disabledForeground,
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('sidebar-header-forward'),
+            tooltip: 'Go forward'.tl,
+            onPressed: chrome.canForward && forward != null ? forward : null,
+            icon: Icon(
+              Icons.arrow_forward,
+              color: chrome.canForward ? null : scheme.disabledForeground,
+            ),
+          ),
+          const Expanded(
+            child: DragToMoveArea(
+              key: ValueKey('sidebar-drag-area'),
+              child: SizedBox.expand(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

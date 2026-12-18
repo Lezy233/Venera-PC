@@ -83,7 +83,14 @@ abstract final class WorkspacePreferences {
     'restore',
     'fresh',
   ]);
-  static const all = <Preference<Object>>[closeTarget, startup];
+  static const tabBarPositionTop = 'top';
+  static const tabBarPositionSide = 'side';
+  static const tabBarPosition = ChoicePreference(
+    'workspaceTabBarPosition',
+    tabBarPositionTop,
+    [tabBarPositionTop, tabBarPositionSide],
+  );
+  static const all = <Preference<Object>>[closeTarget, startup, tabBarPosition];
 }
 
 abstract final class AppearancePreferences {

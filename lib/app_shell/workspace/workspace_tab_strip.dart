@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
+import 'package:venera_next/foundation/workspace_tab_drag.dart';
 import 'package:venera_next/routing/app_navigation.dart';
 import 'package:venera_next/components/workspace_comic_drag.dart';
 import 'package:window_manager/window_manager.dart';
 
-final workspaceTabDragActive = ValueNotifier<bool>(false);
+export 'package:venera_next/foundation/workspace_tab_drag.dart'
+    show workspaceTabDragActive;
+
 final workspaceTabPointerOver = ValueNotifier<bool>(false);
 
 class WorkspaceWindowDragArea extends StatelessWidget {
@@ -197,13 +200,6 @@ class WorkspaceTabStrip extends StatelessWidget {
                                         close: () => close(tab.id),
                                         scale: scale,
                                         inline: inline,
-                                        onSecondaryTap: (anchor) =>
-                                            _showTabMenu(
-                                              anchor,
-                                              index: index,
-                                              maxIndex: record.tabs.length - 1,
-                                              reorder: reorder,
-                                            ),
                                       ),
                                     ),
                                   ),
@@ -358,44 +354,6 @@ class _ComicDropTarget extends StatelessWidget {
   );
 }
 
-enum _TabMenuAction { moveLeft, moveRight }
-
-/// Right-click entry point for reordering. It calls the same [reorder]
-/// callback as the framework drag and never touches the drag notifier.
-Future<void> _showTabMenu(
-  BuildContext anchorContext, {
-  required int index,
-  required int maxIndex,
-  required void Function(int oldIndex, int newIndex) reorder,
-}) async {
-  final anchor = _menuAnchor(anchorContext);
-  if (anchor == null) return;
-  final selected = await showMenu<_TabMenuAction>(
-    context: anchor.context,
-    position: anchor.position,
-    items: [
-      PopupMenuItem(
-        value: _TabMenuAction.moveLeft,
-        enabled: index > 0,
-        child: Text('Move left'.tl),
-      ),
-      PopupMenuItem(
-        value: _TabMenuAction.moveRight,
-        enabled: index < maxIndex,
-        child: Text('Move right'.tl),
-      ),
-    ],
-  );
-  switch (selected) {
-    case _TabMenuAction.moveLeft:
-      reorder(index, index - 1);
-    case _TabMenuAction.moveRight:
-      reorder(index, index + 1);
-    case null:
-      break;
-  }
-}
-
 class _Tab extends StatefulWidget {
   const _Tab({
     required this.title,
@@ -404,14 +362,12 @@ class _Tab extends StatefulWidget {
     required this.close,
     required this.scale,
     required this.inline,
-    this.onSecondaryTap,
   });
   final String title;
   final bool active;
   final VoidCallback activate, close;
   final double scale;
   final bool inline;
-  final void Function(BuildContext anchor)? onSecondaryTap;
   @override
   State<_Tab> createState() => _TabState();
 }
@@ -422,72 +378,68 @@ class _TabState extends State<_Tab> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final showClose = widget.active || hover || focus;
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onSecondaryTapUp: (_) => widget.onSecondaryTap?.call(context),
-      child: MouseRegion(
-        onEnter: (_) => setState(() => hover = true),
-        onExit: (_) => setState(() => hover = false),
-        child: Focus(
-          onFocusChange: (value) => setState(() => focus = value),
-          child: Semantics(
-            selected: widget.active,
-            button: true,
-            label: widget.title,
-            child: Tooltip(
-              message: widget.title,
-              waitDuration: AppMotion.tooltipWait,
-              child: Material(
-                color: widget.active
-                    ? scheme.accentContainer.withValues(alpha: .55)
-                    : scheme.shellSurface,
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      right: BorderSide(
-                        color: scheme.outlineVariant.withValues(alpha: .45),
-                        width: AppSizes.hairline,
-                      ),
+    return MouseRegion(
+      onEnter: (_) => setState(() => hover = true),
+      onExit: (_) => setState(() => hover = false),
+      child: Focus(
+        onFocusChange: (value) => setState(() => focus = value),
+        child: Semantics(
+          selected: widget.active,
+          button: true,
+          label: widget.title,
+          child: Tooltip(
+            message: widget.title,
+            waitDuration: AppMotion.tooltipWait,
+            child: Material(
+              color: widget.active
+                  ? scheme.accentContainer.withValues(alpha: .55)
+                  : scheme.shellSurface,
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border(
+                    right: BorderSide(
+                      color: scheme.outlineVariant.withValues(alpha: .45),
+                      width: AppSizes.hairline,
                     ),
                   ),
-                  child: InkWell(
-                    onTap: widget.activate,
-                    child: SizedBox(
-                      width: AppSizes.workspaceTabWidth * widget.scale,
-                      child: Row(
-                        children: [
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: Text(
-                              widget.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                ),
+                child: InkWell(
+                  onTap: widget.activate,
+                  child: SizedBox(
+                    width: AppSizes.workspaceTabWidth * widget.scale,
+                    child: Row(
+                      children: [
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Text(
+                            widget.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          ExcludeSemantics(
-                            excluding: !showClose,
-                            child: IgnorePointer(
-                              ignoring: !showClose,
-                              child: Opacity(
-                                opacity: showClose ? 1 : 0,
-                                child: SizedBox.square(
-                                  dimension: widget.inline
-                                      ? AppSizes.titleBarHeight
-                                      : AppSizes.workspaceTabHeight,
-                                  child: IconButton(
-                                    tooltip: 'Close tab'.tl,
-                                    onPressed: showClose ? widget.close : null,
-                                    icon: const Icon(
-                                      Icons.close,
-                                      size: AppSizes.shellIconSize,
-                                    ),
+                        ),
+                        ExcludeSemantics(
+                          excluding: !showClose,
+                          child: IgnorePointer(
+                            ignoring: !showClose,
+                            child: Opacity(
+                              opacity: showClose ? 1 : 0,
+                              child: SizedBox.square(
+                                dimension: widget.inline
+                                    ? AppSizes.titleBarHeight
+                                    : AppSizes.workspaceTabHeight,
+                                child: IconButton(
+                                  tooltip: 'Close tab'.tl,
+                                  onPressed: showClose ? widget.close : null,
+                                  icon: const Icon(
+                                    Icons.close,
+                                    size: AppSizes.shellIconSize,
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

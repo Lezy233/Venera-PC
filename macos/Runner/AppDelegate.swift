@@ -16,6 +16,31 @@ class AppDelegate: FlutterAppDelegate {
 
       methodChannel.setMethodCallHandler { (call, result) in
         switch call.method {
+        case "setTrafficLightsVisible":
+          let visible: Bool
+          if let value = call.arguments as? Bool {
+            visible = value
+          } else if let number = call.arguments as? NSNumber {
+            visible = number.boolValue
+          } else {
+            result(FlutterError(code: "invalid_arguments", message: "Expected a boolean visibility flag", details: nil))
+            return
+          }
+          DispatchQueue.main.async {
+            guard let window = self.mainFlutterWindow else {
+              result(false)
+              return
+            }
+            let buttons: [NSWindow.ButtonType] = [
+              .closeButton,
+              .miniaturizeButton,
+              .zoomButton,
+            ]
+            for type in buttons {
+              window.standardWindowButton(type)?.isHidden = !visible
+            }
+            result(true)
+          }
         case "getProxy":
             if let proxySettings = CFNetworkCopySystemProxySettings()?.takeUnretainedValue() as NSDictionary? {
                 if let httpProxy = proxySettings[kCFNetworkProxiesHTTPProxy] as? String,

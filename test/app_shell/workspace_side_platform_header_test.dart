@@ -1,0 +1,357 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_next/app_shell/main_page.dart';
+import 'package:venera_next/app_shell/workspace/vertical_tab_list.dart';
+import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
+import 'package:venera_next/components/bookshelf_preview.dart';
+import 'package:venera_next/components/bookshelf_workspace.dart';
+import 'package:venera_next/components/desktop_chrome.dart';
+import 'package:venera_next/components/window_frame.dart';
+import 'package:venera_next/design_system/tokens.dart';
+import 'package:venera_next/features/favorites/favorites_manager.dart';
+import 'package:venera_next/features/favorites/favorites_scope.dart';
+import 'package:venera_next/features/history/history.dart';
+import 'package:venera_next/features/history/history_scope.dart';
+import 'package:venera_next/foundation/app.dart';
+import 'package:venera_next/foundation/appdata.dart';
+import 'package:venera_next/foundation/opencc.dart';
+import 'package:venera_next/routing/app_navigation.dart';
+import 'package:window_manager/window_manager.dart';
+
+import '../components/sidebar_presentation_test.dart' show settleSidebarWork;
+
+const _topBarKey = ValueKey('window-frame-top-bar');
+const _headerKey = ValueKey('desktop-sidebar-header');
+const _previewKey = ValueKey('bookshelf-hover-preview');
+const _toggleKey = ValueKey('sidebar-header-toggle');
+const _backKey = ValueKey('sidebar-header-back');
+const _forwardKey = ValueKey('sidebar-header-forward');
+
+void main() {
+  App.dataPath = App.cachePath = Directory.systemTemp.path;
+
+  setUp(() {
+    resetBookshelfPreview();
+    workspaceTabDragActive.value = false;
+    workspaceTabPointerOver.value = false;
+  });
+
+  tearDown(resetBookshelfPreview);
+
+  Future<void> settleWorkspace(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 400));
+    await settleSidebarWork(tester, () => appdata.writeImplicitData());
+    await tester.pumpAndSettle();
+  }
+
+  Future<DesktopChromeController> pumpSideWorkspace(
+    WidgetTester tester, {
+    String position = 'top',
+    bool bookshelfExpanded = true,
+  }) async {
+    final root = Directory.systemTemp.createTempSync('side-platform-header-');
+    final oldPath = App.dataPath, oldCache = App.cachePath;
+    final oldSettings = Map<String, dynamic>.from(
+      appdata.toJson()['settings'] as Map,
+    );
+    final oldImplicit = Map<String, dynamic>.from(appdata.implicitData);
+    final oldMain = appNavigation.mainNavigatorKey;
+    App.dataPath = App.cachePath = root.path;
+    appdata.settings['language'] = 'en-US';
+    appdata.settings['blockedWords'] = <String>[];
+    appdata.settings['favoritesDisplayMode'] = 'gallery';
+    appdata.settings['favoritesDensity'] = 'comfortable';
+    appdata.settings['favoritesFilterPanelOpen'] = false;
+    appdata.settings['workspaceTabBarPosition'] = position;
+    appdata.implicitData.clear();
+    appdata.implicitData['bookshelfExpanded'] = bookshelfExpanded;
+    appdata.implicitData['favoriteFolder'] = {
+      'name': 'Continuity',
+      'isNetwork': false,
+    };
+    final manager = LocalFavoritesManager.independent();
+    final history = HistoryManager.create();
+    final chrome = DesktopChromeController();
+    final navigator = GlobalKey<NavigatorState>();
+    appNavigation.mainNavigatorKey = navigator;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('window_manager'),
+      (_) async => false,
+    );
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1400, 900);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      await settleSidebarWork(tester, () => appdata.writeImplicitData());
+      await tester.runAsync(() async {
+        await manager.debugWaitForHashedIdsRefresh();
+        manager.close();
+        history.close();
+      });
+      chrome.dispose();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('window_manager'),
+        null,
+      );
+      oldSettings.forEach((k, v) => appdata.settings[k] = v);
+      appdata.implicitData = oldImplicit;
+      appNavigation.mainNavigatorKey = oldMain;
+      App.dataPath = oldPath;
+      App.cachePath = oldCache;
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      root.deleteSync(recursive: true);
+    });
+    await tester.runAsync(() async {
+      await OpenCC.init();
+      await manager.init();
+      await history.init();
+      await manager.createFolder('A');
+      await manager.createFolder('B');
+    });
+    await tester.pumpWidget(
+      FavoritesScope(
+        manager: manager,
+        child: HistoryScope(
+          manager: history,
+          child: MaterialApp(
+            navigatorKey: appNavigation.rootNavigatorKey,
+            builder: (context, child) => DesktopChromeScope(
+              controller: chrome,
+              child: WindowFrame(child!),
+            ),
+            home: const MainPage(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return chrome;
+  }
+
+  Future<void> setPosition(WidgetTester tester, String value) async {
+    appdata.settings['workspaceTabBarPosition'] = value;
+    await settleWorkspace(tester);
+  }
+
+  Finder headerControl(Key key) =>
+      find.descendant(of: find.byKey(_headerKey), matching: find.byKey(key));
+
+  Finder topBarControl(Finder finder) =>
+      find.descendant(of: find.byKey(_topBarKey), matching: finder);
+
+  for (final platform in const [TargetPlatform.macOS, TargetPlatform.linux]) {
+    testWidgets(
+      '${platform.name} side mode hides the top bar and moves controls into '
+      'the sidebar header, restoring the top bar in top mode',
+      (tester) async {
+        expect(debugDefaultTargetPlatformOverride, platform);
+        await pumpSideWorkspace(tester);
+        final page = tester.element(find.byType(MainPage));
+
+        // Top mode is unchanged: the independent top bar reserves its height
+        // and holds the shell controls.
+        expect(find.byKey(_topBarKey), findsOneWidget);
+        expect(find.byKey(_headerKey), findsNothing);
+        expect(find.byType(WorkspaceTabStrip), findsOneWidget);
+        expect(find.byType(VerticalTabList), findsNothing);
+        expect(MediaQuery.paddingOf(page).top, AppSizes.titleBarHeight);
+        expect(
+          topBarControl(find.byTooltip('Toggle bookshelf')),
+          findsOneWidget,
+        );
+        expect(topBarControl(find.byTooltip('Back')), findsOneWidget);
+        expect(topBarControl(find.byTooltip('Go forward')), findsOneWidget);
+        final topModeY = tester.getTopLeft(find.byType(BookshelfWorkspace)).dy;
+
+        await setPosition(tester, 'side');
+
+        // Side mode on macOS/Linux: no independent top bar, no top padding;
+        // the sidebar header carries the controls and drag region instead.
+        expect(find.byKey(_topBarKey), findsNothing);
+        expect(find.byKey(_headerKey), findsOneWidget);
+        expect(find.byType(WorkspaceTabStrip), findsNothing);
+        expect(find.byType(VerticalTabList), findsOneWidget);
+        expect(MediaQuery.paddingOf(page).top, 0);
+        expect(
+          tester.getTopLeft(find.byType(BookshelfWorkspace)).dy,
+          topModeY - AppSizes.titleBarHeight,
+        );
+        expect(
+          tester.getSize(find.byKey(_headerKey)).height,
+          AppSizes.titleBarHeight,
+        );
+        expect(headerControl(_toggleKey), findsOneWidget);
+        expect(headerControl(_backKey), findsOneWidget);
+        expect(headerControl(_forwardKey), findsOneWidget);
+        expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
+        expect(find.byTooltip('Back'), findsOneWidget);
+        expect(find.byTooltip('Go forward'), findsOneWidget);
+
+        final headerDragAreas = find.descendant(
+          of: find.byKey(_headerKey),
+          matching: find.byType(DragToMoveArea),
+        );
+        final trafficLightsSlot = find.byKey(
+          const ValueKey('sidebar-traffic-lights-slot'),
+        );
+        if (platform == TargetPlatform.macOS) {
+          expect(headerDragAreas, findsNWidgets(2));
+          expect(trafficLightsSlot, findsOneWidget);
+          final slotRect = tester.getRect(trafficLightsSlot);
+          expect(slotRect.width, AppSizes.macTrafficLightsWidth);
+          expect(slotRect.height, AppSizes.titleBarHeight);
+        } else {
+          expect(headerDragAreas, findsOneWidget);
+          expect(trafficLightsSlot, findsNothing);
+        }
+
+        // Switching back restores the top bar and its reserved height.
+        await setPosition(tester, 'top');
+        expect(find.byKey(_topBarKey), findsOneWidget);
+        expect(find.byKey(_headerKey), findsNothing);
+        expect(find.byType(WorkspaceTabStrip), findsOneWidget);
+        expect(find.byType(VerticalTabList), findsNothing);
+        expect(MediaQuery.paddingOf(page).top, AppSizes.titleBarHeight);
+        expect(tester.getTopLeft(find.byType(BookshelfWorkspace)).dy, topModeY);
+        expect(
+          topBarControl(find.byTooltip('Toggle bookshelf')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+
+    testWidgets(
+      '${platform.name} side mode hides header controls when collapsed and '
+      'shows them with the edge hover preview',
+      (tester) async {
+        expect(debugDefaultTargetPlatformOverride, platform);
+        await pumpSideWorkspace(
+          tester,
+          position: 'side',
+          bookshelfExpanded: false,
+        );
+
+        expect(find.byKey(_topBarKey), findsNothing);
+        expect(find.byKey(_headerKey), findsNothing);
+        expect(find.byType(VerticalTabList), findsNothing);
+        expect(find.byTooltip('Toggle bookshelf'), findsNothing);
+        expect(find.byTooltip('Back'), findsNothing);
+        expect(find.byTooltip('Go forward'), findsNothing);
+
+        final hotZone = find.byKey(const ValueKey('bookshelf-edge-hot-zone'));
+        expect(hotZone, findsOneWidget);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        addTearDown(mouse.removePointer);
+        await mouse.addPointer(location: const Offset(1200, 700));
+        await tester.pump();
+
+        final rect = tester.getRect(hotZone);
+        await mouse.moveTo(Offset(rect.left + rect.width * 0.75, 450));
+        await tester.pump();
+        expect(find.byKey(_previewKey), findsNothing);
+        await tester.pump(AppMotion.fast);
+
+        final preview = find.byKey(_previewKey);
+        expect(preview, findsOneWidget);
+        final previewHeader = find.descendant(
+          of: preview,
+          matching: find.byKey(_headerKey),
+        );
+        expect(previewHeader, findsOneWidget);
+        expect(
+          find.descendant(of: previewHeader, matching: find.byKey(_toggleKey)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: previewHeader, matching: find.byKey(_backKey)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: previewHeader, matching: find.byKey(_forwardKey)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: previewHeader,
+            matching: find.byType(DragToMoveArea),
+          ),
+          findsNWidgets(platform == TargetPlatform.macOS ? 2 : 1),
+        );
+        if (platform == TargetPlatform.macOS) {
+          expect(
+            find.descendant(
+              of: previewHeader,
+              matching: find.byKey(
+                const ValueKey('sidebar-traffic-lights-slot'),
+              ),
+            ),
+            findsOneWidget,
+          );
+        }
+
+        await mouse.moveTo(const Offset(1200, 700));
+        await tester.pump();
+        await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+        expect(preview, findsNothing);
+        expect(find.byKey(_headerKey), findsNothing);
+        expect(find.byTooltip('Toggle bookshelf'), findsNothing);
+        expect(find.byKey(_topBarKey), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+  }
+
+  testWidgets(
+    'Windows side mode keeps the existing top bar without duplicating '
+    'sidebar header controls',
+    (tester) async {
+      expect(debugDefaultTargetPlatformOverride, TargetPlatform.windows);
+      await pumpSideWorkspace(tester);
+      final page = tester.element(find.byType(MainPage));
+      final topModeY = tester.getTopLeft(find.byType(BookshelfWorkspace)).dy;
+
+      // Top mode also remains unchanged on Windows.
+      expect(find.byKey(_topBarKey), findsOneWidget);
+      expect(find.byKey(_headerKey), findsNothing);
+      expect(MediaQuery.paddingOf(page).top, AppSizes.titleBarHeight);
+
+      await setPosition(tester, 'side');
+
+      expect(find.byKey(_topBarKey), findsOneWidget);
+      expect(find.byKey(_headerKey), findsNothing);
+      expect(find.byType(WorkspaceTabStrip), findsNothing);
+      expect(find.byType(VerticalTabList), findsOneWidget);
+      expect(MediaQuery.paddingOf(page).top, AppSizes.titleBarHeight);
+      expect(tester.getTopLeft(find.byType(BookshelfWorkspace)).dy, topModeY);
+      expect(topBarControl(find.byTooltip('Toggle bookshelf')), findsOneWidget);
+      expect(topBarControl(find.byTooltip('Back')), findsOneWidget);
+      expect(topBarControl(find.byTooltip('Go forward')), findsOneWidget);
+      expect(
+        topBarControl(find.byType(WorkspaceWindowDragArea)),
+        findsOneWidget,
+      );
+      expect(find.byType(WindowButton), findsNWidgets(3));
+      expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.byTooltip('Go forward'), findsOneWidget);
+
+      await setPosition(tester, 'top');
+      expect(find.byKey(_topBarKey), findsOneWidget);
+      expect(find.byKey(_headerKey), findsNothing);
+      expect(find.byType(WorkspaceTabStrip), findsOneWidget);
+      expect(find.byType(VerticalTabList), findsNothing);
+      expect(MediaQuery.paddingOf(page).top, AppSizes.titleBarHeight);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+}

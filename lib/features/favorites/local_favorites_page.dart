@@ -70,11 +70,13 @@ class LocalFavoritesPage extends StatefulWidget {
     required this.onFolderSelected,
     required this.updateFolderList,
     this.importFolder = importNetworkFolder,
+    this.forceShowFolders = false,
     super.key,
   });
 
   final String folder;
   final VoidCallback showFolders;
+  final bool forceShowFolders;
   final void Function(bool isNetwork, String? folder) onFolderSelected;
   final VoidCallback updateFolderList;
   final Future<void> Function(
@@ -1165,7 +1167,9 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
                 : AppbarStyle.blur,
             leading: Tooltip(
               message: "Folders".tl,
-              child: context.width <= favoritesTwoPanelChangeWidth
+              child:
+                  context.width <= favoritesTwoPanelChangeWidth ||
+                      widget.forceShowFolders
                   ? IconButton(
                       icon: const Icon(Icons.menu),
                       color: context.colorScheme.primary,
@@ -1174,7 +1178,9 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
                   : const SizedBox(),
             ),
             title: GestureDetector(
-              onTap: context.width < favoritesTwoPanelChangeWidth
+              onTap:
+                  context.width < favoritesTwoPanelChangeWidth ||
+                      widget.forceShowFolders
                   ? widget.showFolders
                   : null,
               child: Text(title),

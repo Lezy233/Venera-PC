@@ -1,0 +1,384 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:venera_next/components/workspace_comic_drag.dart';
+import 'package:venera_next/design_system/tokens.dart';
+import 'package:venera_next/foundation/translations.dart';
+import 'package:venera_next/foundation/workspace_record.dart';
+import 'package:venera_next/foundation/workspace_tab_drag.dart';
+import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
+
+/// The vertical tab list shown in the bookshelf sidebar when the tab bar
+/// position is `side`.
+///
+/// Fixed entries are plain buttons: they never join [WorkspaceRecord.tabs],
+/// cannot be dragged or closed, and every click opens a fresh root tab. The
+/// ordinary tabs below share the same record and callbacks as
+/// [WorkspaceTabStrip].
+class VerticalTabList extends StatefulWidget {
+  const VerticalTabList({
+    super.key,
+    required this.record,
+    required this.activate,
+    required this.close,
+    required this.newTab,
+    required this.onOpenSettings,
+    required this.reorder,
+    this.visited = const <String>{},
+    this.openBackground,
+  });
+
+  final WorkspaceRecord record;
+  final ValueChanged<String> activate, close;
+  final VoidCallback newTab;
+  final VoidCallback onOpenSettings;
+  final Set<String> visited;
+  final void Function(int oldIndex, int newIndex) reorder;
+  final void Function(WorkspaceRouteRecord route, {bool activateNow})?
+  openBackground;
+
+  @override
+  State<VerticalTabList> createState() => _VerticalTabListState();
+}
+
+class _VerticalTabListState extends State<VerticalTabList> {
+  static const _fixedEntries = <(WorkspacePageKind, IconData, String)>[
+    (WorkspacePageKind.search, Icons.search, 'Search'),
+    (WorkspacePageKind.home, Icons.home_outlined, 'Home'),
+    (WorkspacePageKind.favorites, Icons.local_activity_outlined, 'Favorites'),
+    (WorkspacePageKind.explore, Icons.explore_outlined, 'Explore'),
+    (WorkspacePageKind.categories, Icons.category_outlined, 'Categories'),
+  ];
+
+  /// The framework's drop animation lasts 250 ms before `onReorder` runs.
+  /// This fallback only covers paths that never call `onReorder` (a press with
+  /// no movement, a cancelled pointer, a no-op reorder) and deliberately waits
+  /// past that animation so a held drag is never released early.
+  static const _dropSettleFallback = Duration(milliseconds: 300);
+
+  Timer? _dragReleaseTimer;
+  bool _holdingDrag = false;
+  Offset? _dropPosition;
+
+  @override
+  void dispose() {
+    _dragReleaseTimer?.cancel();
+    _dragReleaseTimer = null;
+    if (_holdingDrag) {
+      _holdingDrag = false;
+      final position = _dropPosition;
+      _dropPosition = null;
+      scheduleMicrotask(() {
+        if (!workspaceTabDragActive.value) return;
+        workspaceTabDragReleasePosition.value = position;
+        workspaceTabDragActive.value = false;
+      });
+    }
+    super.dispose();
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    if (event.buttons & kPrimaryButton == 0) return;
+    _dragReleaseTimer?.cancel();
+    _dragReleaseTimer = null;
+    _holdingDrag = true;
+    _dropPosition = event.position;
+    workspaceTabDragReleasePosition.value = null;
+    workspaceTabDragActive.value = true;
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    if (_holdingDrag) _dropPosition = event.position;
+  }
+
+  void _handlePointerUp(PointerUpEvent event) {
+    if (!_holdingDrag) return;
+    _dropPosition = event.position;
+    _scheduleFallbackRelease();
+  }
+
+  void _handlePointerCancel(PointerCancelEvent event) {
+    if (!_holdingDrag) return;
+    _dropPosition = event.position;
+    _scheduleFallbackRelease();
+  }
+
+  void _scheduleFallbackRelease() {
+    _dragReleaseTimer?.cancel();
+    _dragReleaseTimer = Timer(_dropSettleFallback, () {
+      _dragReleaseTimer = null;
+      _releaseDragHold();
+    });
+  }
+
+  void _releaseDragHold() {
+    if (!_holdingDrag) return;
+    _holdingDrag = false;
+    _dragReleaseTimer?.cancel();
+    _dragReleaseTimer = null;
+    final position = _dropPosition;
+    _dropPosition = null;
+    workspaceTabDragReleasePosition.value = position;
+    workspaceTabDragActive.value = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final record = widget.record;
+    final scheme = Theme.of(context).colorScheme;
+    final scale =
+        MediaQuery.textScalerOf(context).scale(AppFontSize.body) /
+        AppFontSize.body;
+    return DragTarget<WorkspaceComicDrag>(
+      onWillAcceptWithDetails: (details) =>
+          widget.openBackground != null && !details.data.cancelled,
+      onAcceptWithDetails: (details) {
+        if (details.data.cancelled) return;
+        for (final route in details.data.routes) {
+          widget.openBackground?.call(route);
+        }
+      },
+      builder: (context, candidates, rejected) => FocusTraversalGroup(
+        policy: WidgetOrderTraversalPolicy(),
+        child: SizedBox(
+          width: AppSizes.bookshelfWidth,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(
+                width: AppSizes.hairline,
+                color: candidates.isNotEmpty
+                    ? scheme.primary
+                    : scheme.outline.withValues(alpha: 0),
+              ),
+            ),
+            child: Material(
+              color: scheme.shellSurface,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _newTabButton(context),
+                  Divider(
+                    height: AppSizes.hairline,
+                    thickness: AppSizes.hairline,
+                    color: scheme.shellBorder,
+                  ),
+                  _fixedEntryBar(context),
+                  Divider(
+                    height: AppSizes.hairline,
+                    thickness: AppSizes.hairline,
+                    color: scheme.shellBorder,
+                  ),
+                  Expanded(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // Blank space below the tabs double-taps to a new tab.
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onDoubleTap: widget.newTab,
+                          child: const SizedBox.expand(),
+                        ),
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: ReorderableListView.builder(
+                            shrinkWrap: true,
+                            scrollDirection: Axis.vertical,
+                            buildDefaultDragHandles: false,
+                            padding: EdgeInsets.zero,
+                            itemCount: record.tabs.length,
+                            // ignore: deprecated_member_use
+                            onReorder: (oldIndex, newIndex) {
+                              final target = newIndex > oldIndex
+                                  ? newIndex - 1
+                                  : newIndex;
+                              try {
+                                widget.reorder(oldIndex, target);
+                              } finally {
+                                // Release only after the reorder callback has
+                                // run; the drop animation has already finished.
+                                _releaseDragHold();
+                              }
+                            },
+                            itemBuilder: (context, index) {
+                              final tab = record.tabs[index];
+                              return Listener(
+                                key: ValueKey(tab.id),
+                                onPointerDown: _handlePointerDown,
+                                onPointerMove: _handlePointerMove,
+                                onPointerUp: _handlePointerUp,
+                                onPointerCancel: _handlePointerCancel,
+                                child: ReorderableDragStartListener(
+                                  index: index,
+                                  child: _VerticalTab(
+                                    title: workspaceTitle(tab.current),
+                                    active: record.activeId == tab.id,
+                                    activate: () => widget.activate(tab.id),
+                                    close: () => widget.close(tab.id),
+                                    scale: scale,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(
+                    height: AppSizes.hairline,
+                    thickness: AppSizes.hairline,
+                    color: scheme.shellBorder,
+                  ),
+                  _settingsButton(context),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _newTabButton(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Tooltip(
+          message: 'New tab'.tl,
+          child: TextButton.icon(
+            key: const ValueKey('vertical-tab-new'),
+            onPressed: widget.newTab,
+            icon: const Icon(Icons.add, size: AppSizes.shellIconSize),
+            label: Text('New tab'.tl),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _settingsButton(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Tooltip(
+          message: 'Settings'.tl,
+          child: TextButton.icon(
+            key: const ValueKey('vertical-tab-settings'),
+            onPressed: widget.onOpenSettings,
+            icon: const Icon(
+              Icons.settings_outlined,
+              size: AppSizes.shellIconSize,
+            ),
+            label: Text('Settings'.tl),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _fixedEntryBar(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.xs),
+      child: SizedBox(
+        height: AppSizes.bookshelfItemHeight,
+        child: Row(
+          children: [
+            for (final (kind, icon, label) in _fixedEntries)
+              Expanded(
+                child: IconButton(
+                  key: ValueKey('vertical-tab-entry-${kind.name}'),
+                  tooltip: label.tl,
+                  color: scheme.shellForeground,
+                  onPressed: widget.openBackground == null
+                      ? null
+                      : () => widget.openBackground!(
+                          WorkspaceRouteRecord(kind: kind),
+                          activateNow: true,
+                        ),
+                  icon: Icon(icon, size: AppSizes.shellIconSize),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VerticalTab extends StatelessWidget {
+  const _VerticalTab({
+    required this.title,
+    required this.active,
+    required this.activate,
+    required this.close,
+    required this.scale,
+  });
+
+  final String title;
+  final bool active;
+  final VoidCallback activate, close;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: active,
+      button: true,
+      label: title,
+      child: Material(
+        color: active
+            ? scheme.accentContainer.withValues(alpha: .55)
+            : scheme.shellSurface,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: .45),
+                width: AppSizes.hairline,
+              ),
+            ),
+          ),
+          child: InkWell(
+            onTap: activate,
+            child: SizedBox(
+              height: AppSizes.workspaceTabHeight * scale,
+              child: Row(
+                children: [
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Tooltip(
+                      message: title,
+                      waitDuration: AppMotion.tooltipWait,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  SizedBox.square(
+                    dimension: AppSizes.workspaceTabHeight * scale,
+                    child: IconButton(
+                      tooltip: 'Close tab'.tl,
+                      onPressed: close,
+                      icon: const Icon(
+                        Icons.close,
+                        size: AppSizes.shellIconSize,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
