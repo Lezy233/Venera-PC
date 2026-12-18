@@ -20,6 +20,7 @@ class VerticalTabList extends StatelessWidget {
     required this.activate,
     required this.close,
     required this.newTab,
+    required this.onOpenSettings,
     required this.reorder,
     this.visited = const <String>{},
     this.openBackground,
@@ -28,6 +29,7 @@ class VerticalTabList extends StatelessWidget {
   final WorkspaceRecord record;
   final ValueChanged<String> activate, close;
   final VoidCallback newTab;
+  final VoidCallback onOpenSettings;
   final Set<String> visited;
   final void Function(int oldIndex, int newIndex) reorder;
   final void Function(WorkspaceRouteRecord route, {bool activateNow})?
@@ -74,6 +76,12 @@ class VerticalTabList extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _newTabButton(context),
+                  Divider(
+                    height: AppSizes.hairline,
+                    thickness: AppSizes.hairline,
+                    color: scheme.shellBorder,
+                  ),
                   _fixedEntryBar(context),
                   Divider(
                     height: AppSizes.hairline,
@@ -141,17 +149,49 @@ class VerticalTabList extends StatelessWidget {
                     thickness: AppSizes.hairline,
                     color: scheme.shellBorder,
                   ),
-                  Tooltip(
-                    message: 'New tab'.tl,
-                    child: TextButton.icon(
-                      onPressed: newTab,
-                      icon: const Icon(Icons.add, size: AppSizes.shellIconSize),
-                      label: Text('New tab'.tl),
-                    ),
-                  ),
+                  _settingsButton(context),
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _newTabButton(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Tooltip(
+          message: 'New tab'.tl,
+          child: TextButton.icon(
+            key: const ValueKey('vertical-tab-new'),
+            onPressed: newTab,
+            icon: const Icon(Icons.add, size: AppSizes.shellIconSize),
+            label: Text('New tab'.tl),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _settingsButton(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Tooltip(
+          message: 'Settings'.tl,
+          child: TextButton.icon(
+            key: const ValueKey('vertical-tab-settings'),
+            onPressed: onOpenSettings,
+            icon: const Icon(
+              Icons.settings_outlined,
+              size: AppSizes.shellIconSize,
+            ),
+            label: Text('Settings'.tl),
           ),
         ),
       ),

@@ -626,6 +626,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
                 activate: activateTab,
                 close: close,
                 newTab: newTab,
+                onOpenSettings: _openSettings,
                 visited: {
                   for (final tab in _tabs.values)
                     if (tab.mountedOnce) tab.record.id,

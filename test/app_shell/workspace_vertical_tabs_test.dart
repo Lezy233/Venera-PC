@@ -25,6 +25,7 @@ import 'package:venera_next/features/favorites/side_bar.dart';
 import 'package:venera_next/features/favorites/sidebar_sections.dart';
 import 'package:venera_next/features/history/history.dart';
 import 'package:venera_next/features/history/history_scope.dart';
+import 'package:venera_next/features/settings/settings_page.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/foundation/application_preferences.dart';
@@ -125,6 +126,16 @@ Finder _verticalTabAt(DesktopWorkspaceState workspace, int index) =>
 Finder get _newTabButton => find.descendant(
   of: find.byType(VerticalTabList),
   matching: find.text('New tab'),
+);
+
+Finder get _newTabControl => find.descendant(
+  of: find.byType(VerticalTabList),
+  matching: find.byKey(const ValueKey('vertical-tab-new')),
+);
+
+Finder get _settingsButton => find.descendant(
+  of: find.byType(VerticalTabList),
+  matching: find.byKey(const ValueKey('vertical-tab-settings')),
 );
 
 DesktopWorkspaceState _workspace(WidgetTester tester) =>
@@ -672,6 +683,84 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'side mode puts the new tab button first and settings at the bottom left',
+    (tester) async {
+      final host = await createHost(tester);
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+      await setPosition(tester, 'side');
+
+      final listRect = tester.getRect(find.byType(VerticalTabList));
+      final newRect = tester.getRect(_newTabControl);
+      final entryRects = [
+        for (final kind in _kinds) tester.getRect(_entry(kind)),
+      ];
+      final firstTab = tester.getRect(_verticalTabAt(workspace, 0));
+      final settingsRect = tester.getRect(_settingsButton);
+
+      // Order: new tab -> fixed entries -> ordinary tabs -> settings.
+      expect(newRect.top, greaterThanOrEqualTo(listRect.top));
+      expect(newRect.bottom, lessThanOrEqualTo(entryRects.first.top));
+      for (var i = 1; i < entryRects.length; i++) {
+        expect(
+          entryRects[i].center.dx,
+          greaterThan(entryRects[i - 1].center.dx),
+        );
+        expect(entryRects[i].center.dy, entryRects[0].center.dy);
+      }
+      expect(entryRects.first.bottom, lessThanOrEqualTo(firstTab.top));
+      expect(firstTab.bottom, lessThanOrEqualTo(settingsRect.top));
+
+      // Settings is in the bottom-left corner and exposes its tooltip.
+      expect(listRect.bottom - settingsRect.bottom, lessThanOrEqualTo(16));
+      expect(settingsRect.left - listRect.left, lessThanOrEqualTo(16));
+      expect(
+        find.descendant(
+          of: find.byType(VerticalTabList),
+          matching: find.byTooltip('Settings'),
+        ),
+        findsOneWidget,
+      );
+      final settingsIcon = tester.getRect(
+        find.descendant(
+          of: _settingsButton,
+          matching: find.byIcon(Icons.settings_outlined),
+        ),
+      );
+      final settingsLabel = tester.getRect(
+        find.descendant(of: _settingsButton, matching: find.text('Settings')),
+      );
+      expect(settingsIcon.right, lessThanOrEqualTo(settingsLabel.left));
+
+      // New tab and settings are keyboard focusable and activate with Enter.
+      await _focusEntry(tester, _newTabControl);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(tester);
+      expect(workspace.record.tabs, hasLength(2));
+
+      final activeId = workspace.record.activeId;
+      final stackLength = workspace.record.active!.routes.length;
+      await _focusEntry(tester, _settingsButton);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(tester);
+      expect(workspace.record.activeId, activeId);
+      expect(workspace.record.active!.routes, hasLength(stackLength + 1));
+      expect(workspace.record.active!.current.kind, WorkspacePageKind.settings);
+      expect(find.byType(SettingsPage), findsOneWidget);
+
+      // Pointer activation on the settings button uses the same path.
+      workspace.back();
+      await settle(tester);
+      await tester.tap(_settingsButton.hitTestable());
+      await settle(tester);
+      expect(workspace.record.activeId, activeId);
+      expect(workspace.record.active!.current.kind, WorkspacePageKind.settings);
+      expect(find.byType(SettingsPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   // ---------------------------------------------------------------------
   // Requirement: 竖向普通标签列表
   // ---------------------------------------------------------------------
@@ -714,7 +803,7 @@ void main() {
   );
 
   testWidgets(
-    'the new tab button stays visible and clickable at the bottom of a long list',
+    'the new tab button stays visible and clickable at the top of a long list',
     (tester) async {
       final host = await createHost(tester);
       await host.mount(tester);
@@ -776,13 +865,13 @@ void main() {
 
       final listRect = tester.getRect(find.byType(VerticalTabList));
       final lastTab = tester.getRect(_verticalTabAt(workspace, 1));
-      final button = tester.getRect(_newTabButton);
+      final settings = tester.getRect(_settingsButton);
       final blank = Offset(
         listRect.center.dx,
-        (lastTab.bottom + button.top) / 2,
+        (lastTab.bottom + settings.top) / 2,
       );
       expect(blank.dy, greaterThan(lastTab.bottom));
-      expect(blank.dy, lessThan(button.top));
+      expect(blank.dy, lessThan(settings.top));
 
       await tester.tapAt(blank);
       await tester.pump(const Duration(milliseconds: 50));

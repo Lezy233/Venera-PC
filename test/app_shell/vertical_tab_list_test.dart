@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/app_shell/workspace/vertical_tab_list.dart';
 import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
@@ -25,6 +26,7 @@ void main() {
     String? activeTitle,
     ValueChanged<WorkspaceRouteRecord>? onOpenBackground,
     VoidCallback? onNewTab,
+    VoidCallback? onOpenSettings,
     ValueChanged<String>? onActivate,
     ValueChanged<String>? onClose,
     ValueChanged<(int, int)>? onReorder,
@@ -57,6 +59,7 @@ void main() {
                     setState(() => record.close(id));
                   },
                   newTab: () => onNewTab?.call(),
+                  onOpenSettings: () => onOpenSettings?.call(),
                   reorder: (oldIndex, newIndex) {
                     onReorder?.call((oldIndex, newIndex));
                     setState(() => record.reorder(oldIndex, newIndex));
@@ -269,6 +272,99 @@ void main() {
     expect(order(record), ['One']);
   });
 
+  testWidgets(
+    'new tab sits at the top before fixed entries and settings at bottom left',
+    (tester) async {
+      final settingsCalls = <String>[];
+      final record = await pumpList(
+        tester,
+        titles: const ['One', 'Two'],
+        activeTitle: 'One',
+        onOpenSettings: () => settingsCalls.add('settings'),
+      );
+      final listRect = tester.getRect(find.byType(VerticalTabList));
+      final newButton = find.byKey(const ValueKey('vertical-tab-new'));
+      final settingsButton = find.byKey(
+        const ValueKey('vertical-tab-settings'),
+      );
+      expect(newButton, findsOneWidget);
+      expect(settingsButton, findsOneWidget);
+      expect(find.byTooltip('New tab'), findsOneWidget);
+      expect(find.byTooltip('Settings'), findsOneWidget);
+
+      final newRect = tester.getRect(newButton);
+      final firstEntry = tester.getRect(
+        find.byKey(const ValueKey('vertical-tab-entry-search')),
+      );
+      final firstTab = tester.getRect(tabFor(record, 0));
+      final settingsRect = tester.getRect(settingsButton);
+      expect(newRect.top, greaterThanOrEqualTo(listRect.top));
+      expect(newRect.bottom, lessThanOrEqualTo(firstEntry.top));
+      expect(firstEntry.bottom, lessThanOrEqualTo(firstTab.top));
+      expect(firstTab.bottom, lessThanOrEqualTo(settingsRect.top));
+
+      // Settings sits at the bottom-left corner of the sidebar.
+      expect(listRect.bottom - settingsRect.bottom, lessThanOrEqualTo(16));
+      expect(settingsRect.left - listRect.left, lessThanOrEqualTo(16));
+      final settingsIcon = tester.getRect(
+        find.descendant(
+          of: settingsButton,
+          matching: find.byIcon(Icons.settings_outlined),
+        ),
+      );
+      final settingsLabel = tester.getRect(
+        find.descendant(of: settingsButton, matching: find.text('Settings')),
+      );
+      expect(settingsIcon.right, lessThanOrEqualTo(settingsLabel.left));
+
+      await tester.tap(settingsButton);
+      await tester.pumpAndSettle();
+      expect(settingsCalls, ['settings']);
+    },
+  );
+
+  testWidgets(
+    'new tab and settings buttons are keyboard focusable and activate with Enter',
+    (tester) async {
+      var newTabs = 0;
+      var settings = 0;
+      await pumpList(
+        tester,
+        titles: const ['One'],
+        activeTitle: 'One',
+        onNewTab: () => newTabs++,
+        onOpenSettings: () => settings++,
+      );
+
+      Future<void> activateWithEnter(Finder button) async {
+        final icon = find.descendant(of: button, matching: find.byType(Icon));
+        expect(icon, findsWidgets);
+        final node = Focus.of(
+          tester.element(icon.first),
+          createDependency: false,
+        );
+        expect(node.canRequestFocus, isTrue);
+        node.requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+      }
+
+      final newButton = find.byKey(const ValueKey('vertical-tab-new'));
+      final settingsButton = find.byKey(
+        const ValueKey('vertical-tab-settings'),
+      );
+
+      await activateWithEnter(newButton);
+      expect(newTabs, 1);
+      expect(settings, 0);
+
+      await activateWithEnter(settingsButton);
+      expect(newTabs, 1);
+      expect(settings, 1);
+    },
+  );
+
   testWidgets('new tab button, blank double tap and tab double tap semantics', (
     tester,
   ) async {
@@ -285,10 +381,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(newTabs, hasLength(1));
 
-    // Blank space under the two tabs, inside the list viewport.
-    await tester.tapAt(const Offset(100, 360));
+    // Blank space under the two tabs, above the bottom settings button.
+    final lastTab = tester.getRect(tabFor(record, 1));
+    final settings = tester.getRect(
+      find.byKey(const ValueKey('vertical-tab-settings')),
+    );
+    final blank = Offset(100, (lastTab.bottom + settings.top) / 2);
+    expect(blank.dy, greaterThan(lastTab.bottom));
+    expect(blank.dy, lessThan(settings.top));
+    await tester.tapAt(blank);
     await tester.pump(const Duration(milliseconds: 50));
-    await tester.tapAt(const Offset(100, 360));
+    await tester.tapAt(blank);
     await tester.pumpAndSettle();
     expect(newTabs, hasLength(2));
 
@@ -328,6 +431,7 @@ void main() {
                     activate: (_) {},
                     close: (_) {},
                     newTab: () {},
+                    onOpenSettings: () {},
                     reorder: (_, _) {},
                     openBackground: (route, {activateNow = false}) {
                       received = route;
