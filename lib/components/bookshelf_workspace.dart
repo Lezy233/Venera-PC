@@ -84,6 +84,24 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   bool get _previewEligible =>
       !compact && !expanded && chrome?.readerActions?.immersive != true;
 
+  /// macOS and Linux hide the independent title bar in side tab bar mode, so
+  /// the header controls live at the top of whichever sidebar surface is
+  /// actually visible (expanded, compact overlay or hover preview).
+  bool get _showSidebarHeader =>
+      (desktopShellIsMacOS || desktopShellIsLinux) &&
+      chrome?.sideTabBar == true;
+
+  Widget _buildSidebarContent() {
+    if (!_showSidebarHeader) return widget.navigation;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const DesktopSidebarHeader(),
+        Expanded(child: widget.navigation),
+      ],
+    );
+  }
+
   bool get _triggerClaimsActive =>
       bookshelfPreviewPointer.value || bookshelfPreviewFocus.value;
 
@@ -510,7 +528,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
                           ),
                         ),
                       ),
-                      child: widget.navigation,
+                      child: _buildSidebarContent(),
                     ),
                   ),
                 ),
@@ -556,7 +574,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
                                   ),
                                 ),
                               ),
-                              child: widget.navigation,
+                              child: _buildSidebarContent(),
                             ),
                           ),
                         ),

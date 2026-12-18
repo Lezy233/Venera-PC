@@ -197,6 +197,70 @@ class _SidebarToggleButton extends StatelessWidget {
   }
 }
 
+/// Top-of-sidebar controls used when the side tab bar hides the independent
+/// title bar on macOS and Linux.
+///
+/// It mirrors the title bar's sidebar switch and history controls while
+/// keeping the window drag regions. On macOS the leading [DragToMoveArea]
+/// keeps the native traffic lights' width reserved; the native visibility
+/// bridge hooks in separately.
+class DesktopSidebarHeader extends StatelessWidget {
+  const DesktopSidebarHeader({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final chrome = DesktopChromeScope.maybeOf(context);
+    if (chrome == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final forward = chrome.workspaceActions?.forward;
+    final isMacOS = desktopShellIsMacOS;
+    return SizedBox(
+      key: const ValueKey('desktop-sidebar-header'),
+      height: AppSizes.titleBarHeight,
+      child: Row(
+        children: [
+          if (isMacOS)
+            const DragToMoveArea(
+              key: ValueKey('sidebar-traffic-lights-slot'),
+              child: SizedBox(
+                height: double.infinity,
+                width: AppSizes.macTrafficLightsWidth,
+              ),
+            )
+          else
+            const SizedBox(width: AppSpacing.sm),
+          if (isMacOS) const SizedBox(width: AppSpacing.md),
+          const DesktopBookshelfToggle(key: ValueKey('sidebar-header-toggle')),
+          IconButton(
+            key: const ValueKey('sidebar-header-back'),
+            tooltip: 'Back'.tl,
+            onPressed: chrome.canGoBack ? chrome.goBack : null,
+            icon: Icon(
+              Icons.arrow_back,
+              color: chrome.canGoBack ? null : scheme.disabledForeground,
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('sidebar-header-forward'),
+            tooltip: 'Go forward'.tl,
+            onPressed: chrome.canForward && forward != null ? forward : null,
+            icon: Icon(
+              Icons.arrow_forward,
+              color: chrome.canForward ? null : scheme.disabledForeground,
+            ),
+          ),
+          const Expanded(
+            child: DragToMoveArea(
+              key: ValueKey('sidebar-drag-area'),
+              child: SizedBox.expand(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Command center shared by live page filters and global search submission.
 class DesktopSearchBox extends StatelessWidget {
   const DesktopSearchBox({super.key});

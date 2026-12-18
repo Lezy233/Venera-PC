@@ -157,10 +157,16 @@ void main() {
       );
       expect(find.text('Home').hitTestable(), findsNothing);
 
-      // Compact overlay keeps the fixed entries and vertical tab list.
+      // Compact overlay keeps the fixed entries and vertical tab list. On
+      // Linux side mode the independent top bar (and its toggle) is hidden,
+      // so open the overlay through the registered chrome toggle.
       tester.view.physicalSize = const Size(600, 900);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Toggle bookshelf'));
+      final chrome = DesktopChromeScope.maybeRead(
+        tester.element(find.byType(DesktopWorkspace)),
+      )!;
+      expect(find.byTooltip('Toggle bookshelf'), findsNothing);
+      chrome.toggleBookshelf();
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('bookshelf-scrim')), findsOneWidget);
       expect(find.byType(VerticalTabList), findsOneWidget);
@@ -175,9 +181,6 @@ void main() {
       // Immersive reading hides both the sidebar and the vertical tab list.
       tester.view.physicalSize = const Size(1400, 900);
       await tester.pumpAndSettle();
-      final chrome = DesktopChromeScope.maybeRead(
-        tester.element(find.byType(DesktopWorkspace)),
-      )!;
       chrome.setReaderActions(
         const DesktopReaderActions(
           openSettings: _noop,
@@ -309,7 +312,7 @@ void main() {
   );
 
   testWidgets(
-    'side mode keeps title bar controls in place and blank area drags or creates tabs',
+    'Windows side mode keeps title bar controls in place and blank area drags or creates tabs',
     (tester) async {
       await pumpWorkspace(tester);
       final host = tester.state<DesktopWorkspaceState>(
@@ -355,6 +358,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls.where((method) => method == 'startDragging'), hasLength(1));
     },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
   testWidgets(

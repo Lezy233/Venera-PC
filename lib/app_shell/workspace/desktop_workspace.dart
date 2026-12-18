@@ -250,6 +250,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
       chrome,
       tab?.presentationRouteRecord == null ? null : local?.readerActions,
     );
+    chrome.setSideTabBar(hasSideTabBar);
     final horizontalTabs = !hasSideTabBar;
     chrome.setWorkspaceTabs(
       visible: horizontalTabs ? chrome.readerActions?.immersive != true : true,
@@ -675,6 +676,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     _chrome?.setRightSidebar(available: false, expanded: false);
     _chrome?.setFavoritesSearchQuery(null);
     _chrome?.setNavigationAvailability(canGoBack: false, canForward: false);
+    _chrome?.setSideTabBar(false);
     _chrome?.setWorkspaceTabs(builder: null, visible: false);
     DesktopChromeScope.setReaderActions(_chrome, null);
     _chrome?.setWorkspaceActions(null);

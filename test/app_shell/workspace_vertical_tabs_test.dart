@@ -1043,7 +1043,10 @@ void main() {
 
     tester.view.physicalSize = const Size(600, 900);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Toggle bookshelf'));
+    // The Linux side-mode shell has no independent top bar toggle; open the
+    // compact overlay through the same chrome toggle it is bound to.
+    expect(find.byTooltip('Toggle bookshelf'), findsNothing);
+    host.chrome.toggleBookshelf();
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('bookshelf-scrim')), findsOneWidget);
