@@ -103,3 +103,24 @@
 ### 局限（第二轮修复后仍待 owner）
 
 - tasks.md §9（9.1–9.4）、§10.6、§11.5 仍待 owner 实机复验（macOS 真机红绿灯与顶栏隐藏、niri 侧边模式观感、拖拽与双指手势手感）。
+
+## 2026-12-18 验收打回修复第三轮（§12）
+
+提交链：`406cfe3`（spec/tasks/design §12）→ `a78cf75`（§12.1–12.2 拖拽放下时序，P 卡）→ `8b6648b`（§12.4 spec）→ `dcbc223`（§12.4 Linux 缩放边，Q 卡 + Alma Dart 补充）→ 本提交（§12.3 回归与交付）。
+
+### 修复内容
+
+- **竖向拖拽放下先重排再收起预览（§12.1–12.2，`a78cf75`）**：根因是 Flutter 3.47.7 `SliverReorderableList._DragInfo` 放下后要等 250ms 返场动画才经 `_dropCompleted` 调 `onReorder`，而 `vertical_tab_list.dart` 在指针 up 时就把 `workspaceTabDragActive` 置 false → `BookshelfWorkspace` 160ms 后隐藏并卸载预览 → `onReorder` 丢失（侧栏收起且顺序没变）。修法：`VerticalTabList` 改为 Stateful，拖拽 hold 直到 `onReorder` 在 try/finally 里执行完毕才释放（无位移点击/取消用 300ms 兜底，晚于放下动画）；新增 `workspaceTabDragReleasePosition`，放下位置与预览面板 `GlobalKey` 矩形比对——在面板内则保持预览，并通过 `GestureBinding` 全局 pointer 路由跟踪后续 hover/move 重新评估（移出后按宽限期收起），面板外按既有规则收起；横向标签行不受影响。新增 3 条真实拖放用例（B 拖到 A 上方换位且预览保持、拖出面板后收起、按下不移不松手不卡住）。
+- **Linux 去窗口边缘缩放（§12.4，`dcbc223` + Q 卡）**：`linux/my_application.cc` 不再创建/挂载 `GtkHeaderBar`（不调 `gtk_window_set_titlebar`），仅 `gtk_window_set_title` + `gtk_window_set_decorated(FALSE)`，消除 GTK CSD 隐形缩放边距（niri 视为 window-initiated resize）；`lib/components/window_frame.dart` 的 Linux `VirtualWindowFrame` 去掉 `DragToResizeArea`（8px 边缘 `windowManager.startResizing`），不再显示缩放光标、不再吞左缘 8px 热区；保留虚拟边框/圆角/内边距，清理未用 `_isFullScreen`。niri-stage 实测：改前右缘 x=764 拖拽 762→898；改后左右缘（含 x=5）拖拽 `window_size` 保持 [762,952]，x=12 命中悬停预览；Linux debug 构建成功。`design-system/desktop-shell` 新增「Linux 窗口不携带客户端装饰缩放边」。
+
+### 门禁（第三轮修复后）
+
+- 全量 `./tool/test.sh`：**6003 通过 / 150 跳过 / 0 失败**（上一轮 6000/150/0；净增 3）。
+- `fvm flutter analyze --fatal-infos --fatal-warnings`：0 项；改动 Dart 文件 `dart format --set-exit-if-changed` 通过。
+- `check_architecture_dependencies.py` / `check_structure_imports.py` / `release_version.py --check`：clean；`git diff --check` 干净；`pubspec.lock` 零差异；`openspec validate vertical-tab-sidebar --strict` 通过。
+
+### 局限（第三轮修复后仍待 owner）
+
+- tasks.md §9、§10.6、§11.5、§12.5 待 owner 实机复验（macOS 红绿灯/去顶栏/拖动；niri 侧边模式观感、拖边不再缩放与左缘 16px 热区、竖向拖拽 B→A 换位后侧栏保持、阅读页双指翻页无导航动画）。
+- niri-stage 无法验证 `Mod`+右键交互缩放（stage 无 binds），但 niri 自身该路径不依赖 CSD margin 或 `DragToResizeArea`。
+- `VirtualWindowFrame` 的圆角/阴影/内边距在 Linux 保留；若 owner 认为 niri 下也是多余装饰，可后续单独裁决。

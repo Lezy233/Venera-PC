@@ -6,6 +6,8 @@
 
 ## 执行顺序（依赖关系）
 
+**2026-12-18 第三轮打回已修（待 owner 复验）**：`vertical-tab-sidebar` §12 完成（`a78cf75`/`dcbc223`）：竖向拖拽 B→A 的预览收起/重排丢失（250ms 放下动画 vs 160ms 隐藏定时竞态，改为 onReorder 后释放 + 按放下位置保持预览）；Linux（niri）窗口边缘鼠标缩放冲突（去 GtkHeaderBar/CSD 缩放边距 + 去 VirtualWindowFrame 的 DragToResizeArea；niri-stage 实测拖边 window_size 保持 [762,952]，左缘悬停命中）。全量 6003 通过 / 150 跳过 / 0 失败，analyze 0，架构/结构/发布校验与 openspec strict 通过；§9、§10.6、§11.5、§12.5 待 owner 实机复验。
+
 **2026-12-18 第二轮打回已修（待 owner 复验）**：`vertical-tab-sidebar` §11 完成（`404de52`/`8ba97e5`）：侧栏左边缘热区 8→16；预览内点击（新建/关闭/切换标签、导航、搜索、设置）不再自动收起，只有指针移出/宽限期/Escape/失效才关闭；竖向标签列表顶部为新建标签按钮、固定入口与标签列表居中、左下角为设置按钮。全量 6000 通过 / 150 跳过 / 0 失败，analyze 0，架构/结构/发布校验与 openspec strict 通过；§9、§10.6、§11.5 待 owner 实机复验。
 
 **2026-12-18 验收打回已修（待 owner 复验）**：`vertical-tab-sidebar` §10 四张修复卡完成（`a7fed8a`/`7e86b12`/`8b8930b`/`9b771fd`）：侧边模式 macOS/Linux 去独立顶栏并把后退/前进/开关收进侧栏顶部（Windows 保留顶栏）、macOS 原生红绿灯随侧栏显隐、拖拽标签期间悬停预览保持不收起、阅读器路由在导航手势起始即退出跟踪不再显示前进后退指示器。全量 5996 通过 / 150 跳过 / 0 失败，analyze 0，架构/结构/发布校验与 openspec strict 通过；§9 与 §10.6 待 owner 实机复验。
