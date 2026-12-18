@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/components/button.dart';
 import 'package:venera_next/components/gesture.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_next/features/favorites/favorite_models.dart';
@@ -1062,6 +1063,86 @@ void main() {
       }
     }
   }
+
+  testWidgets(
+    'selected section header is an inset rounded block without a leading bar',
+    (tester) async {
+      await _prepare(tester);
+      final sections = FavoriteSidebarSections(null);
+      addTearDown(sections.dispose);
+      sections.setExpanded(FavoriteSidebarSection.local, false);
+      await tester.pumpWidget(
+        _host(
+          FavoritesFolderSidebar(
+            selectedFolder: 'A',
+            isNetworkSelected: false,
+            onFolderSelected: (_, _) {},
+            sections: sections,
+            onSectionChanged: (section, expanded) =>
+                sections.setExpanded(section, expanded),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final title = find.text('Local');
+      expect(title, findsOneWidget);
+      final header = find
+          .ancestor(of: title, matching: find.byType(Material))
+          .first;
+      final scheme = Theme.of(tester.element(title)).colorScheme;
+      final material = tester.widget<Material>(header);
+      expect(
+        material.color,
+        scheme.accentContainer.withValues(alpha: AppOpacity.selectedContainer),
+      );
+      // The selected block keeps the `AppRadius.md` value and paints it as a
+      // superellipse (`design-spec.md` §1, §2.2).
+      expect(material.borderRadius, isNull);
+      expect(material.shape, isA<RoundedSuperellipseBorder>());
+      expect(
+        (material.shape! as RoundedSuperellipseBorder).borderRadius,
+        BorderRadius.circular(AppRadius.md),
+      );
+
+      final ink = tester.widget<InkWell>(
+        find.ancestor(of: title, matching: find.byType(InkWell)).first,
+      );
+      expect(
+        ink.hoverColor,
+        scheme.onSurface.withValues(alpha: AppOpacity.hover),
+      );
+      expect(ink.borderRadius, isNull);
+      expect(ink.customBorder, isA<RoundedSuperellipseBorder>());
+      expect(
+        (ink.customBorder! as RoundedSuperellipseBorder).borderRadius,
+        BorderRadius.circular(AppRadius.md),
+      );
+
+      final decorated = find
+          .descendant(of: header, matching: find.byType(DecoratedBox))
+          .first;
+      final box =
+          tester.widget<DecoratedBox>(decorated).decoration as ShapeDecoration;
+      final outline = box.shape as RoundedSuperellipseBorder;
+      expect(outline.borderRadius, BorderRadius.circular(AppRadius.md));
+      expect(
+        outline.side,
+        BorderSide(color: Colors.transparent, width: AppSizes.hairline),
+      );
+
+      // Inset from the sidebar edge instead of a full-width row.
+      final sidebar = tester.getRect(find.byType(FavoritesFolderSidebar));
+      final headerRect = tester.getRect(header);
+      expect(headerRect.left - sidebar.left, AppSpacing.sm);
+
+      // Collapsing/expanding still works through the same header.
+      await tester.tap(title);
+      await tester.pump();
+      expect(sections.expanded(FavoriteSidebarSection.local), isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 class _NetworkSource extends ComicSourceFixture {

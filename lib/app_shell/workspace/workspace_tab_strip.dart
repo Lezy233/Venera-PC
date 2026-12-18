@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
@@ -343,9 +344,9 @@ class _ComicDropTarget extends StatelessWidget {
             bottom: 2,
             child: Container(
               width: 3,
-              decoration: BoxDecoration(
+              decoration: appSurface(
                 color: Theme.of(context).colorScheme.primary,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
+                radius: AppRadius.pill,
               ),
             ),
           ),

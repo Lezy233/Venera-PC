@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:venera_next/design_system/breakpoints.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/translations.dart';
@@ -197,6 +198,105 @@ class _SidebarToggleButton extends StatelessWidget {
   }
 }
 
+/// Sidebar switch plus history controls, shared by the side tab bar's sidebar
+/// header and the floating nav capsule that stands in for it while the
+/// sidebar surface is folded (`design-spec.md` §4, §7.1).
+///
+/// Back and forward stay mounted while unavailable so the row keeps a stable
+/// layout instead of letting the remaining buttons shift.
+class DesktopWorkspaceNavControls extends StatelessWidget {
+  const DesktopWorkspaceNavControls({
+    super.key,
+    this.toggleKey,
+    this.backKey,
+    this.forwardKey,
+  });
+
+  final Key? toggleKey;
+  final Key? backKey;
+  final Key? forwardKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final chrome = DesktopChromeScope.maybeOf(context);
+    if (chrome == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final forward = chrome.workspaceActions?.forward;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DesktopBookshelfToggle(key: toggleKey),
+        IconButton(
+          key: backKey,
+          tooltip: 'Back'.tl,
+          onPressed: chrome.canGoBack ? chrome.goBack : null,
+          icon: Icon(
+            Icons.arrow_back,
+            color: chrome.canGoBack ? null : scheme.disabledForeground,
+          ),
+        ),
+        IconButton(
+          key: forwardKey,
+          tooltip: 'Go forward'.tl,
+          onPressed: chrome.canForward && forward != null ? forward : null,
+          icon: Icon(
+            Icons.arrow_forward,
+            color: chrome.canForward ? null : scheme.disabledForeground,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Floating nav capsule that keeps the sidebar switch and history controls in
+/// the content's top-left corner while the side tab bar hides every sidebar
+/// surface (`design-spec.md` §4, §7.1).
+///
+/// A `contentSurfaceHigh` pill of exactly [AppSizes.floatingNavHeight] with a
+/// 1px `shellBorder` and [AppShadows.floating]. The surrounding workspace
+/// MUST reserve [contentInset] at the top of the content so the capsule never
+/// covers it, and MUST NOT mount this capsule while the sidebar header is on
+/// screen — the two carry the same controls.
+class DesktopFloatingNavCluster extends StatelessWidget {
+  const DesktopFloatingNavCluster({super.key});
+
+  static const ValueKey<String> clusterKey = ValueKey('floating-nav-cluster');
+  static const ValueKey<String> toggleKey = ValueKey('floating-nav-toggle');
+  static const ValueKey<String> backKey = ValueKey('floating-nav-back');
+  static const ValueKey<String> forwardKey = ValueKey('floating-nav-forward');
+
+  /// Top inset the content yields: the capsule plus an `AppSpacing.sm` gap
+  /// above and below it.
+  static const double contentInset =
+      AppSizes.floatingNavHeight + AppSpacing.sm * 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      key: clusterKey,
+      decoration: appSurface(
+        color: scheme.contentSurfaceHigh,
+        radius: AppRadius.pill,
+        side: BorderSide(color: scheme.shellBorder, width: AppSizes.hairline),
+        shadows: AppShadows.floating(scheme),
+      ),
+      child: const SizedBox(
+        height: AppSizes.floatingNavHeight,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+          child: DesktopWorkspaceNavControls(
+            toggleKey: toggleKey,
+            backKey: backKey,
+            forwardKey: forwardKey,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Top-of-sidebar controls used when the side tab bar hides the independent
 /// title bar on macOS and Linux.
 ///
@@ -211,8 +311,6 @@ class DesktopSidebarHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final chrome = DesktopChromeScope.maybeOf(context);
     if (chrome == null) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
-    final forward = chrome.workspaceActions?.forward;
     final isMacOS = desktopShellIsMacOS;
     return SizedBox(
       key: const ValueKey('desktop-sidebar-header'),
@@ -230,24 +328,10 @@ class DesktopSidebarHeader extends StatelessWidget {
           else
             const SizedBox(width: AppSpacing.sm),
           if (isMacOS) const SizedBox(width: AppSpacing.md),
-          const DesktopBookshelfToggle(key: ValueKey('sidebar-header-toggle')),
-          IconButton(
-            key: const ValueKey('sidebar-header-back'),
-            tooltip: 'Back'.tl,
-            onPressed: chrome.canGoBack ? chrome.goBack : null,
-            icon: Icon(
-              Icons.arrow_back,
-              color: chrome.canGoBack ? null : scheme.disabledForeground,
-            ),
-          ),
-          IconButton(
-            key: const ValueKey('sidebar-header-forward'),
-            tooltip: 'Go forward'.tl,
-            onPressed: chrome.canForward && forward != null ? forward : null,
-            icon: Icon(
-              Icons.arrow_forward,
-              color: chrome.canForward ? null : scheme.disabledForeground,
-            ),
+          const DesktopWorkspaceNavControls(
+            toggleKey: ValueKey('sidebar-header-toggle'),
+            backKey: ValueKey('sidebar-header-back'),
+            forwardKey: ValueKey('sidebar-header-forward'),
           ),
           const Expanded(
             child: DragToMoveArea(

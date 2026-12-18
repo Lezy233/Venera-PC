@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/extensions.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
+import 'package:venera_next/components/workspace_page_scope.dart';
 
 import 'effects.dart';
 import 'gesture.dart';
@@ -97,14 +99,20 @@ class _AppbarState extends State<Appbar> {
       child: Row(
         children: [
           const SizedBox(width: 8),
+          // The desktop workspace shell already renders back/forward for its
+          // page area, so the page keeps the slot empty instead of a second
+          // back action. Compact and modal pages still get this one.
+          // See `design-spec.md` §7.1.
           widget.leading ??
-              Tooltip(
-                message: "Back".tl,
-                child: IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: () => Navigator.maybePop(context),
-                ),
-              ),
+              (shellProvidesPageBack(context)
+                  ? const SizedBox.shrink()
+                  : Tooltip(
+                      message: "Back".tl,
+                      child: IconButton(
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () => Navigator.maybePop(context),
+                      ),
+                    )),
           const SizedBox(width: 16),
           Expanded(
             child: DefaultTextStyle(
@@ -126,7 +134,12 @@ class _AppbarState extends State<Appbar> {
         child: content,
       );
     } else {
-      return BlurEffect(blur: _scrolledUnder ? 15 : 0, child: content);
+      return BlurEffect(
+        blur: _scrolledUnder ? 15 : 0,
+        // Full-width app bar surface: no corner to round.
+        borderRadius: BorderRadius.zero,
+        child: content,
+      );
     }
   }
 }
@@ -202,8 +215,11 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
     var body = Row(
       children: [
         const SizedBox(width: 8),
+        // A page inside the desktop workspace shell keeps the slot empty: the
+        // shell's own back/forward is the one back action for the page area.
+        // See `design-spec.md` §7.1.
         leading ??
-            (Navigator.of(context).canPop()
+            (Navigator.of(context).canPop() && !shellProvidesPageBack(context)
                 ? Tooltip(
                     message: "Back".tl,
                     child: IconButton(
@@ -230,10 +246,12 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
       return SizedBox.expand(
         child: BlurEffect(
           blur: 15,
+          // Follow the bar's own corner (`radius` defaults to a square bar).
+          borderRadius: BorderRadius.circular(radius),
           child: Material(
             color: context.colorScheme.surface.toOpacity(0.86),
             elevation: 0,
-            borderRadius: BorderRadius.circular(radius),
+            shape: appSuperellipse(radius: radius),
             child: body,
           ),
         ),
@@ -243,7 +261,7 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
         child: Material(
           color: context.colorScheme.surface,
           elevation: shrinkOffset == 0 ? 0 : 2,
-          borderRadius: BorderRadius.circular(radius),
+          shape: appSuperellipse(radius: radius),
           child: body,
         ),
       );
@@ -527,7 +545,7 @@ class _AppTabBarState extends State<AppTabBar> {
   Widget buildTab(int i) {
     return ClickInkWell(
       onTap: () => onTabClicked(i),
-      borderRadius: BorderRadius.circular(tabRadius),
+      customBorder: appSuperellipse(radius: tabRadius),
       child: KeyedSubtree(
         key: keys[i],
         child: Padding(
@@ -662,12 +680,10 @@ class _IndicatorPainter extends CustomPainter {
     final Rect toRect = indicatorRect(size, to);
     _currentRect = Rect.lerp(fromRect, toRect, (value - from).abs());
     final Paint paint = Paint()..color = color;
-    final RRect rrect = RRect.fromRectAndCorners(
-      _currentRect!,
-      topLeft: Radius.circular(radius),
-      topRight: Radius.circular(radius),
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
     );
-    canvas.drawRRect(rrect, paint);
+    shape.paintInterior(canvas, _currentRect!, paint);
   }
 
   @override
@@ -909,7 +925,9 @@ class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
       child: Row(
         children: [
           const SizedBox(width: 8),
-          const BackButton(),
+          // A page inside the desktop workspace shell keeps the slot empty:
+          // the shell owns page back/forward (`design-spec.md` §7.1).
+          if (!shellProvidesPageBack(context)) const BackButton(),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1000,7 +1018,9 @@ class _SearchBarState extends State<AppSearchBar>
       child: Row(
         children: [
           const SizedBox(width: 8),
-          const BackButton(),
+          // A page inside the desktop workspace shell keeps the slot empty:
+          // the shell owns page back/forward (`design-spec.md` §7.1).
+          if (!shellProvidesPageBack(context)) const BackButton(),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1058,7 +1078,7 @@ class TabActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClickInkWell(
       onTap: onPressed,
-      borderRadius: BorderRadius.circular(8),
+      customBorder: appSuperellipse(radius: 8),
       child: Container(
         height: _kTabHeight,
         padding: const EdgeInsets.symmetric(horizontal: 12),

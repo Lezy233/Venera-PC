@@ -11,6 +11,7 @@ import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
 import 'package:venera_next/components/bookshelf_preview.dart';
 import 'package:venera_next/components/bookshelf_workspace.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
+import 'package:venera_next/components/desktop_top_bar.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/favorites/favorites_manager.dart';
@@ -31,6 +32,10 @@ const _previewKey = ValueKey('bookshelf-hover-preview');
 const _toggleKey = ValueKey('sidebar-header-toggle');
 const _backKey = ValueKey('sidebar-header-back');
 const _forwardKey = ValueKey('sidebar-header-forward');
+const _floatingClusterKey = DesktopFloatingNavCluster.clusterKey;
+const _floatingToggleKey = DesktopFloatingNavCluster.toggleKey;
+const _floatingBackKey = DesktopFloatingNavCluster.backKey;
+const _floatingForwardKey = DesktopFloatingNavCluster.forwardKey;
 
 void main() {
   App.dataPath = App.cachePath = Directory.systemTemp.path;
@@ -229,8 +234,8 @@ void main() {
     );
 
     testWidgets(
-      '${platform.name} side mode hides header controls when collapsed and '
-      'shows them with the edge hover preview',
+      '${platform.name} side mode keeps the collapsed controls in the '
+      'floating capsule and moves them into the sidebar header on preview',
       (tester) async {
         expect(debugDefaultTargetPlatformOverride, platform);
         await pumpSideWorkspace(
@@ -242,9 +247,16 @@ void main() {
         expect(find.byKey(_topBarKey), findsNothing);
         expect(find.byKey(_headerKey), findsNothing);
         expect(find.byType(VerticalTabList), findsNothing);
-        expect(find.byTooltip('Toggle bookshelf'), findsNothing);
-        expect(find.byTooltip('Back'), findsNothing);
-        expect(find.byTooltip('Go forward'), findsNothing);
+        // Folded side tab bar: the switch and history controls stay reachable
+        // in the floating capsule at the content's top-left corner
+        // (`design-spec.md` §4), never in the hidden sidebar header.
+        expect(find.byKey(_floatingClusterKey), findsOneWidget);
+        expect(find.byKey(_floatingToggleKey), findsOneWidget);
+        expect(find.byKey(_floatingBackKey), findsOneWidget);
+        expect(find.byKey(_floatingForwardKey), findsOneWidget);
+        expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
+        expect(find.byTooltip('Back'), findsOneWidget);
+        expect(find.byTooltip('Go forward'), findsOneWidget);
 
         final hotZone = find.byKey(const ValueKey('bookshelf-edge-hot-zone'));
         expect(hotZone, findsOneWidget);
@@ -261,6 +273,12 @@ void main() {
 
         final preview = find.byKey(_previewKey);
         expect(preview, findsOneWidget);
+        // The preview owns the controls now, so the capsule steps aside
+        // instead of duplicating them.
+        expect(find.byKey(_floatingClusterKey), findsNothing);
+        expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
+        expect(find.byTooltip('Back'), findsOneWidget);
+        expect(find.byTooltip('Go forward'), findsOneWidget);
         final previewHeader = find.descendant(
           of: preview,
           matching: find.byKey(_headerKey),
@@ -302,7 +320,11 @@ void main() {
         await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
         expect(preview, findsNothing);
         expect(find.byKey(_headerKey), findsNothing);
-        expect(find.byTooltip('Toggle bookshelf'), findsNothing);
+        // Closed preview hands the controls back to the floating capsule.
+        expect(find.byKey(_floatingClusterKey), findsOneWidget);
+        expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
+        expect(find.byTooltip('Back'), findsOneWidget);
+        expect(find.byTooltip('Go forward'), findsOneWidget);
         expect(find.byKey(_topBarKey), findsNothing);
         expect(tester.takeException(), isNull);
       },

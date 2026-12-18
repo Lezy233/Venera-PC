@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/app_shell/workspace/vertical_tab_list.dart';
 import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
 import 'package:venera_next/components/workspace_comic_drag.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
 
@@ -273,7 +274,7 @@ void main() {
   });
 
   testWidgets(
-    'new tab sits at the top before fixed entries and settings at bottom left',
+    'fixed entries sit at the top and settings at bottom left without a new tab row',
     (tester) async {
       final settingsCalls = <String>[];
       final record = await pumpList(
@@ -283,23 +284,21 @@ void main() {
         onOpenSettings: () => settingsCalls.add('settings'),
       );
       final listRect = tester.getRect(find.byType(VerticalTabList));
-      final newButton = find.byKey(const ValueKey('vertical-tab-new'));
       final settingsButton = find.byKey(
         const ValueKey('vertical-tab-settings'),
       );
-      expect(newButton, findsOneWidget);
+      expect(find.byKey(const ValueKey('vertical-tab-new')), findsNothing);
+      expect(find.byTooltip('New tab'), findsNothing);
       expect(settingsButton, findsOneWidget);
-      expect(find.byTooltip('New tab'), findsOneWidget);
       expect(find.byTooltip('Settings'), findsOneWidget);
 
-      final newRect = tester.getRect(newButton);
       final firstEntry = tester.getRect(
         find.byKey(const ValueKey('vertical-tab-entry-search')),
       );
       final firstTab = tester.getRect(tabFor(record, 0));
       final settingsRect = tester.getRect(settingsButton);
-      expect(newRect.top, greaterThanOrEqualTo(listRect.top));
-      expect(newRect.bottom, lessThanOrEqualTo(firstEntry.top));
+      expect(firstEntry.top, greaterThanOrEqualTo(listRect.top));
+      expect(firstEntry.top - listRect.top, lessThanOrEqualTo(16));
       expect(firstEntry.bottom, lessThanOrEqualTo(firstTab.top));
       expect(firstTab.bottom, lessThanOrEqualTo(settingsRect.top));
 
@@ -324,15 +323,15 @@ void main() {
   );
 
   testWidgets(
-    'new tab and settings buttons are keyboard focusable and activate with Enter',
+    'fixed entry and settings buttons are keyboard focusable and activate with Enter',
     (tester) async {
-      var newTabs = 0;
+      final opened = <WorkspaceRouteRecord>[];
       var settings = 0;
       await pumpList(
         tester,
         titles: const ['One'],
         activeTitle: 'One',
-        onNewTab: () => newTabs++,
+        onOpenBackground: opened.add,
         onOpenSettings: () => settings++,
       );
 
@@ -350,24 +349,25 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      final newButton = find.byKey(const ValueKey('vertical-tab-new'));
+      final favoritesEntry = find.byKey(
+        const ValueKey('vertical-tab-entry-favorites'),
+      );
       final settingsButton = find.byKey(
         const ValueKey('vertical-tab-settings'),
       );
 
-      await activateWithEnter(newButton);
-      expect(newTabs, 1);
+      await activateWithEnter(favoritesEntry);
+      expect(opened, hasLength(1));
+      expect(opened.single.kind, WorkspacePageKind.favorites);
       expect(settings, 0);
 
       await activateWithEnter(settingsButton);
-      expect(newTabs, 1);
+      expect(opened, hasLength(1));
       expect(settings, 1);
     },
   );
 
-  testWidgets('new tab button, blank double tap and tab double tap semantics', (
-    tester,
-  ) async {
+  testWidgets('blank double tap and tab double tap semantics', (tester) async {
     final newTabs = <String>[];
     var activated = 0;
     final record = await pumpList(
@@ -377,9 +377,6 @@ void main() {
       onNewTab: () => newTabs.add('new'),
       onActivate: (_) => activated++,
     );
-    await tester.tap(find.text('New tab'));
-    await tester.pumpAndSettle();
-    expect(newTabs, hasLength(1));
 
     // Blank space under the two tabs, above the bottom settings button.
     final lastTab = tester.getRect(tabFor(record, 1));
@@ -393,13 +390,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.tapAt(blank);
     await tester.pumpAndSettle();
-    expect(newTabs, hasLength(2));
+    expect(newTabs, hasLength(1));
 
     await tester.tap(tabFor(record, 0));
     await tester.pump(const Duration(milliseconds: 50));
     await tester.tap(tabFor(record, 0));
     await tester.pumpAndSettle();
-    expect(newTabs, hasLength(2));
+    expect(newTabs, hasLength(1));
     expect(activated, greaterThanOrEqualTo(1));
   });
 
@@ -478,6 +475,121 @@ void main() {
       expect(opened, hasLength(1));
       expect(received!.arguments['id'], 'comic-1');
       expect(receivedActivateNow, isFalse);
+    },
+  );
+
+  testWidgets('active tab is an inset rounded block without row dividers', (
+    tester,
+  ) async {
+    final record = await pumpList(
+      tester,
+      titles: const ['One', 'Two'],
+      activeTitle: 'Two',
+    );
+    final listRect = tester.getRect(find.byType(VerticalTabList));
+    final row = tabFor(record, 1);
+    final scheme = Theme.of(tester.element(row)).colorScheme;
+    final materialFinder = find.descendant(
+      of: row,
+      matching: find.byType(Material),
+    );
+    final block = tester.getRect(materialFinder.first);
+    expect(block.left - listRect.left, AppSpacing.sm);
+    expect(listRect.right - block.right, AppSpacing.sm);
+    expect(tester.getRect(row).height, AppSizes.workspaceTabHeight);
+
+    final material = tester.widget<Material>(materialFinder.first);
+    expect(
+      material.color,
+      scheme.accentContainer.withValues(alpha: AppOpacity.selectedContainer),
+    );
+    // Superellipse corners (`design-spec.md` §1, §2.2), radius unchanged.
+    expect(material.shape, appSuperellipse(radius: AppRadius.md));
+
+    // Inactive rows keep the card surface instead of a full-width fill.
+    final inactive = tester.widget<Material>(
+      find
+          .descendant(of: tabFor(record, 0), matching: find.byType(Material))
+          .first,
+    );
+    expect(inactive.color, Colors.transparent);
+
+    // The row paints no straight bottom divider: only the rounded focus
+    // outline (transparent while unfocused) belongs to the block.
+    final decoration =
+        tester
+                .widget<DecoratedBox>(
+                  find
+                      .descendant(of: row, matching: find.byType(DecoratedBox))
+                      .first,
+                )
+                .decoration
+            as ShapeDecoration;
+    expect(decoration.shape, isA<RoundedSuperellipseBorder>());
+    expect(
+      (decoration.shape as RoundedSuperellipseBorder).borderRadius,
+      BorderRadius.circular(AppRadius.md),
+    );
+    expect(
+      (decoration.shape as RoundedSuperellipseBorder).side,
+      BorderSide(color: Colors.transparent, width: AppSizes.hairline),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'inactive tab hovers with AppOpacity.hover and focus shows an accent outline',
+    (tester) async {
+      final record = await pumpList(
+        tester,
+        titles: const ['One', 'Two'],
+        activeTitle: 'Two',
+      );
+      final row = tabFor(record, 0);
+      final scheme = Theme.of(tester.element(row)).colorScheme;
+      Finder material() =>
+          find.descendant(of: row, matching: find.byType(Material)).first;
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(600, 700));
+      await tester.pump();
+      await mouse.moveTo(tester.getCenter(row));
+      await tester.pump();
+      expect(
+        tester.widget<Material>(material()).color,
+        Color.alphaBlend(
+          scheme.onSurface.withValues(alpha: AppOpacity.hover),
+          Colors.transparent,
+        ),
+      );
+
+      await mouse.moveTo(const Offset(600, 700));
+      await tester.pump();
+      expect(tester.widget<Material>(material()).color, Colors.transparent);
+
+      final decorated = find
+          .descendant(of: row, matching: find.byType(DecoratedBox))
+          .first;
+      tester
+          .widget<InkWell>(
+            find.descendant(of: row, matching: find.byType(InkWell)).first,
+          )
+          .focusNode!
+          .requestFocus();
+      await tester.pump();
+      await tester.pump();
+      final box =
+          tester.widget<DecoratedBox>(decorated).decoration as ShapeDecoration;
+      expect(
+        (box.shape as RoundedSuperellipseBorder).side,
+        BorderSide(color: scheme.accent, width: AppSizes.hairline),
+      );
+      expect(
+        (box.shape as RoundedSuperellipseBorder).borderRadius,
+        BorderRadius.circular(AppRadius.md),
+      );
+      expect(tester.takeException(), isNull);
     },
   );
 }

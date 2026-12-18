@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/navigation_admission.dart';
@@ -915,9 +916,9 @@ class _VirtualWindowFrameState extends State<VirtualWindowFrame>
   Widget _buildVirtualWindowFrame(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(_isMaximized ? 0 : AppRadius.md),
-        boxShadow: _isMaximized
+      decoration: appSurface(
+        radius: _isMaximized ? 0 : AppRadius.md,
+        shadows: _isMaximized
             ? null
             : AppShadows.floating(scheme, focused: _isFocused),
       ),

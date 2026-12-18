@@ -8,6 +8,7 @@ import 'package:venera_next/components/layout.dart';
 import 'package:venera_next/components/message.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
 import 'package:venera_next/components/settings_save_state.dart';
+import 'package:venera_next/components/workspace_page_scope.dart';
 import 'package:venera_next/components/window_selection_task.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/comic_source/comic_source_api.dart';
@@ -227,13 +228,19 @@ class _ComicReorderPageState extends SettingsSaveState<_ComicReorderPage> {
       Scaffold(
         appBar: Appbar(
           title: Text("Reorder".tl),
-          leading: Tooltip(
-            message: 'Back'.tl,
-            child: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: _leave,
-            ),
-          ),
+          // The editor is pushed into the active workspace tab, where the
+          // shell's back/forward already leaves it; a popup-hosted favorites
+          // page pushes it into the popup's own navigator and keeps this
+          // button. See `design-spec.md` §7.1.
+          leading: shellProvidesPageBack(context)
+              ? const SizedBox.shrink()
+              : Tooltip(
+                  message: 'Back'.tl,
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: _leave,
+                  ),
+                ),
           actions: [
             settingsSaveStatus,
             Tooltip(
@@ -266,6 +273,10 @@ class _ComicReorderPageState extends SettingsSaveState<_ComicReorderPage> {
               ? const Duration(milliseconds: 100)
               : const Duration(milliseconds: 500),
           onReorder: _reorder,
+          // `ReorderableBuilder.dragChildBoxDecoration` is typed
+          // `BoxDecoration?` by the package, so this one drag proxy keeps the
+          // circular radius (`design-spec.md` §1 cannot be expressed here
+          // without changing what the package paints).
           dragChildBoxDecoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             color: lightenColor(

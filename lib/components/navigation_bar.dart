@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_next/design_system/breakpoints.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/app_page_route.dart';
@@ -501,15 +502,15 @@ class _SideNaviWidget extends StatelessWidget {
       message: entry.label,
       waitDuration: AppMotion.tooltipWait,
       child: ClickInkWell(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        customBorder: appSuperellipse(radius: AppRadius.md),
         onTap: onTap,
         child: AnimatedContainer(
           duration: AppMotion.fast,
           width: AppSizes.navItemSize,
           height: AppSizes.navItemSize,
-          decoration: BoxDecoration(
+          decoration: appSurface(
             color: enabled ? colorScheme.accentContainer : null,
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            radius: AppRadius.md,
           ),
           child: Center(
             child: Icon(
@@ -536,7 +537,7 @@ class _PaneActionWidget extends StatelessWidget {
       waitDuration: AppMotion.tooltipWait,
       child: ClickInkWell(
         onTap: entry.onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        customBorder: appSuperellipse(radius: AppRadius.md),
         child: SizedBox(
           width: AppSizes.navItemSize,
           height: AppSizes.navItemSize,
@@ -629,8 +630,8 @@ class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
       child: Container(
         width: AppSizes.navBottomIndicatorWidth,
         height: AppSizes.navBottomIndicatorHeight,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
+        decoration: appSurface(
+          radius: AppRadius.pill,
           color: isHovering
               ? colorScheme.shellSurfaceHover
               : Colors.transparent,
@@ -641,8 +642,8 @@ class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
                 AppSizes.navBottomIndicatorMinWidth +
                 value * AppSizes.navBottomIndicatorMinWidth,
             height: AppSizes.navBottomIndicatorHeight,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.pill),
+            decoration: appSurface(
+              radius: AppRadius.pill,
               color: value != 0
                   ? colorScheme.secondaryContainer
                   : Colors.transparent,

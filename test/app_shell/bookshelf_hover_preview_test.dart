@@ -372,6 +372,11 @@ void main() {
       expect(shell.preview, findsNothing);
       expect(appdata.implicitData['bookshelfExpanded'], isTrue);
       expect(shell.implicitFile.existsSync(), isTrue);
+      // `design-spec.md` §2.3: pinning the sidebar is an `AppMotion.emphasized`
+      // transition, so the workspace offset lands after it instead of on the
+      // tap frame.
+      expect(shell.contentLeft, collapsedLeft);
+      await tester.pump(AppMotion.emphasized);
       expect(shell.contentLeft, greaterThan(collapsedLeft));
 
       // Pinned: the left edge no longer produces a floating preview.
