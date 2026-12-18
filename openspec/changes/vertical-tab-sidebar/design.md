@@ -103,3 +103,10 @@
 - Flutter 3.47.7 `SliverReorderableList` 的 `_DragInfo._proxyAnimation` 反向动画 250ms，`_dropCompleted()` 才调 `onReorder`。
 - 现状 `workspaceTabDragActive=false` 写在 `vertical_tab_list.dart` 的 Listener `onPointerUp/onPointerCancel`（指针一松就写）→ `BookshelfWorkspace._handleTabDragActiveChanged` 调 `_syncPreviewFromTriggers` → `_schedulePreviewHide` 160ms 定时 → 预览卸载 → 列表 dispose → `onReorder` 永远不执行。这同时解释了「松手时侧栏收起 + 标签没换位」。
 - 修法：`VerticalTabList` 改为拖拽中保持 active，`onReorder` 执行完才清；无位移点击/取消走兜底释放定时（>250ms）。释放时记录放下指针全局坐标，`BookshelfWorkspace` 判断是否落在预览矩形内：在则保持预览（并监听后续指针移动/悬停，移出再收），不在则按既有宽限期收起。
+
+### I. Linux GTK CSD 缩放边与 niri 冲突
+
+- 现象：niri 下拖窗口左右边缘能改窗口宽高（niri-stage 实测：窗口宽 762，指针在 x=764 起拖 → 898），且左边缘被缩放边占掉，影响侧栏悬停热区。
+- 根因：`linux/my_application.cc` 在 Wayland 上 `use_header_bar=TRUE` 调 `gtk_window_set_titlebar(GtkHeaderBar)`，GTK 据此创建 CSD 阴影/隐形缩放边（窗口 geometry 外的 margins）；niri FAQ 说明这类 margins 属于 window-initiated resize，会被识别为拖边缩放（`prefer-no-csd` 只会让客户端省掉 CSD，GTK 此处仍创建了 header bar）。
+- 修法：去掉 GtkHeaderBar 创建与 `gtk_window_set_titlebar`，仅 `gtk_window_set_title(window, window_title)` + `gtk_window_set_decorated(window, FALSE)`；应用外壳完全由 Flutter `WindowFrame` 绘制。niri 自带的 Mod+右键交互缩放仍可用（走 niri resize_edges_under + ResizeGrab），不依赖 CSD margins。
+- 验证：niri-stage 启动 debug 构建，拖左右边缘断言 `niri msg --json windows` 的 `window_size` 不变；左边缘 hover 显示预览。

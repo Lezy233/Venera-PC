@@ -19,3 +19,24 @@
 
 - **WHEN** 用户在 macOS 或 Linux 上把标签栏位置设为侧边
 - **THEN** 独立顶栏隐藏，侧边栏顶部承载后退、前进与侧栏开关，且没有页面另造窗口级框架
+
+## ADDED Requirements
+
+### Requirement: Linux 窗口不携带客户端装饰缩放边
+
+Linux 桌面外壳 MUST NOT 挂载 GTK 标题栏或客户端装饰（CSD）缩放边距：窗口 MUST 以自绘 Flutter 外壳呈现无边框内容，GTK 层 MUST 使用 `gtk_window_set_title` 而非 `gtk_window_set_titlebar`/GtkHeaderBar，并保持 `gtk_window_set_decorated(window, FALSE)`。在 niri 等支持 window-initiated resize 的合成器下，拖拽窗口左右边缘 MUST NOT 改变窗口宽高；左边缘的侧栏悬停热区 MUST 完整落在应用内容上（不被缩放边占据）。窗口标题、窗口按钮与拖动区 MUST 保持既有行为；niri 自身 `Mod`+右键拖动的交互缩放不受影响。
+
+#### Scenario: niri 拖窗口边缘不缩放
+
+- **WHEN** 用户在 niri 下把指针移到窗口左/右边缘并按下拖动
+- **THEN** 窗口宽高不变，不出现窗口缩放；指针事件仍按内容区处理
+
+#### Scenario: 左边缘热区命中
+
+- **WHEN** 侧栏收起且指针移到窗口左边缘 16px 热区内
+- **THEN** 悬停预览按既有延迟显示，不被 GTK CSD 缩放边拦截
+
+#### Scenario: 窗口标题与按钮不回退
+
+- **WHEN** Linux 窗口显示在任务栏/切换器中或使用右上角窗口按钮
+- **THEN** 窗口标题与最小化/最大化/关闭按钮行为与改动前一致
