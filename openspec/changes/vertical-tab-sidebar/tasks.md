@@ -70,7 +70,7 @@
 
 - [ ] 10.1 侧边标签模式的平台顶栏适配：macOS 与 Linux 在标签栏位置=侧边时不再渲染独立可见顶栏（内容从窗口顶部开始）；侧边栏顶部承载后退、前进、侧边栏开关，侧栏折叠且无悬停预览时一并隐藏；Windows 保持现有顶栏；顶部标签栏模式不变。验收点：按平台分支的 widget 测试（`debugDefaultTargetPlatformOverride`）。
 - [ ] 10.2 macOS 红绿灯随侧栏显隐：侧边模式下侧边栏顶部为原生红绿灯预留占位与拖窗区；通过原生 MethodChannel + Swift 在侧栏隐藏时隐藏标准窗口按钮，展开或悬停预览出现时恢复显示；切回顶部标签栏恢复；侧栏顶部保留拖窗区。验收点：Swift 与 Dart 调用覆盖单元测试；macOS 真机验证列 10.6。
-- [ ] 10.3 拖拽标签期间保持悬停预览：把 `workspaceTabDragActive` 接入预览隐藏判定（拖拽进行中禁止收起；拖拽结束后按指针位置恢复宽限期规则）；补回归测试。
+- [x] 10.3 拖拽标签期间保持悬停预览：把 `workspaceTabDragActive` 接入预览隐藏判定（拖拽进行中禁止收起；拖拽结束后按指针位置恢复宽限期规则）；补回归测试。备注（2026-12-18）：`workspaceTabDragActive` 定义迁至 `foundation/workspace_tab_drag.dart`（`workspace_tab_strip.dart` 继续导出同名全局 notifier，已登记 `dependency_baseline.json` 的 `ui_files`）以避开 `components -> app_shell` 受限导入；`BookshelfWorkspace` 在 `initState`/`dispose` 订阅/退订，拖拽中取消隐藏计时器且 `_schedulePreviewHide` 与计时器回调均跳过，拖拽结束为 false 后按 `_syncPreviewFromTriggers` 重走指针/触发区宽限期规则；`bookshelf_hover_preview_test.dart` 新增 3 例：拖拽中移出面板不收起且松手在外按宽限期收起、松手仍在面板内保持、dispose 后 notifier 变更无异常。
 - [ ] 10.4 阅读器路由不参与导航手势跟踪：`TrackpadSwipeDetector._start`（及更新）在 `isReaderRoute()` 为真时不跟踪、不显示指示器/动画；补阅读页 pan-zoom 无导航指示器且不打断翻页的回归测试。
 - [ ] 10.5 回归与门禁：受影响测试全绿、全量 `./tool/test.sh` 0 失败、analyze 0、format、架构/结构/发布校验、openspec strict 通过；更新 delivery.md（修复说明与提交）。
 - [ ] 10.6 owner 复验（macOS + niri）：按 9.1–9.4 与打回四条逐条复验。

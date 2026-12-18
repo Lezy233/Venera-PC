@@ -8,6 +8,7 @@ import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/foundation/translations.dart';
+import 'package:venera_next/foundation/workspace_tab_drag.dart';
 import 'desktop_chrome.dart';
 import 'desktop_top_bar.dart';
 import 'bookshelf_preview.dart';
@@ -70,6 +71,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     registerBookshelfPreviewDismissRequest(_handleDismissPreviewRequest);
     bookshelfPreviewPointer.addListener(_syncPreviewFromTriggers);
     bookshelfPreviewFocus.addListener(_syncPreviewFromTriggers);
+    workspaceTabDragActive.addListener(_handleTabDragActiveChanged);
   }
 
   void _syncToggleFocus() {
@@ -170,13 +172,29 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   }
 
   void _schedulePreviewHide() {
+    if (workspaceTabDragActive.value) return;
     if (!_previewVisible || _previewHideTimer != null) return;
     _previewHideTimer = Timer(AppMotion.fast, () {
       _previewHideTimer = null;
       if (!mounted) return;
+      if (workspaceTabDragActive.value) return;
       if (_triggerClaimsActive || _pointerOnPreview || _focusInPreview) return;
       _hidePreviewNow();
     });
+  }
+
+  /// Keeps the preview open for the whole tab drag (the pointer may leave the
+  /// panel while reordering) and re-evaluates the existing grace-period rules
+  /// once the drag ends.
+  void _handleTabDragActiveChanged() {
+    if (!mounted) return;
+    if (workspaceTabDragActive.value) {
+      _previewHideTimer?.cancel();
+      _previewHideTimer = null;
+      return;
+    }
+    if (!_previewVisible) return;
+    _syncPreviewFromTriggers();
   }
 
   /// Escape closes the preview and hands focus back to the switch.
@@ -320,6 +338,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     toolbarToggleFocus.removeListener(_syncToggleFocus);
     bookshelfPreviewPointer.removeListener(_syncPreviewFromTriggers);
     bookshelfPreviewFocus.removeListener(_syncPreviewFromTriggers);
+    workspaceTabDragActive.removeListener(_handleTabDragActiveChanged);
     clearBookshelfPreviewClaims(this);
     toolbarToggleFocus.dispose();
     chrome?.setBookshelf();

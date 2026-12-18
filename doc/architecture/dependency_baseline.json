@@ -698,6 +698,7 @@
     "foundation/global_state.dart",
     "foundation/navigation_admission.dart",
     "foundation/trackpad_swipe.dart",
+    "foundation/workspace_tab_drag.dart",
     "foundation/widget_utils.dart",
     "main.dart",
     "routing/app_links.dart",

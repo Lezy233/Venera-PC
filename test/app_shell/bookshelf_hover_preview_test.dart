@@ -10,6 +10,7 @@ import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/components/navigation_bar.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/design_system/tokens.dart';
+import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/appdata.dart';
 
@@ -67,6 +68,7 @@ class _Environment {
       (_) async => false,
     );
     resetBookshelfPreview();
+    workspaceTabDragActive.value = false;
     return environment;
   }
 
@@ -78,6 +80,7 @@ class _Environment {
   Future<void> dispose({DesktopChromeController? chrome}) async {
     await tester.pumpWidget(const SizedBox());
     resetBookshelfPreview();
+    workspaceTabDragActive.value = false;
     chrome?.dispose();
     appdata.implicitData = previousImplicit;
     appdata.settings['language'] = previousLanguage;
@@ -571,6 +574,86 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'hover preview stays open during a tab drag and closes after the grace '
+    'period when released outside the panel',
+    (tester) async {
+      final shell = await _pumpShell(tester, expanded: false);
+      final mouse = await _mouse(tester);
+      await mouse.moveTo(_edgeHotZonePoint(tester));
+      await tester.pump(AppMotion.fast);
+      expect(shell.preview, findsOneWidget);
+      await mouse.moveTo(tester.getCenter(shell.preview));
+      await tester.pump();
+      expect(shell.preview, findsOneWidget);
+
+      // Drag starts in the panel; the pointer leaves the panel and the edge
+      // hot zone, but the preview must stay visible for the whole drag.
+      workspaceTabDragActive.value = true;
+      await tester.pump();
+      await mouse.moveTo(const Offset(1200, 700));
+      await tester.pump();
+      expect(shell.preview, findsOneWidget);
+      await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      expect(shell.preview, findsOneWidget);
+
+      // Releasing outside starts the usual grace period, then hides.
+      workspaceTabDragActive.value = false;
+      await tester.pump();
+      expect(shell.preview, findsOneWidget);
+      await tester.pump(AppMotion.fast);
+      expect(shell.preview, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'hover preview stays open when a tab drag ends with the pointer still in '
+    'the panel',
+    (tester) async {
+      final shell = await _pumpShell(tester, expanded: false);
+      final mouse = await _mouse(tester);
+      await mouse.moveTo(_edgeHotZonePoint(tester));
+      await tester.pump(AppMotion.fast);
+      expect(shell.preview, findsOneWidget);
+      await mouse.moveTo(tester.getCenter(shell.preview));
+      await tester.pump();
+
+      workspaceTabDragActive.value = true;
+      await tester.pump();
+      await mouse.moveTo(const Offset(1200, 700));
+      await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      expect(shell.preview, findsOneWidget);
+
+      // Back inside the panel before releasing: the preview stays open past
+      // the grace period.
+      await mouse.moveTo(tester.getCenter(shell.preview));
+      await tester.pump();
+      workspaceTabDragActive.value = false;
+      await tester.pump();
+      await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      expect(shell.preview, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('the preview ignores tab drag changes after it is disposed', (
+    tester,
+  ) async {
+    final shell = await _pumpShell(tester, expanded: false);
+    final mouse = await _mouse(tester);
+    await mouse.moveTo(_edgeHotZonePoint(tester));
+    await tester.pump(AppMotion.fast);
+    expect(shell.preview, findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    workspaceTabDragActive.value = true;
+    await tester.pump();
+    workspaceTabDragActive.value = false;
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'the edge hot zone does not intercept clicks or scrolling on the content',
