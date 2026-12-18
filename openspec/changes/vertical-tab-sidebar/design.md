@@ -55,3 +55,26 @@
 - 架构：新增 lib 文件需登记 `doc/architecture/dependency_baseline.json` 的 `ui_files` / `business_files`；若新增组件从 `features` 引用，按现有边界规则不得越过 allowlist（竖向列表位于 `app_shell`，不要反向 import `features/`）。
 - 文案：`Tab bar position`、`Top`、`Side` 等新 key 走 `.tl`，补 zh_CN/zh_TW。
 - 测试：新增 `test/app_shell/workspace_vertical_tabs_test.dart`（固定入口、竖向重排、切换保持现场）与 `test/app_shell/bookshelf_edge_hover_test.dart`（边缘热区、开关不触发）；改既有断言者逐条在 tasks 里列明。
+
+## 补充（2026-12-18 验收打回）
+
+### A. Linux 与 macOS 侧边模式隐藏顶栏
+
+- niri 不提供服务端装饰（SSD），无法依赖合成器画标题栏；因此侧边标签栏模式下 Linux 与 macOS 一样隐藏自绘的窗口顶栏（`WindowFrame` 不再预留 36px 顶部，也不绘制顶栏），内容从 y=0 开始。
+- 侧边栏顶部承载：后退、前进、侧边栏开关；markdown 拖窗区。macOS 额外为原生红绿灯预留顶部占位（横向沿用 `macTrafficLightsWidth`，纵向按 `titleBarHeight` 内边距），红绿灯天然落在侧边栏顶部区域。
+- Windows 保留现有顶栏（自定义窗口按钮 + 拖窗区），因为其窗口按钮与拖动依赖自绘顶栏。
+- 控件显隐与侧栏状态绑定：`expanded` 或悬停预览可见时显示；折叠且无预览时隐藏（与 10.2 红绿灯显隐同源）。
+
+### B. macOS 原生红绿灯显隐
+
+- 新增原生通道（建议并入 MainFlutterWindow 的 `FlutterMethodChannel`，方法名 `setTrafficLightsVisible(bool)`）：Swift 侧对 `standardWindowButton(.closeButton/.miniaturizeButton/.zoomButton)` 设 `isHidden`。
+- Dart 侧在 macOS 侧边模式下监听「侧栏可见（expanded 或预览可见）」，变化时调用；切回顶部标签栏时调用可见=true。
+- 注意：红绿灯隐藏后窗口关闭/最小化仍可通过 ⌘W/⌘Q/菜单；窗口拖动仍靠 `windowManager.startDragging()`（`isMovable = false` 保持）。
+
+### C. 拖拽标签期间预览保持
+
+- `BookshelfWorkspace` 监听 `workspaceTabDragActive`（`workspace_tab_strip.dart` 的全局 notifier）；拖拽进行中取消/不执行隐藏计时器（`_schedulePreviewHide` 与隐藏回调都检查），拖拽结束（false）后重新按 `_pointerOnPreview`/`_triggerClaimsActive` 走宽限期规则。
+
+### D. 阅读器排除导航手势
+
+- `TrackpadSwipeDetector._start` 改为 `_tracking = widget.enabled() && !widget.isReaderRoute()`；`_update` 再次防御（路由可能在手势中切到 reader）；这样阅读页内不会显示方向指示器/动画，也不会进入 `_evaluate`。`_evaluate` 保留 `isReaderRoute()` 兜底。
