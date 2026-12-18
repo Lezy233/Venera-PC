@@ -53,6 +53,7 @@ import 'package:venera_next/foundation/navigation_admission.dart';
 import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/foundation/comic_type.dart';
 import 'package:venera_next/design_system/breakpoints.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/opencc.dart';
@@ -2266,7 +2267,7 @@ class _LocalFavoritesFilterDialogState
     final authorOptions = _options(widget.availableAuthors, authors);
     final tagOptions = _options(widget.availableTags, tags);
     Widget tabBar = Material(
-      borderRadius: BorderRadius.circular(8),
+      shape: appSuperellipse(radius: 8),
       child: AppTabBar(
         key: PageStorageKey(optionTypes),
         tabs: optionTypes.map((e) => Tab(text: e.tl, key: Key(e))).toList(),

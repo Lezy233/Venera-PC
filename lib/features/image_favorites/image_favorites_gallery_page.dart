@@ -5,6 +5,7 @@ import 'package:venera_next/components/gesture.dart';
 import 'package:venera_next/components/image.dart';
 import 'package:venera_next/foundation/log.dart';
 import 'package:venera_next/components/scroll.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/history/history.dart';
 import 'package:venera_next/features/image_favorites/image_favorites_photo_view.dart';
 import 'package:venera_next/features/reader/reader.dart';
@@ -247,16 +248,16 @@ class _ImageFavoritesGalleryPageState extends State<ImageFavoritesGalleryPage> {
             goPhotoView(image);
           }
         },
-        borderRadius: BorderRadius.circular(8),
+        customBorder: appSuperellipse(radius: 8),
         child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: isSelected
-                ? Border.all(
+          decoration: appSurface(
+            radius: 8,
+            side: isSelected
+                ? BorderSide(
                     color: Theme.of(context).colorScheme.primary,
                     width: 2,
                   )
-                : null,
+                : BorderSide.none,
             color: isSelected
                 ? Theme.of(context).colorScheme.primaryContainer
                 : null,
@@ -265,8 +266,8 @@ class _ImageFavoritesGalleryPageState extends State<ImageFavoritesGalleryPage> {
             fit: StackFit.expand,
             children: [
               Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
+                decoration: appSurface(
+                  radius: 8,
                   color: Theme.of(context).colorScheme.secondaryContainer,
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -308,10 +309,12 @@ class _ImageFavoritesGalleryPageState extends State<ImageFavoritesGalleryPage> {
                 right: 0,
                 bottom: 0,
                 child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: const BorderRadius.only(
-                      bottomLeft: Radius.circular(8),
-                      bottomRight: Radius.circular(8),
+                  decoration: ShapeDecoration(
+                    shape: appSuperellipseFrom(
+                      const BorderRadius.only(
+                        bottomLeft: Radius.circular(8),
+                        bottomRight: Radius.circular(8),
+                      ),
                     ),
                     color: Theme.of(context).colorScheme.surface.toOpacity(0.7),
                   ),

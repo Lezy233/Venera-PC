@@ -4,6 +4,7 @@ import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
 import 'information_text.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 
 /// Presentation for progress and actions. The content owner supplies commands.
@@ -107,11 +108,11 @@ class ReaderBottomBar extends StatelessWidget {
                       Container(
                         height: 24,
                         padding: const EdgeInsets.fromLTRB(6, 2, 6, 0),
-                        decoration: BoxDecoration(
+                        decoration: appSurface(
                           color: Theme.of(
                             context,
                           ).colorScheme.tertiaryContainer,
-                          borderRadius: BorderRadius.circular(8),
+                          radius: 8,
                         ),
                         child: Center(child: Text(label)),
                       ).paddingLeft(16),

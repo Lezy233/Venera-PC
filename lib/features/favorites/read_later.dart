@@ -3,6 +3,7 @@ import 'favorite_models.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/menu.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/comic_details/comic_details.dart';
 import 'package:venera_next/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_next/foundation/appdata.dart';
@@ -70,12 +71,12 @@ class ReadLaterSummary extends StatelessWidget {
         return SliverToBoxAdapter(
           child: Container(
             margin: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              border: Border.all(
+            decoration: appSurface(
+              radius: 8,
+              side: BorderSide(
                 color: Theme.of(context).colorScheme.outlineVariant,
                 width: 0.6,
               ),
-              borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,

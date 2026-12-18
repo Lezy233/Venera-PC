@@ -8,6 +8,7 @@ import 'package:venera_next/foundation/app_data_operations.dart';
 import 'package:venera_next/foundation/log.dart';
 import 'package:shimmer_animation/shimmer_animation.dart';
 import 'package:venera_next/components/appbar.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/comic_source/comic_source_api.dart';
 import 'package:venera_next/features/favorites/favorites.dart';
 import 'package:venera_next/foundation/res.dart';
@@ -316,9 +317,9 @@ class _NetworkSectionState extends State<NetworkFavoriteSection> {
                     widthFactor: _skeletonWidths[index],
                     alignment: Alignment.centerLeft,
                     child: Container(
-                      decoration: BoxDecoration(
+                      decoration: appSurface(
                         color: context.colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(4),
+                        radius: 4,
                       ),
                     ),
                   ),
@@ -326,9 +327,9 @@ class _NetworkSectionState extends State<NetworkFavoriteSection> {
                 trailing: Container(
                   height: 28,
                   width: 60 + (index * 2),
-                  decoration: BoxDecoration(
+                  decoration: appSurface(
                     color: context.colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(12),
+                    radius: 12,
                   ),
                 ),
               );
@@ -389,9 +390,9 @@ class _NetworkSectionState extends State<NetworkFavoriteSection> {
                     horizontal: 8,
                     vertical: 4,
                   ),
-                  decoration: BoxDecoration(
+                  decoration: appSurface(
                     color: context.colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(12),
+                    radius: 12,
                   ),
                   child: Text("Added".tl, style: ts.s12),
                 ),
@@ -449,9 +450,9 @@ class _NetworkSectionState extends State<NetworkFavoriteSection> {
                       horizontal: 8,
                       vertical: 4,
                     ),
-                    decoration: BoxDecoration(
+                    decoration: appSurface(
                       color: context.colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
+                      radius: 12,
                     ),
                     child: Text("Added".tl, style: ts.s12),
                   ),
@@ -587,9 +588,9 @@ class _LocalSectionState extends State<_LocalSection> {
                       horizontal: 8,
                       vertical: 4,
                     ),
-                    decoration: BoxDecoration(
+                    decoration: appSurface(
                       color: context.colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
+                      radius: 12,
                     ),
                     child: Text("Added".tl, style: ts.s12),
                   ),
@@ -665,13 +666,13 @@ class _HoverButtonState extends State<_HoverButton> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
+          decoration: appSurface(
             color: widget.enabled
                 ? (widget.isFavorite
                       ? (isHovered ? removeHoverColor : removeColor)
                       : (isHovered ? addHoverColor : addColor))
                 : context.colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(12),
+            radius: 12,
           ),
           child: Text(
             widget.isFavorite ? "Remove".tl : "Add".tl,

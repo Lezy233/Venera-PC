@@ -8,6 +8,7 @@ import 'package:venera_next/components/loading.dart';
 import 'package:venera_next/components/rich_comment_content.dart';
 import 'package:venera_next/components/scroll.dart';
 import 'package:venera_next/components/side_bar.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/foundation/application_preferences.dart';
@@ -255,7 +256,7 @@ class _CommentsPageState extends State<CommentsPage> {
       ),
       child: Material(
         color: context.colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(24),
+        shape: appSuperellipse(radius: 24),
         child: Row(
           children: [
             Expanded(
@@ -383,8 +384,8 @@ class _CommentTileState extends State<_CommentTile> {
               width: 36,
               height: 36,
               clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
+              decoration: appSurface(
+                radius: 18,
                 color: Theme.of(context).colorScheme.secondaryContainer,
               ),
               child: widget.comment.avatar == null
@@ -441,15 +442,15 @@ class _CommentTileState extends State<_CommentTile> {
   Widget buildReply() {
     return Container(
       margin: const EdgeInsets.only(left: 8),
-      decoration: BoxDecoration(
-        border: Border.all(
+      decoration: appSurface(
+        radius: 16,
+        side: BorderSide(
           color: Theme.of(context).colorScheme.outlineVariant,
           width: 0.6,
         ),
-        borderRadius: BorderRadius.circular(16),
       ),
       child: ClickInkWell(
-        borderRadius: BorderRadius.circular(16),
+        customBorder: appSuperellipse(radius: 16),
         onTap: () {
           showSideBar(
             context,
@@ -482,15 +483,15 @@ class _CommentTileState extends State<_CommentTile> {
   Widget buildLike() {
     return Container(
       margin: const EdgeInsets.only(left: 8),
-      decoration: BoxDecoration(
-        border: Border.all(
+      decoration: appSurface(
+        radius: 16,
+        side: BorderSide(
           color: Theme.of(context).colorScheme.outlineVariant,
           width: 0.6,
         ),
-        borderRadius: BorderRadius.circular(16),
       ),
       child: ClickInkWell(
-        borderRadius: BorderRadius.circular(16),
+        customBorder: appSuperellipse(radius: 16),
         onTap: () async {
           if (isLiking) return;
           setState(() {
@@ -607,9 +608,9 @@ class _CommentTileState extends State<_CommentTile> {
 
     return Container(
       margin: const EdgeInsets.only(left: 8),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
+      decoration: appSurface(
+        radius: 16,
+        side: BorderSide(
           color: Theme.of(context).colorScheme.outlineVariant,
           width: 0.6,
         ),

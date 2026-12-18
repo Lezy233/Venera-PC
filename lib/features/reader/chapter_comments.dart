@@ -5,6 +5,7 @@ import 'package:venera_next/components/image.dart';
 import 'package:venera_next/components/loading.dart';
 import 'package:venera_next/components/rich_comment_content.dart';
 import 'package:venera_next/components/scroll.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/comic_source/comic_source_api.dart'
     show Comment;
 import 'package:venera_next/foundation/appdata.dart';
@@ -379,7 +380,7 @@ class _ChapterCommentsViewState extends State<_ChapterCommentsView> {
         padding: const EdgeInsets.all(8),
         child: Material(
           color: context.colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(24),
+          shape: appSuperellipse(radius: 24),
           child: Padding(
             padding: const EdgeInsets.only(left: 16, right: 4),
             child: Row(

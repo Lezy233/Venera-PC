@@ -255,6 +255,8 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView>
     return Material(
       color: context.colorScheme.surface.toOpacity(0.72),
       child: BlurEffect(
+        // Full-width bar inside the viewer chrome: no corner to round.
+        borderRadius: BorderRadius.zero,
         child: Container(
           decoration: BoxDecoration(
             border: Border(

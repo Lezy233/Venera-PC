@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/translations.dart';
 
@@ -59,10 +60,10 @@ class _SelectImageOverlayContent extends StatelessWidget {
             width: 232,
             constraints: const BoxConstraints(minHeight: 42),
             padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(
+            decoration: appSurface(
               color: context.colorScheme.surface,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: context.colorScheme.outlineVariant),
+              radius: 8,
+              side: BorderSide(color: context.colorScheme.outlineVariant),
             ),
             child: Row(
               children: [

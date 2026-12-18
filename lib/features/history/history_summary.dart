@@ -2,6 +2,7 @@ import 'package:venera_next/features/history/history_api.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/gesture.dart';
 import 'package:venera_next/components/summary_header.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/comic_details/comic_details.dart';
 import 'package:venera_next/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_next/foundation/context.dart';
@@ -91,15 +92,15 @@ class _HistorySummaryState extends State<HistorySummary> {
     return SliverToBoxAdapter(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(
+        decoration: appSurface(
+          radius: 8,
+          side: BorderSide(
             color: Theme.of(context).colorScheme.outlineVariant,
             width: 0.6,
           ),
-          borderRadius: BorderRadius.circular(8),
         ),
         child: ClickInkWell(
-          borderRadius: BorderRadius.circular(8),
+          customBorder: appSuperellipse(radius: 8),
           onTap: () {
             context.to(() => HistoryPage(manager: widget.manager));
           },

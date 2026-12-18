@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/input_dialog.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/translations.dart';
 
@@ -143,7 +144,7 @@ class _AuthorManagementDialogState extends State<_AuthorManagementDialog> {
     final height = math.min(560.0, MediaQuery.sizeOf(context).height - 96);
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: appSuperellipse(radius: 8),
       child: SizedBox(
         width: 440,
         height: height,

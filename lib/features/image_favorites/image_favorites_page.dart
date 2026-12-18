@@ -13,6 +13,7 @@ import 'package:venera_next/features/image_favorites/type.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/design_system/breakpoints.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/extensions.dart';
 import 'package:venera_next/foundation/log.dart';
@@ -481,7 +482,7 @@ class _ImageFavoritesDialogState extends State<_ImageFavoritesDialog> {
   Widget build(BuildContext context) {
     final selectedRange = _selectedTimeRange;
     Widget tabBar = Material(
-      borderRadius: BorderRadius.circular(8),
+      shape: appSuperellipse(radius: 8),
       child: AppTabBar(
         key: PageStorageKey(optionTypes),
         tabs: optionTypes.map((e) => Tab(text: e.tl, key: Key(e))).toList(),

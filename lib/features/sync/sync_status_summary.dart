@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 import 'package:venera_next/components/gesture.dart';
 import 'package:venera_next/components/message.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
@@ -30,9 +31,9 @@ class SyncStatusSummary extends StatelessWidget {
       child = SliverToBoxAdapter(
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          decoration: BoxDecoration(
-            border: Border.all(color: Theme.of(context).colorScheme.primary),
-            borderRadius: BorderRadius.circular(8),
+          decoration: appSurface(
+            radius: 8,
+            side: BorderSide(color: Theme.of(context).colorScheme.primary),
           ),
           child: ListTile(
             leading: const Icon(Icons.sync),
@@ -48,11 +49,11 @@ class SyncStatusSummary extends StatelessWidget {
       child = SliverToBoxAdapter(
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          decoration: BoxDecoration(
-            border: Border.all(
+          decoration: appSurface(
+            radius: 8,
+            side: BorderSide(
               color: Theme.of(context).colorScheme.outlineVariant,
             ),
-            borderRadius: BorderRadius.circular(8),
           ),
           child: ListTile(
             leading: const Icon(Icons.sync),
@@ -63,7 +64,7 @@ class SyncStatusSummary extends StatelessWidget {
               children: [
                 if (syncStatus.lastError != null)
                   ClickInkWell(
-                    borderRadius: BorderRadius.circular(16),
+                    customBorder: appSuperellipse(radius: 16),
                     onTap: () {
                       showDialogMessage(
                         context,
@@ -76,9 +77,9 @@ class SyncStatusSummary extends StatelessWidget {
                         horizontal: 8,
                         vertical: 4,
                       ),
-                      decoration: BoxDecoration(
+                      decoration: appSurface(
                         color: context.colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(16),
+                        radius: 16,
                       ),
                       child: Row(
                         children: [

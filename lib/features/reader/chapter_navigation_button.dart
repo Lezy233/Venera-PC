@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'chapter_navigation.dart';
 
@@ -37,14 +38,12 @@ class _ReaderChapterNavigationButtonState
               dimension: 58,
               child: Material(
                 color: colors.primaryContainer,
-                borderRadius: BorderRadius.circular(16),
+                shape: appSuperellipse(radius: 16),
                 elevation: visible ? 2 : 0,
                 child: IconButton(
                   style: IconButton.styleFrom(
                     minimumSize: const Size.square(58),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
+                    shape: appSuperellipse(radius: 16),
                     foregroundColor: colors.onPrimaryContainer,
                   ),
                   tooltip:

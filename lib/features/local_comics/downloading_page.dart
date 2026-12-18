@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:venera_next/components/button.dart';
 import 'package:venera_next/components/menu.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/image_provider/cached_image.dart';
 import 'package:venera_next/features/local_comics/download_task.dart';
@@ -187,8 +188,8 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile> {
           Container(
             width: 82,
             height: double.infinity,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
+            decoration: appSurface(
+              radius: 8,
               color: context.colorScheme.primaryContainer,
             ),
             clipBehavior: Clip.antiAlias,

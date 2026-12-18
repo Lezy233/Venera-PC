@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:venera_next/components/gesture.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/reader/image_downloads.dart';
 import 'package:venera_next/foundation/image_work.dart';
 import 'package:venera_next/features/reader/image_position.dart';
@@ -861,10 +862,10 @@ class ContinuousModeState extends State<ReaderContinuousView>
       padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
       child: Center(
         child: DecoratedBox(
-          decoration: BoxDecoration(
+          decoration: appSurface(
             color: context.colorScheme.surfaceContainerHighest.toOpacity(0.72),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
+            radius: 999,
+            side: BorderSide(
               color: context.colorScheme.outlineVariant.toOpacity(0.7),
             ),
           ),

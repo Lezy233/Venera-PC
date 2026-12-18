@@ -7,6 +7,7 @@ import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/gesture.dart';
 import 'package:venera_next/components/layout.dart';
 import 'package:venera_next/components/settings_save_state.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/comic_source/comic_source_api.dart';
 import 'package:venera_next/features/history/history_api.dart';
 import 'package:venera_next/foundation/appdata.dart';
@@ -217,10 +218,10 @@ class _NormalComicChaptersState extends State<_NormalComicChapters>
                   padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
                   child: Material(
                     color: context.colorScheme.surfaceContainer,
-                    borderRadius: BorderRadius.circular(16),
+                    shape: appSuperellipse(radius: 16),
                     child: ClickInkWell(
                       onTap: () => widget.readChapter(i + 1),
-                      borderRadius: BorderRadius.circular(16),
+                      customBorder: appSuperellipse(radius: 16),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Center(
@@ -456,10 +457,10 @@ class _GroupedComicChaptersState extends State<_GroupedComicChapters>
                   padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
                   child: Material(
                     color: context.colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(12),
+                    shape: appSuperellipse(radius: 12),
                     child: ClickInkWell(
                       onTap: () => widget.readChapter(chapterIndex + 1),
-                      borderRadius: BorderRadius.circular(12),
+                      customBorder: appSuperellipse(radius: 12),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Center(
