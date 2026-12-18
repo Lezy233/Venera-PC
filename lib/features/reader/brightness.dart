@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:venera_next/components/gesture.dart';
+import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/translations.dart';
+import 'package:venera_next/foundation/widget_utils.dart';
 
 import 'brightness_policy.dart';
 
@@ -100,12 +104,14 @@ class ReaderBrightnessControl extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SwitchListTile(
-          contentPadding: compact ? EdgeInsets.zero : null,
-          title: Text('Night dimming'.tl),
-          value: enabled,
-          onChanged: onEnabledChanged,
-        ),
+        compact
+            ? SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Night dimming'.tl),
+                value: enabled,
+                onChanged: onEnabledChanged,
+              )
+            : _NightDimmingRow(enabled: enabled, onChanged: onEnabledChanged),
         AnimatedSize(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
@@ -143,6 +149,69 @@ class ReaderBrightnessControl extends StatelessWidget {
   }
 }
 
+/// The night-dimming switch of a settings row. `design-spec.md` §7.2: a
+/// composite settings row keeps the control-column geometry of every other
+/// settings row, so the switch hugs the same trailing edge as the [Switch]es
+/// above and below it instead of the `SwitchListTile` inset. The tokens are
+/// used directly; the settings feature is not imported back into the reader.
+class _NightDimmingRow extends StatelessWidget {
+  const _NightDimmingRow({required this.enabled, required this.onChanged});
+
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final control = Switch(value: enabled, onChanged: onChanged);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stacked = constraints.maxWidth < AppSizes.settingsRowStackWidth;
+        final row = ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppSizes.settingsRowMinHeight,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.sm,
+            ),
+            child: stacked
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Night dimming'.tl, style: ts.s14),
+                      const SizedBox(height: AppSpacing.sm),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: control,
+                      ),
+                    ],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: Text('Night dimming'.tl, style: ts.s14)),
+                      const SizedBox(width: AppSpacing.lg),
+                      SizedBox(
+                        width: AppSizes.settingsControlColumnWidth,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: control,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        );
+        // Whole-row toggle like a `SwitchSetting` row. The switch keeps its
+        // own tap, so a click on it never toggles twice.
+        return ClickInkWell(onTap: () => onChanged(!enabled), child: row);
+      },
+    );
+  }
+}
+
 /// Compact settings panel; persistence and preference scope belong to its host.
 class ReaderBrightnessPanel extends StatelessWidget {
   const ReaderBrightnessPanel({
@@ -171,7 +240,7 @@ class ReaderBrightnessPanel extends StatelessWidget {
     return Material(
       elevation: 8,
       color: Theme.of(context).colorScheme.surface,
-      borderRadius: BorderRadius.circular(8),
+      shape: appSuperellipse(radius: 8),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
         width: panelWidth,

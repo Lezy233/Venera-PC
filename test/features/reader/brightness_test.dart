@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/reader/brightness.dart';
 import 'package:venera_next/features/reader/brightness_policy.dart';
+import 'package:venera_next/features/settings/setting_components.dart';
 
 void main() {
   group('reader brightness', () {
@@ -87,6 +89,82 @@ void main() {
     slider.onChangeEnd!(70);
     expect(brightnessValue, 75);
     expect(brightnessEndValue, 70);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('night dimming switch keeps the settings control column edge', (
+    tester,
+  ) async {
+    const width = 800.0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ReaderBrightnessControl(
+                    enabled: true,
+                    brightness: 50,
+                    onEnabledChanged: (_) {},
+                    onBrightnessChanged: (_) {},
+                  ),
+                  SettingRow(
+                    title: 'Neighbour row',
+                    control: Switch(value: false, onChanged: (_) {}),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final dimming = find.descendant(
+      of: find.byType(ReaderBrightnessControl),
+      matching: find.byType(Switch),
+    );
+    final neighbour = find.descendant(
+      of: find.byType(SettingRow),
+      matching: find.byType(Switch),
+    );
+    expect(dimming, findsOneWidget);
+    expect(neighbour, findsOneWidget);
+    // Same trailing edge as the neighbouring row's switch, which is the
+    // trailing edge of the shared control column (`design-spec.md` §7.2).
+    expect(tester.getRect(dimming).right, width - AppSpacing.lg);
+    expect(tester.getRect(dimming).right, tester.getRect(neighbour).right);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('night dimming toggles once from the row and once from the row '
+      'switch', (tester) async {
+    final changes = <bool>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 800,
+            child: ReaderBrightnessControl(
+              enabled: false,
+              brightness: 50,
+              onEnabledChanged: changes.add,
+              onBrightnessChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    // Whole-row tap, like a `SwitchSetting` row.
+    await tester.tap(find.text('Night dimming'));
+    expect(changes, [true]);
+    // The switch keeps its own tap and never toggles twice through the row.
+    await tester.tap(find.byType(Switch));
+    expect(changes, [true, true]);
     expect(tester.takeException(), isNull);
   });
 }
