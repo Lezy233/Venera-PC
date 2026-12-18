@@ -1,17 +1,21 @@
 # Venera-PC 设计契约（design-spec）
 
-- 版本：v0.3（2026-11-19）
+- 版本：v0.6（2026-12-19：全局圆角改超椭圆（continuous corners）；设置开关统一控件列对齐；方案管理行单行对齐；快捷键设置单行高密度布局）
 - 状态：生效中。本文件是 Venera-PC 全部 UI 的唯一设计契约。
 - 代码 token：`lib/design_system/tokens.dart`、`lib/design_system/breakpoints.dart`
 - 维护规则：任何 UI 相关 change 的 proposal/design MUST 引用本文件对应章节；实现与本文件冲突时 MUST 先更新本文件再实现。代码中确有理由偏离契约的个案 MUST 登记到文末「例外清单」，否则视为违规。
 
 ## 1. 方向与意象
 
-**现代极简（modern-minimal）**：中性底、排版主导、层级靠字重与留白、锐利网格、克制的强调色。参考气质：Linear / Vercel / Notion，而不是 VSCode 的深色 tech-editor。
+**现代极简（modern-minimal）**：中性底、排版主导、层级靠字重与留白、克制圆角与强调色。参考气质：Linear / Vercel / Notion，而不是 VSCode 的深色 tech-editor。
+
+- 圆角是默认而非例外（2026-12-18 owner 确认放弃「锐利网格」）：控件默认 `AppRadius.md`（8），面板/卡片 `AppRadius.lg`（12），紧凑标签 `AppRadius.sm`（4）。共享组件的默认圆角 MUST 为 `AppRadius.md` 或其派生值，不得以 `BorderRadius.zero` 作为默认。
+- 圆角形状是**超椭圆（continuous corners）**（2026-12-19 owner 确认）：所有可见圆角容器/按钮/菜单/面板/选中块 MUST 通过 `RoundedSuperellipseBorder`（`lib/design_system/shapes.dart` 的辅助）表达，不得继续用 `RoundedRectangleBorder` 或 `BoxDecoration(borderRadius:)` 绘制圆弧圆角；`AppRadius.*` 数值不变，只换形状。
 
 **UX1 桌面结构（2026-11-07 owner 确认，2026-11-19 澄清）**：采用 A「书架型」——可收起的左侧导航 + 右侧工作区；以多标签和临时预览替代分屏。`explorations/ux1-directions` 的 A 草稿是布局、信息层级、控件组合与顶栏行数基线；生产实现使用本契约的 token、语义色、Material Icons 和真实业务内容，不逐像素照搬草稿的配色、封面、图标或 Web CSS 数值。侧栏、搜索、详情与阅读器共享本契约，不建立另一套视觉语言。
 
-- 内容区与桌面壳层使用统一的浅色/深色语义语言；外壳与内容之间只用 1px 分隔线建立层级，不靠深色色块、渐变或重阴影。
+- 内容区与桌面壳层使用统一的浅色/深色语义语言；常规外壳与内容之间用 1px 分隔线建立层级，不靠深色色块、渐变或重阴影。**侧栏是唯一例外**：桌面侧栏为悬浮面板——整体内嵌留白（`AppSpacing.sm`）、圆角 `AppRadius.lg`、1px `shellBorder`、`contentSurfaceRaised` 底色，可加 `AppShadows.floating` 轻阴影，与内容区形成清楚分界（2026-12-19 owner 确认参考 Zen 侧栏）。
+- 侧栏/列表的悬停态与选中态使用**内嵌圆角块**（水平 `AppSpacing.sm` 外边距、`AppRadius.md` 圆角、hover 为 `AppOpacity.hover` 叠加、选中为 `accentContainer`），不得用贴满整行的直角色块或整条左侧色条表达选中（2026-12-19 owner 确认）。
 - 动态取色保留，但只作为**唯一强调色来源**：按钮、选中态、进度、焦点描边。大面积底色保持中性。
 - **阅读器不设主题例外**：阅读器 chrome 跟随应用当前主题（浅色/深色），与全 App 一致；「画廊 / 暗室」的反差不作为设计目标。（2026-10-20 owner 修订：取消原沉浸深色例外。）
 - UX1 起浅色与深色内容区都通过 `ColorScheme` 语义角色适配，不新增硬编码深色；不再把深色内容区推迟为独立视觉方向。
@@ -59,6 +63,10 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | `AppMotion.slow` | 350ms | 大面积过渡 |
 | `AppMotion.tooltipWait` | 600ms | tooltip 延迟 |
 
+- 侧栏/导航形态的收起与展开 MUST 有过渡（时长 `AppMotion.emphasized`，250ms，曲线 easeOutCubic）；拖拽 resize 必须跟手，不加动画。
+- 桌面指针交互 MUST NOT 播放 Material 触屏涟漪：`ThemeData.splashFactory` 为 `NoSplash.splashFactory`；按下/hover 反馈用 `AppOpacity.hover`（0.08）/`AppOpacity.pressed`（0.12）叠加或明确的底色切换。
+- 系统或「减少动画」设置生效时，上述过渡时长归零。
+
 ### 2.4 阴影
 
 | Token | 用途 |
@@ -98,6 +106,7 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | `disabledForeground` | `onSurface` @ 38% | 禁用态图标/文字 |
 | `contentSurface` | `surface` | 内容区底色 |
 | `contentSurfaceRaised` | `surfaceContainerLow` | 内容区轻量浮起容器 |
+| `contentSurfaceHigh` | `surfaceContainerHigh` | 折叠侧栏悬浮导航胶囊底色 |
 | `contentBorder` | `outlineVariant` | 内容区分隔线 |
 | `accent` | `primary` | 强调色：选中、焦点、链接、主按钮 |
 | `accentContainer` | `primaryContainer` | 选中底色 |
@@ -131,8 +140,9 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | `AppSizes.settingsSidebarWidth` | 280 | 设置双栏左栏宽度 |
 | `AppSizes.settingsCategoryHeight` | 46 | 设置分类行高 |
 | `AppSizes.settingsHeaderHeight` | 56 | 设置左栏标题区高度 |
-| `AppSizes.settingsSelectedIndicatorWidth` | 2 | 设置分类选中左侧边条宽度 |
+| `AppSizes.settingsSelectedIndicatorWidth` | 2 | 已废弃（侧栏选中改圆角块，无左侧色条）；保留常量待清理 |
 | `AppSizes.authIconSize` | 36 | 认证页图标 |
+| `AppSizes.floatingNavHeight` | 36 | 折叠侧栏悬浮导航胶囊高度 |
 
 ## 3. 断点
 
@@ -151,11 +161,13 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 
 ## 4. 容器策略
 
-- 壳层：桌面 A 工作区采用合并的单行工作区顶栏 + 内容区。窗口控制／菜单、macOS 交通灯、侧栏开关、历史与多标签按草稿组合在同一工作区行，需要出现在工作区顶栏的搜索也归入该行；不得在其上再叠加独立标题栏。移动形态沿用顶栏（48）。桌面 medium/expanded 使用可收起书架侧栏 + 右侧工作区；侧栏与内容以 1px `shellBorder` 分隔，侧栏不参与内容滚动。compact 桌面侧栏手动打开时覆盖内容，Escape 或点击外部关闭；临时覆盖不得改写宽窗口侧栏偏好。
-- 设置页：medium/expanded 使用 280px 分类栏 + 1px 分隔线 + 自适应内容区；左栏选中项用「底色 + 2px 左侧边条」，禁止尾随箭头等移动端装饰。compact 使用单栏 push 导航。
+- 壳层：桌面 A 工作区采用合并的单行工作区顶栏 + 内容区。窗口控制／菜单、macOS 交通灯、侧栏开关、历史与多标签按草稿组合在同一工作区行，需要出现在工作区顶栏的搜索也归入该行；不得在其上再叠加独立标题栏。移动形态沿用顶栏（48）。桌面 medium/expanded 使用可收起书架侧栏 + 右侧工作区；侧栏是悬浮面板（内嵌 `AppSpacing.sm`、圆角 `AppRadius.lg`、1px `shellBorder`、`contentSurfaceRaised`、可选 `AppShadows.floating`），不参与内容滚动。compact 桌面侧栏手动打开时覆盖内容，Escape 或点击外部关闭；临时覆盖不得改写宽窗口侧栏偏好。
+- 纵向标签侧栏（`side` 标签栏形态）：固定入口行（搜索/主页/收藏/发现/分类）置顶，不设独立「新建标签」行（每次点击固定入口即新建根页面标签）；普通标签行使用内嵌圆角块（左右 `AppSpacing.sm` 留白、`AppRadius.md`），删除贴边直角整行色块与行间直角分割线。折叠或覆盖层关闭时，侧栏开关／后退／前进以悬浮胶囊按钮组留在内容区左上角（`AppSizes.floatingNavHeight` = 36，`AppRadius.pill`、`contentSurfaceHigh`、1px `shellBorder`、`AppShadows.floating`），内容区顶部 MUST 让出等高留白（`floatingNavHeight + 2×AppSpacing.sm` = 52）避免遮挡；侧栏展开或预览可见时按钮回到侧栏头部，不得同时出现两份。
+- 设置页：medium/expanded 使用 280px 分类栏 + 1px 分隔线 + 自适应内容区；左栏分类项为内嵌圆角块（水平 `AppSpacing.sm` 外边距、`AppRadius.md`、`accentContainer` 选中、hover 叠加），禁止整行直角色块、左侧 2px 边条与尾随箭头。compact 使用单栏 push 导航。
+- 菜单/下拉浮层：锚定菜单 MUST 使用与页面可区分的浮起表面——圆角 `AppRadius.lg`、1px `contentBorder`、`contentSurfaceRaised` 底色、`AppShadows.floating` 轻阴影，选项高亮用内嵌圆角块；不得用与页面同色、无边框、整行直角的菜单。设置行内的下拉（`Select`）与「当前方案」选择器共用同一规则。搜索页/搜索结果等页面级搜索栏不得在桌面壳层内再渲染返回按钮（见 §7.1 返回按钮去重）。
 - 列表/详情：漫画列表、详情与阅读通过每标签独立内容栈和临时预览关联；不以并排分屏作为对照方式。不做「卡片套卡片」，分组用留白与 1px 分隔线。
 - 页面内边距：标准 `AppSpacing.lg`（16）；设置类内容区块之间 `AppSpacing.xl`（24）；列表项密集区可用 `AppSpacing.sm`（8）。
-- 浮层/弹窗：宽屏优先就地展开（in-place），窄屏才用居中弹窗；浮层圆角 `AppRadius.lg`，阴影仅在真正浮起时使用。
+- 浮层/弹窗：宽屏优先就地展开（in-place），窄屏才用居中弹窗；浮层圆角 `AppRadius.lg`，阴影仅在真正浮起时使用。例外：设置第三层及更深的内容（2026-12-18 决定）不进入页面导航，一律使用居中浮动面板——宽屏面板宽 ≤ 640、高 ≤ 窗口 80%，窄屏全屏；面板带标题区与关闭按钮、Esc 关闭，面板内部允许自身再导航（面板内返回不相关应用壳层）；面板内内容同样受限宽与滚动规则约束。
 - 阅读器：普通阅读保留合并的工作区标签行；工具隐藏时顶部只有这一行，工具展开时才在其下追加一行阅读器工具，不得再叠加独立标题栏形成第三行。沉浸阅读隐藏工作区标签行及非必要工作区 chrome。两者都跟随应用当前主题（不设深色例外），阅读页面本身不使用书架容器策略。
 
 ## 5. 图标系统
@@ -196,21 +208,33 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 - 合并工作区顶栏：底色 `shellSurface`，底部 1px `shellBorder`；左侧菜单（Windows/Linux）或 macOS 交通灯留白，交通灯右侧提供侧栏开关；右侧为窗口按钮。工作区命令中心、历史与标签和这些窗口控件属于同一行，不横跨书架侧栏，也不另起独立标题栏。
 - 命令中心：宽度 320、高度 26，填充 `shellSurfaceHover`，1px `shellBorder`，圆角 `AppRadius.md`，提示色 `shellForegroundMuted`，聚焦描边 `accent`。仅在 expanded（≥1200）显示；提示语随上下文变化（全局搜索 / 搜索收藏 / 搜索章节）。
 - 侧栏开关：普通工作区与普通阅读均可见；不可用时禁用（`disabledForeground`）并用 tooltip 说明原因，不允许 `SizedBox.shrink` 消失。沉浸阅读按 §7.4 隐藏。窄窗口侧栏覆盖内容，Escape 或点击外部关闭，恢复宽度后还原用户偏好。
-- 设置分类选中态：底色 + 左侧 2px 边条；桌面端无尾随箭头。
+- 设置分类选中态：内嵌圆角块（水平 `AppSpacing.sm` 外边距、`AppRadius.md`、`accentContainer` 底色，hover 叠加 `AppOpacity.hover`），不再使用左侧边条；桌面端无尾随箭头。
+- 侧栏悬浮面板与折叠后悬浮导航组见 §4 壳层条款；返回按钮去重覆盖页面级搜索栏（含 `SliverSearchBar` / `AppSearchBar`）。
 - 壳层动效：hover/选中 160ms，导航形态切换 250ms；不做位移夸张的动画。手动与系统减少动画均生效。
+- 返回按钮去重：桌面壳层（工作区顶栏或侧栏顶部）已提供前进/后退时，内容页面 MUST NOT 再渲染自身的返回按钮；返回按钮仅保留于 compact 单栏导航、模态页与独立窗口。页面通过 `WorkspacePageScope`／`Breakpoints` 判断，不得自行假设。
+- 页面内点击反馈 MUST 遵循 §2.3 的无涟漪规则；旧组件（`InkWell`/`InkResponse`）同样受 `splashFactory` 约束。
 
 ### 7.2 Settings（list-detail）
 
 - medium/expanded：左栏 280px 分类列表 + 右栏内容；打开即默认着陆第一个分类，不留半屏空白。
 - compact：单栏 push；返回按钮在标题区左侧。
-- 分类行高 46；图标 24 + 16 间距 + 文字；选中底色 `accentContainer` @36% + 左边条 `accent`。
+- 分类行高 46；图标 24 + 16 间距 + 文字；分类项为内嵌圆角块（水平 `AppSpacing.sm` 外边距、`AppRadius.md`），选中 `accentContainer` 底色、hover `AppOpacity.hover` 叠加，无左侧色条。
 - 单页设置项按语义分组，低频项折叠；不在同一平面暴露三层作用域（全局 / 设备 / 单部漫画）。
+- 控件按语义选择，不按历史实现：开/关语义 → Switch；2–3 个短标签（每项 ≤ 4 汉字）的互斥枚举（如「详细/紧凑」「开头/末尾」「左边/底部/右边」）→ 分段控件（所有分段同时可见、单击生效）；4+ 选项或长标签 → 下拉菜单；数值 → Slider + 可读数值；文本/路径 → 输入框 + 动作按钮。
+- 复合设置行（含 `ReaderBrightnessControl` 等自带开关的行） MUST 复用同一控件列几何（右缘字段宽 `settingsControlColumnWidth`、右对齐），不得混用 `SwitchListTile` 默认内边距造成与相邻开关错位。
+- 面板内列表行（阅读模式方案管理的方案行）：拖拽块 + 名称 + 操作组（上移/下移/应用/更多）在同一水平线垂直居中，不得拆成上下两行。
+- 快捷键设置项单行显示：动作名在左，键位胶囊与「+」图标按钮在右，行尾只保留重置图标（行尾贴行内边距，不套用固定控件列）；不再提供「清除快捷键」按钮（删除单个键位由胶囊自身的删除完成）；不得把「添加键位」写成第二行文本按钮；无键位时以占位文案顶替胶囊；同一动作多键位时胶囊可在行内换行。重置（含行内与顶栏「全部重置」）仅当绑定与当前平台默认方案不一致时可点击，一致时禁用变灰（2026-12-19 owner）。
+- 设置行布局：左侧 label 列与右侧控件列相邻，控件不贴屏幕最右；设置内容区最大宽度 800；控件列固定宽度且**控件统一靠右对齐**：Switch、按钮和下拉的右缘对齐控件列右缘，分段控件占满控件列宽度，同一页不得出现有的控件居中、有的靠右；同组行放在 `contentSurfaceRaised` 面板内（圆角 `AppRadius.lg`、1px `contentBorder`），组间 `AppSpacing.xl`。
+- 滚动条属于设置面板的视口：限宽只约束内容本身，不约束滚动视口；滚动条 MUST 贴在设置面板最右侧边缘，内容在视口内居中。
+- 设置分类按用户任务划分（如 阅读 / 外观与布局 / 书架与收藏 / 网络与同步 / 快捷键 / 高级与关于），就地页面导航最多二层；第三层起一律浮动面板（见 §4）。
+- 设置搜索：设置栏顶部提供搜索，覆盖标题、说明与选项值，允许别名关键词；索引 MUST 来自统一的设置项描述清单，不得手写第二份索引。
 
 ### 7.3 List-detail（漫画列表与详情）
 
 - 列表、详情与阅读通过当前标签的独立内容栈关联；宽屏也不以并排分屏作为对照方式，临时判断使用 Space 预览。
 - 搜索结果以封面平铺为默认；列表项 hover 用 `shellSurfaceHover`，选中态用 `accentContainer`，不加边框动画。
 - 分组标题用 18px bold + 24 上下留白；分隔线 1px `contentBorder`。详情默认信息优先，阅读优先只调整内容顺序和默认展开程度，不删除功能。
+- 宽屏下详情/列表内容 MUST NOT 全部挤在左半屏：详情页采用居中限宽内容区或左右双栏（封面+元信息 / 操作+列表），主操作区与信息区按宽屏比例分配。
 
 ### 7.4 Reader
 
@@ -229,3 +253,13 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | E-02 | `lib/features/**`（内容区，含阅读器） | 扫描到 43 处字号字面量、387 处宽高字面量、54 处硬编码颜色未迁移到 token（宽高集中在 comic_details 80、settings 63、reader 55、comic_source 46） | 本 change 的 Non-Goal 明确内容区视觉迁移由后续 change 依据本契约逐步进行；壳层与新增 UI 已全部走 token。阅读器无配色例外（跟随主题），字号/尺寸仍应在后续迁移 | 2026-10-20 |
 | E-03 | `lib/components/**`（`navigation_bar.dart`、`window_frame.dart` 除外） | 扫描到 11 处字号字面量、45 处宽高字面量、14 处硬编码颜色（select/button/code/flyout 等历史共享组件） | 共享组件的取值改动会影响内容区视觉，留给内容区迁移 change 一并处理，避免本 change 夹带无关重绘 | 2026-10-20 |
 | E-04 | `lib/components/window_frame.dart`（`kDebugMode` 分支） | 调试按钮文案 `Debug` 未走 `.tl` | 仅 debug 构建可见、不进入发布包；后续随手补齐翻译 key 时移除 | 2026-10-20 |
+| E-05 | `button.dart:215`、`side_bar.dart:132`、`sidebar_resize_handle.dart:141` | 残留 off-scale 圆角 6 / 16（§2.2 只允许 4/8/12/999） | 第一批全局默认值只迁移默认零圆角；这几处为显式几何取值，留给圆角字面量迁移批次统一到 `AppRadius.*` / `AppRadius.pill` | 2026-12-18 |
+| E-06 | `lib/components/bookshelf_workspace.dart` compact overlay | 侧栏收起 250ms 过渡期 `ModalBarrier` 仍在场并拦截点击（alpha 随 reveal 淡出） | 过渡时长内的瞬时副作用，250ms 后卸载；后续可改为淡出期间 `IgnorePointer` | 2026-12-18 |
+| E-07 | `lib/features/settings/settings_panel.dart` | 面板遮罩用 `Colors.black54`；高度 80% 为组件私有常量；面板标题栏复用 `AppSizes.navTopBarHeight` | 遮罩沿用既有 `PopUpWidget`；本批只登记 `settingsPanelWidth` 一个 token，避免过度扩表；标题栏与移动顶栏同高 | 2026-12-18 |
+| E-08 | `lib/components/pop_up_widget.dart`、`lib/components/panel_host.dart` | 面板入口页靠 `PanelHostScope` 宿主标记剥离外层 chrome，而非每页显式嵌入参数 | 避免约 7 处页面签名扩散，行为等价；面板内部子页读不到该标记、保持原样 | 2026-12-18 |
+| E-10 | `lib/features/settings/reader.dart` 阅读器依赖行 | 9 处 `SliverAnimatedVisibility` 显隐改为分组面板内的条件渲染，失去 200ms 尺寸过渡 | 面板是盒级容器，行级 sliver 动画不再可用；显隐正确性不变 | 2026-12-18 |
+| E-11 | `lib/features/settings/settings_catalog.dart` | 设置搜索清单未收录 `reader_mode.dart` 内联行（Pages per screen 等）与 `app.dart` 的 `Cache Size` 读数行；浮层内行（自定义图像处理 Enable、DNS 子项）点击只打开所属分类页、不做行内定位 | 内联行含动态标题与作用域写路径，待补 `SettingsJumpAnchor` 后登记；浮层行不在页面滚动体上无法行内滚动 | 2026-12-18 |
+| E-12 | `lib/features/settings/settings_page.dart` compact 单栏 | 桌面窄窗（compact）下左栏标题区也不渲染返回按钮（由桌面工作区顶栏提供返回），与 §7.2「compact 返回按钮在标题区左侧」在桌面窄窗这一角例上不同 | 桌面壳层已提供统一前进/后退（§7.1）；移动形态无 `DesktopChromeScope`，不受影响 | 2026-12-18 |
+| E-13 | `lib/features/favorites/comic_reorder_page.dart`（`flutter_reorderable_grid_view` 的 `dragChildBoxDecoration`） | 拖动代理仍可用 `BoxDecoration` 圆弧圆角 | 第三方包该参数类型锁定为 `BoxDecoration?`，无法传 `ShapeDecoration`；仅拖拽代理出现，其余卡片已超椭圆 | 2026-12-19 |
+| E-14 | `lib/features/reader/brightness.dart`（compact 分支）、`lib/components/*`/`lib/features/**` 的 `InputDecoration` 边框 | 阅读器亮度 compact 面板仍用 `SwitchListTile`；文本输入框 `OutlineInputBorder` 保留圆弧；单边/无圆角 `BoxDecoration` 分割线保留 | compact 面板不在设置控件列语义内；Flutter `InputBorder` 无超椭圆变体；单边线无圆角不产生圆弧 | 2026-12-19 |
+| E-15 | `lib/features/settings/keyboard_shortcuts.dart` | 快捷键行高约 56px（40 紧凑按钮 + 16 上下内边距）；多键位（3+）或极窄时键位胶囊换行 | 保持图标按钮可点尺寸与多键位可读性的折中；单键位即单行 | 2026-12-19 |
