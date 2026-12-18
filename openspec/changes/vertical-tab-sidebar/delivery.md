@@ -83,3 +83,23 @@
 
 - macOS 真机尚未验证红绿灯显隐、侧栏顶部占位对齐、隐藏顶栏后的窗口拖动（Linux 无 Xcode/swiftc，Swift 只做了人工语法复核）。
 - niri 上侧边模式去顶栏后的实际观感/拖窗由 owner 按 10.6 复验；`tasks.md` 的 §9（9.1–9.4）与 §10.6 仍待勾选。
+
+## 2026-12-18 验收打回修复第二轮（§11）
+
+提交链：`4da1218`（spec/tasks/design 增量）→ `404de52`（§11.1–11.2 热区加宽 + 预览点击不收起）→ `8ba97e5`（§11.3 新建置顶 + 左下角设置）→ 本提交（§11.4 回归与交付）。
+
+### 修复内容
+
+- **边缘热区加宽（§11.1）**：`AppSizes.sidebarEdgeHotZoneWidth` 8 → 16 逻辑像素（`lib/design_system/tokens.dart:72`）；仍只 hover 监听不拦截内容交互，进入延迟与宽限期不变。
+- **指针在侧边栏内不自动收起（§11.2）**：删除 `BookshelfPreviewActivationDismiss` 的「点击即隐藏预览」路径（`lib/components/bookshelf_preview.dart` 中移除该组件及其使用）；预览收起只由指针移出面板经宽限期、Escape、或显示条件失效触发。新建标签、关闭当前标签、切换标签、点击导航/搜索/设置后，只要指针仍在面板内预览保持显示；测试：`bookshelf_hover_preview_test.dart` 与 `workspace_vertical_tabs_test.dart` 增补回归。
+- **竖向列表：顶部新建 + 左下角设置（§11.3）**：`VerticalTabList` 顶部第一项为「新建标签」按钮（始终可见），其后是固定入口行、普通标签列表，底部左下角为设置按钮；`DesktopWorkspace` 传入 `onOpenSettings`（既有 `_showSettings` 语义：往当前标签栈推 settings）；补/更新 `vertical_tab_list_test.dart`、`workspace_vertical_tabs_test.dart`。
+
+### 门禁（第二轮修复后）
+
+- 全量 `./tool/test.sh`：**6000 通过 / 150 跳过 / 0 失败**（上一轮 5996 / 150 / 0；净增 4）。
+- `fvm flutter analyze --fatal-infos --fatal-warnings`：0 项；改动 Dart 文件 `dart format --set-exit-if-changed` 通过。
+- `check_architecture_dependencies.py` / `check_structure_imports.py` / `release_version.py --check`：clean；`git diff --check` 干净；`pubspec.lock` 零差异；`openspec validate vertical-tab-sidebar --strict` 通过。
+
+### 局限（第二轮修复后仍待 owner）
+
+- tasks.md §9（9.1–9.4）、§10.6、§11.5 仍待 owner 实机复验（macOS 真机红绿灯与顶栏隐藏、niri 侧边模式观感、拖拽与双指手势手感）。
