@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_next/components/settings_save_state.dart';
@@ -56,6 +57,10 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   Timer? _previewHideTimer;
   bool _previewVisible = false;
   bool _pointerOnPreview = false;
+  bool _previewPointerHeldAfterDrop = false;
+  final GlobalKey _previewPanelKey = GlobalKey(
+    debugLabel: 'bookshelf hover preview panel',
+  );
   bool _focusInPreview = false;
   bool _previewSuppressed = false;
   bool _previewPointerClaim = false;
@@ -74,6 +79,9 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     bookshelfPreviewPointer.addListener(_syncPreviewFromTriggers);
     bookshelfPreviewFocus.addListener(_syncPreviewFromTriggers);
     workspaceTabDragActive.addListener(_handleTabDragActiveChanged);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(
+      _handleGlobalPointerRoute,
+    );
   }
 
   void _syncToggleFocus() {
@@ -139,6 +147,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   void _resetPreviewState() {
     _cancelPreviewTimers();
     _pointerOnPreview = false;
+    _previewPointerHeldAfterDrop = false;
     _focusInPreview = false;
     _previewVisible = false;
   }
@@ -227,14 +236,60 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   /// Keeps the preview open for the whole tab drag (the pointer may leave the
   /// panel while reordering) and re-evaluates the existing grace-period rules
   /// once the drag ends.
+  ///
+  /// A held vertical drag releases only after its drop animation and
+  /// `onReorder` complete, publishing the global drop position. If that point
+  /// is inside the floating panel the preview stays (and follows the pointer's
+  /// later movement so leaving still starts the grace period); otherwise the
+  /// existing grace-period rules close it.
   void _handleTabDragActiveChanged() {
     if (!mounted) return;
     if (workspaceTabDragActive.value) {
+      workspaceTabDragReleasePosition.value = null;
+      _previewPointerHeldAfterDrop = false;
       _previewHideTimer?.cancel();
       _previewHideTimer = null;
       return;
     }
+    final dropPosition = workspaceTabDragReleasePosition.value;
+    workspaceTabDragReleasePosition.value = null;
     if (!_previewVisible) return;
+    if (dropPosition != null) {
+      final rect = _previewPanelRect();
+      if (rect != null && rect.contains(dropPosition)) {
+        _pointerOnPreview = true;
+        _previewPointerHeldAfterDrop = true;
+        _previewHideTimer?.cancel();
+        _previewHideTimer = null;
+        return;
+      }
+      _pointerOnPreview = false;
+      _previewPointerHeldAfterDrop = false;
+    }
+    _syncPreviewFromTriggers();
+  }
+
+  Rect? _previewPanelRect() {
+    final box = _previewPanelKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  void _handleGlobalPointerRoute(PointerEvent event) {
+    if (event is PointerHoverEvent || event is PointerMoveEvent) {
+      _handlePreviewPointerPosition(event.position);
+    }
+  }
+
+  /// Re-evaluates a drop-held pointer from real hover/move events instead of
+  /// relying on the preview's `MouseRegion` to deliver a synthetic enter after
+  /// the drag proxy overlay is removed.
+  void _handlePreviewPointerPosition(Offset position) {
+    if (!_previewPointerHeldAfterDrop || !_previewVisible) return;
+    final rect = _previewPanelRect();
+    if (rect != null && rect.contains(position)) return;
+    _previewPointerHeldAfterDrop = false;
+    _pointerOnPreview = false;
     _syncPreviewFromTriggers();
   }
 
@@ -275,6 +330,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
 
   void _handlePreviewPointerExit() {
     _pointerOnPreview = false;
+    _previewPointerHeldAfterDrop = false;
     _syncPreviewFromTriggers();
   }
 
@@ -381,6 +437,9 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     bookshelfPreviewPointer.removeListener(_syncPreviewFromTriggers);
     bookshelfPreviewFocus.removeListener(_syncPreviewFromTriggers);
     workspaceTabDragActive.removeListener(_handleTabDragActiveChanged);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(
+      _handleGlobalPointerRoute,
+    );
     clearBookshelfPreviewClaims(this);
     toolbarToggleFocus.dispose();
     chrome?.setBookshelf();
@@ -578,6 +637,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
                 bottom: 0,
                 width: width,
                 child: MouseRegion(
+                  key: _previewPanelKey,
                   onEnter: (_) => _handlePreviewPointerEnter(),
                   onExit: (_) => _handlePreviewPointerExit(),
                   child: Focus(

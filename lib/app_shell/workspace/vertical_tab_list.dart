@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/workspace_comic_drag.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
+import 'package:venera_next/foundation/workspace_tab_drag.dart';
 import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
 
 /// The vertical tab list shown in the bookshelf sidebar when the tab bar
@@ -13,7 +16,7 @@ import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
 /// cannot be dragged or closed, and every click opens a fresh root tab. The
 /// ordinary tabs below share the same record and callbacks as
 /// [WorkspaceTabStrip].
-class VerticalTabList extends StatelessWidget {
+class VerticalTabList extends StatefulWidget {
   const VerticalTabList({
     super.key,
     required this.record,
@@ -35,6 +38,11 @@ class VerticalTabList extends StatelessWidget {
   final void Function(WorkspaceRouteRecord route, {bool activateNow})?
   openBackground;
 
+  @override
+  State<VerticalTabList> createState() => _VerticalTabListState();
+}
+
+class _VerticalTabListState extends State<VerticalTabList> {
   static const _fixedEntries = <(WorkspacePageKind, IconData, String)>[
     (WorkspacePageKind.search, Icons.search, 'Search'),
     (WorkspacePageKind.home, Icons.home_outlined, 'Home'),
@@ -43,19 +51,92 @@ class VerticalTabList extends StatelessWidget {
     (WorkspacePageKind.categories, Icons.category_outlined, 'Categories'),
   ];
 
+  /// The framework's drop animation lasts 250 ms before `onReorder` runs.
+  /// This fallback only covers paths that never call `onReorder` (a press with
+  /// no movement, a cancelled pointer, a no-op reorder) and deliberately waits
+  /// past that animation so a held drag is never released early.
+  static const _dropSettleFallback = Duration(milliseconds: 300);
+
+  Timer? _dragReleaseTimer;
+  bool _holdingDrag = false;
+  Offset? _dropPosition;
+
+  @override
+  void dispose() {
+    _dragReleaseTimer?.cancel();
+    _dragReleaseTimer = null;
+    if (_holdingDrag) {
+      _holdingDrag = false;
+      final position = _dropPosition;
+      _dropPosition = null;
+      scheduleMicrotask(() {
+        if (!workspaceTabDragActive.value) return;
+        workspaceTabDragReleasePosition.value = position;
+        workspaceTabDragActive.value = false;
+      });
+    }
+    super.dispose();
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    if (event.buttons & kPrimaryButton == 0) return;
+    _dragReleaseTimer?.cancel();
+    _dragReleaseTimer = null;
+    _holdingDrag = true;
+    _dropPosition = event.position;
+    workspaceTabDragReleasePosition.value = null;
+    workspaceTabDragActive.value = true;
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    if (_holdingDrag) _dropPosition = event.position;
+  }
+
+  void _handlePointerUp(PointerUpEvent event) {
+    if (!_holdingDrag) return;
+    _dropPosition = event.position;
+    _scheduleFallbackRelease();
+  }
+
+  void _handlePointerCancel(PointerCancelEvent event) {
+    if (!_holdingDrag) return;
+    _dropPosition = event.position;
+    _scheduleFallbackRelease();
+  }
+
+  void _scheduleFallbackRelease() {
+    _dragReleaseTimer?.cancel();
+    _dragReleaseTimer = Timer(_dropSettleFallback, () {
+      _dragReleaseTimer = null;
+      _releaseDragHold();
+    });
+  }
+
+  void _releaseDragHold() {
+    if (!_holdingDrag) return;
+    _holdingDrag = false;
+    _dragReleaseTimer?.cancel();
+    _dragReleaseTimer = null;
+    final position = _dropPosition;
+    _dropPosition = null;
+    workspaceTabDragReleasePosition.value = position;
+    workspaceTabDragActive.value = false;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final record = widget.record;
     final scheme = Theme.of(context).colorScheme;
     final scale =
         MediaQuery.textScalerOf(context).scale(AppFontSize.body) /
         AppFontSize.body;
     return DragTarget<WorkspaceComicDrag>(
       onWillAcceptWithDetails: (details) =>
-          openBackground != null && !details.data.cancelled,
+          widget.openBackground != null && !details.data.cancelled,
       onAcceptWithDetails: (details) {
         if (details.data.cancelled) return;
         for (final route in details.data.routes) {
-          openBackground?.call(route);
+          widget.openBackground?.call(route);
         }
       },
       builder: (context, candidates, rejected) => FocusTraversalGroup(
@@ -95,7 +176,7 @@ class VerticalTabList extends StatelessWidget {
                         // Blank space below the tabs double-taps to a new tab.
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onDoubleTap: newTab,
+                          onDoubleTap: widget.newTab,
                           child: const SizedBox.expand(),
                         ),
                         Align(
@@ -111,29 +192,29 @@ class VerticalTabList extends StatelessWidget {
                               final target = newIndex > oldIndex
                                   ? newIndex - 1
                                   : newIndex;
-                              reorder(oldIndex, target);
+                              try {
+                                widget.reorder(oldIndex, target);
+                              } finally {
+                                // Release only after the reorder callback has
+                                // run; the drop animation has already finished.
+                                _releaseDragHold();
+                              }
                             },
                             itemBuilder: (context, index) {
                               final tab = record.tabs[index];
                               return Listener(
                                 key: ValueKey(tab.id),
-                                onPointerDown: (event) {
-                                  if (event.buttons & kPrimaryButton == 0) {
-                                    return;
-                                  }
-                                  workspaceTabDragActive.value = true;
-                                },
-                                onPointerUp: (_) =>
-                                    workspaceTabDragActive.value = false,
-                                onPointerCancel: (_) =>
-                                    workspaceTabDragActive.value = false,
+                                onPointerDown: _handlePointerDown,
+                                onPointerMove: _handlePointerMove,
+                                onPointerUp: _handlePointerUp,
+                                onPointerCancel: _handlePointerCancel,
                                 child: ReorderableDragStartListener(
                                   index: index,
                                   child: _VerticalTab(
                                     title: workspaceTitle(tab.current),
                                     active: record.activeId == tab.id,
-                                    activate: () => activate(tab.id),
-                                    close: () => close(tab.id),
+                                    activate: () => widget.activate(tab.id),
+                                    close: () => widget.close(tab.id),
                                     scale: scale,
                                   ),
                                 ),
@@ -168,7 +249,7 @@ class VerticalTabList extends StatelessWidget {
           message: 'New tab'.tl,
           child: TextButton.icon(
             key: const ValueKey('vertical-tab-new'),
-            onPressed: newTab,
+            onPressed: widget.newTab,
             icon: const Icon(Icons.add, size: AppSizes.shellIconSize),
             label: Text('New tab'.tl),
           ),
@@ -186,7 +267,7 @@ class VerticalTabList extends StatelessWidget {
           message: 'Settings'.tl,
           child: TextButton.icon(
             key: const ValueKey('vertical-tab-settings'),
-            onPressed: onOpenSettings,
+            onPressed: widget.onOpenSettings,
             icon: const Icon(
               Icons.settings_outlined,
               size: AppSizes.shellIconSize,
@@ -212,9 +293,9 @@ class VerticalTabList extends StatelessWidget {
                   key: ValueKey('vertical-tab-entry-${kind.name}'),
                   tooltip: label.tl,
                   color: scheme.shellForeground,
-                  onPressed: openBackground == null
+                  onPressed: widget.openBackground == null
                       ? null
-                      : () => openBackground!(
+                      : () => widget.openBackground!(
                           WorkspaceRouteRecord(kind: kind),
                           activateNow: true,
                         ),

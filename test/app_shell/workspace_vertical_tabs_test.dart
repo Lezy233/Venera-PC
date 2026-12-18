@@ -1257,4 +1257,209 @@ void main() {
     expect(find.byKey(const ValueKey('bookshelf-scrim')), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  // ---------------------------------------------------------------------
+  // Requirement: 拖拽放下后先完成重排再判断收起
+  // ---------------------------------------------------------------------
+
+  Future<(String, String, Finder, TestGesture)> openPreviewWithTwoTabs(
+    WidgetTester tester,
+  ) async {
+    final workspace = _workspace(tester);
+    final aId = workspace.record.activeId!;
+    workspace.openBackground(
+      WorkspaceRouteRecord(
+        kind: WorkspacePageKind.favorites,
+        arguments: {'title': 'B'},
+      ),
+    );
+    await settle(tester);
+    final ids = _tabIds(workspace);
+    expect(ids, hasLength(2));
+    expect(ids.first, aId);
+    expect(workspace.record.activeId, aId);
+
+    final preview = find.byKey(const ValueKey('bookshelf-hover-preview'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(1200, 700));
+    await tester.pump();
+    final hotRect = tester.getRect(
+      find.byKey(const ValueKey('bookshelf-edge-hot-zone')),
+    );
+    await mouse.moveTo(Offset(hotRect.left + hotRect.width * 0.75, 450));
+    await tester.pump();
+    await tester.pump(AppMotion.fast);
+    expect(preview, findsOneWidget);
+    return (ids[0], ids[1], preview, mouse);
+  }
+
+  testWidgets(
+    'vertical drop inside the hover preview reorders before the preview can hide',
+    (tester) async {
+      resetBookshelfPreview();
+      addTearDown(resetBookshelfPreview);
+      final host = await createHost(
+        tester,
+        storedPosition: WorkspacePreferences.tabBarPositionSide,
+      );
+      appdata.implicitData['bookshelfExpanded'] = false;
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+      final (aId, bId, preview, mouse) = await openPreviewWithTwoTabs(tester);
+
+      final tabA = find.descendant(
+        of: preview,
+        matching: find.byKey(ValueKey(aId)),
+      );
+      final tabB = find.descendant(
+        of: preview,
+        matching: find.byKey(ValueKey(bId)),
+      );
+      await mouse.moveTo(tester.getCenter(tabB));
+      await tester.pump();
+      expect(preview, findsOneWidget);
+
+      // Real ReorderableDragStartListener path: drag B up onto A's top edge.
+      final start = tester.getCenter(tabB);
+      final target = Offset(start.dx, tester.getRect(tabA).top + 4);
+      await mouse.down(start);
+      await tester.pump();
+      expect(workspaceTabDragActive.value, isTrue);
+      const steps = 10;
+      for (var step = 1; step <= steps; step++) {
+        await mouse.moveTo(Offset.lerp(start, target, step / steps)!);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(workspaceTabDragActive.value, isTrue);
+      expect(preview, findsOneWidget);
+
+      await mouse.up();
+      await tester.pump();
+      // The 250 ms drop animation is still running: the hold and preview stay.
+      expect(workspaceTabDragActive.value, isTrue);
+      expect(preview, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(workspaceTabDragActive.value, isTrue);
+      expect(preview, findsOneWidget);
+
+      // Past the drop animation `onReorder` has run and released the hold.
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(workspaceTabDragActive.value, isFalse);
+      expect(_tabIds(workspace), [bId, aId]);
+      expect(workspace.record.activeId, aId);
+      expect(preview, findsOneWidget);
+
+      // The pointer is still in the panel; leaving now starts the grace period.
+      await mouse.moveTo(const Offset(1200, 700));
+      await tester.pump();
+      expect(preview, findsOneWidget);
+      await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      expect(preview, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'vertical drop outside the hover preview closes it after the grace period',
+    (tester) async {
+      resetBookshelfPreview();
+      addTearDown(resetBookshelfPreview);
+      final host = await createHost(
+        tester,
+        storedPosition: WorkspacePreferences.tabBarPositionSide,
+      );
+      appdata.implicitData['bookshelfExpanded'] = false;
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+      final (aId, bId, preview, mouse) = await openPreviewWithTwoTabs(tester);
+      final tabB = find.descendant(
+        of: preview,
+        matching: find.byKey(ValueKey(bId)),
+      );
+      await mouse.moveTo(tester.getCenter(tabB));
+      await tester.pump();
+
+      final start = tester.getCenter(tabB);
+      final target = Offset(600, start.dy);
+      await mouse.down(start);
+      await tester.pump();
+      expect(workspaceTabDragActive.value, isTrue);
+      const steps = 10;
+      for (var step = 1; step <= steps; step++) {
+        await mouse.moveTo(Offset.lerp(start, target, step / steps)!);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(preview, findsOneWidget);
+
+      await mouse.up();
+      await tester.pump();
+      expect(workspaceTabDragActive.value, isTrue);
+      expect(preview, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(workspaceTabDragActive.value, isTrue);
+      expect(preview, findsOneWidget);
+      // The no-op reorder still releases through the >250 ms fallback; the
+      // drop point is outside the panel so the grace period starts.
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(workspaceTabDragActive.value, isFalse);
+      expect(_tabIds(workspace), [aId, bId]);
+      expect(preview, findsOneWidget);
+      await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      expect(preview, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'pressing a vertical tab without moving releases the hold without sticking',
+    (tester) async {
+      resetBookshelfPreview();
+      addTearDown(resetBookshelfPreview);
+      final host = await createHost(
+        tester,
+        storedPosition: WorkspacePreferences.tabBarPositionSide,
+      );
+      appdata.implicitData['bookshelfExpanded'] = false;
+      await host.mount(tester);
+      final workspace = _workspace(tester);
+      final (aId, bId, preview, mouse) = await openPreviewWithTwoTabs(tester);
+      final tabB = find.descendant(
+        of: preview,
+        matching: find.byKey(ValueKey(bId)),
+      );
+      await mouse.moveTo(tester.getCenter(tabB));
+      await tester.pump();
+
+      final center = tester.getCenter(tabB);
+      await mouse.down(center);
+      await tester.pump();
+      expect(workspaceTabDragActive.value, isTrue);
+      await mouse.up();
+      await tester.pump();
+      expect(workspaceTabDragActive.value, isTrue);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(workspaceTabDragActive.value, isTrue);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(
+        workspaceTabDragActive.value,
+        isTrue,
+        reason: 'the no-move fallback must not release before 250 ms',
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(workspaceTabDragActive.value, isFalse);
+      expect(_tabIds(workspace), [aId, bId]);
+      // The pointer is still inside the panel, so the preview stays.
+      expect(preview, findsOneWidget);
+
+      await mouse.moveTo(const Offset(1200, 700));
+      await tester.pump();
+      expect(preview, findsOneWidget);
+      await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      expect(preview, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
