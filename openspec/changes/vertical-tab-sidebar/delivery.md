@@ -61,3 +61,25 @@
 - 未改 `WorkspaceRecord` 磁盘格式；没有做旧快照迁移（本 change 不引入新的常驻标签，旧快照天然兼容）。
 - 竖向列表宽度沿用侧栏宽度，未提供宽度拖拽；固定入口按钮永远新建（不防止连点重复开同类型标签，这是 owner 决定的语义）。
 - 未做竖向列表的键盘拖动重排（沿用横向现有的拖动语义）。
+
+## 2026-12-18 验收打回修复（§10）
+
+提交链：`adf38ca`（spec/tasks/design 增量）→ `a7fed8a`（§10.3 拖拽保持预览）→ `7e86b12`（§10.4 阅读器手势守卫）→ `8b8930b`（§10.1 侧边模式平台顶栏适配）→ `9b771fd`（§10.2 macOS 红绿灯显隐）→ 本提交（§10.5 回归与交付）。
+
+### 修复内容
+
+- **侧边标签模式的平台顶栏适配（§10.1）**：标签栏位置为「侧边」时，macOS 与 Linux 隐藏独立可见顶栏（内容从窗口顶部开始）；侧边栏顶部承载后退、前进、侧边栏开关与拖窗区，侧栏展开或悬停预览可见时显示，折叠且无预览时隐藏；Windows 保留现有顶栏；顶部标签栏模式不变。新增 `lib/components/desktop_top_bar.dart` 中的侧栏头部控件、`test/app_shell/workspace_side_platform_header_test.dart`。
+- **macOS 红绿灯随侧栏显隐（§10.2）**：新增 `lib/components/desktop_traffic_lights.dart`（`MethodChannel('venera/method_channel')` 的 `setTrafficLightsVisible(bool)`，macOS 上由侧栏可见状态驱动，`_lastVisible` 去重、失败静默降级）；`macos/Runner/AppDelegate.swift` 加入该 case，对 `standardWindowButton(.closeButton/.miniaturizeButton/.zoomButton)?.isHidden` 设值；切回顶部标签栏时恢复可见。测试：`workspace_traffic_lights_test.dart`、`desktop_traffic_lights_test.dart`。
+- **拖拽标签期间保持悬停预览（§10.3）**：`BookshelfWorkspace` 接入拖拽状态（`workspace_tab_drag` / `workspaceTabDragActive`），拖拽进行中不收起预览，拖拽结束后按指针位置恢复宽限期规则；`test/app_shell/bookshelf_hover_preview_test.dart` 增补 3 条用例。
+- **阅读器路由不参与导航手势跟踪（§10.4）**：`TrackpadSwipeDetector._start` 结合 `isReaderRoute()` 不进入跟踪，`_update` 防御手势中切到阅读器的情况；阅读页内不再显示前进/后退指示器/动画；`test/foundation/trackpad_swipe_test.dart` 增补回归。
+
+### 门禁（修复后）
+
+- 全量 `./tool/test.sh`：**5996 通过 / 150 跳过 / 0 失败**（修复前 5978 / 150 / 0；净增 18）。
+- `fvm flutter analyze --fatal-infos --fatal-warnings`：0 项；改动 Dart 文件 `dart format --set-exit-if-changed` 通过（16 个文件）。
+- `check_architecture_dependencies.py` / `check_structure_imports.py` / `release_version.py --check`：clean；`git diff --check` 干净；`pubspec.lock` 零差异；`openspec validate vertical-tab-sidebar --strict` 与 `--specs --strict`（48 项）通过。
+
+### 局限（修复后仍待 owner）
+
+- macOS 真机尚未验证红绿灯显隐、侧栏顶部占位对齐、隐藏顶栏后的窗口拖动（Linux 无 Xcode/swiftc，Swift 只做了人工语法复核）。
+- niri 上侧边模式去顶栏后的实际观感/拖窗由 owner 按 10.6 复验；`tasks.md` 的 §9（9.1–9.4）与 §10.6 仍待勾选。
