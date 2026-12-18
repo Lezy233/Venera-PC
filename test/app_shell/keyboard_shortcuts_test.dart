@@ -7,6 +7,7 @@ import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/app_shell/global_shortcuts.dart';
 import 'package:venera_next/app_shell/desktop_menus.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/settings/keyboard_shortcuts.dart';
 import 'package:venera_next/features/settings/settings_page.dart';
 import 'package:venera_next/foundation/app.dart';
@@ -91,7 +92,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           navigatorKey: navigator,
-          home: const SettingsPage(initialPage: 7),
+          home: const SettingsPage(initialPage: 6),
         ),
       );
       await tester.pumpAndSettle();
@@ -373,6 +374,27 @@ void main() {
         ),
       );
       final row = find.byKey(const ValueKey('app.openSettings'));
+      IconButton resetButton() => tester.widget<IconButton>(
+        find.descendant(
+          of: row,
+          matching: find.widgetWithIcon(IconButton, Icons.restore),
+        ),
+      );
+      // Resetting is available only once the bindings leave the default set.
+      expect(resetButton().onPressed, isNull);
+      expect(
+        tester
+            .widget<TextButton>(
+              find.widgetWithText(TextButton, 'Reset all shortcuts'),
+            )
+            .onPressed,
+        isNull,
+      );
+      // Single binding removal replaced the old clear-all button.
+      expect(
+        find.descendant(of: row, matching: find.byTooltip('Clear shortcut')),
+        findsNothing,
+      );
       await tester.tap(
         find.byKey(const ValueKey('shortcut-add-app.openSettings')),
       );
@@ -394,6 +416,7 @@ void main() {
       await chord(tester, LogicalKeyboardKey.keyP, shift: true);
       await flush(tester, appdata.updateSettings((_) {}));
       expect(find.text('Ctrl+Shift+P'), findsOneWidget);
+      expect(resetButton().onPressed, isNotNull);
       expect(opened, 0);
       await chord(tester, LogicalKeyboardKey.keyP, shift: true);
       expect(opened, 1);
@@ -430,14 +453,16 @@ void main() {
       expect(opened, 2);
       await chord(tester, LogicalKeyboardKey.keyQ, shift: true);
       expect(opened, 3);
+      // Remove the last remaining binding through the chip's own delete.
       await tester.tap(
-        find.descendant(of: row, matching: find.byTooltip('Clear shortcut')),
+        find.descendant(of: row, matching: find.byTooltip('Remove shortcut')),
       );
       await flush(tester, appdata.updateSettings((_) {}));
       expect(
         find.descendant(of: row, matching: find.text('No shortcut')),
         findsOneWidget,
       );
+      expect(resetButton().onPressed, isNotNull);
       await tester.tap(
         find.descendant(of: row, matching: find.byTooltip('Reset shortcut')),
       );
@@ -446,6 +471,7 @@ void main() {
         find.descendant(of: row, matching: find.text('Ctrl+,')),
         findsOneWidget,
       );
+      expect(resetButton().onPressed, isNull);
       await tester.tap(
         find.byKey(const ValueKey('shortcut-add-app.openSettings')),
       );
@@ -460,6 +486,108 @@ void main() {
       await tester.pump();
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
+      chrome.dispose();
+    },
+  );
+
+  testWidgets(
+    'shortcut row keeps name, keycap, add, clear and reset on one line',
+    (tester) async {
+      tester.view.physicalSize = const Size(1000, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final chrome = DesktopChromeController();
+      chrome.bindGlobalActions(
+        openSettings: () {},
+        openSearch: () {},
+        navigate: (_) {},
+        back: () {},
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GlobalShortcuts(
+            chrome: chrome,
+            child: const KeyboardShortcutsSettings(),
+          ),
+        ),
+      );
+      await tester.pump();
+      final row = find.byKey(const ValueKey('app.openSettings'));
+      final name = find.descendant(
+        of: row,
+        matching: find.text('Open settings'),
+      );
+      final keycap = find.byKey(
+        const ValueKey('shortcut-binding-app.openSettings-ctrl+,'),
+      );
+      final add = find.byKey(const ValueKey('shortcut-add-app.openSettings'));
+      final reset = find.descendant(
+        of: row,
+        matching: find.byTooltip('Reset shortcut'),
+      );
+      expect(
+        find.descendant(of: row, matching: find.byTooltip('Clear shortcut')),
+        findsNothing,
+      );
+      final resetIcon = find.descendant(
+        of: row,
+        matching: find.widgetWithIcon(IconButton, Icons.restore),
+      );
+      expect(tester.widget<IconButton>(resetIcon).onPressed, isNull);
+      // The add control is an icon button on the row, not a second-line
+      // text button.
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.widgetWithText(TextButton, 'Add shortcut'),
+        ),
+        findsNothing,
+      );
+      final centre = tester.getCenter(name).dy;
+      for (final part in [keycap, add, reset]) {
+        expect(part, findsOneWidget);
+        expect(
+          tester.getCenter(part).dy,
+          moreOrLessEquals(centre, epsilon: 2),
+          reason: '$part sits on the action name line',
+        );
+      }
+      // The name column stays left of the keycap; the keycap left of the icons.
+      expect(tester.getRect(name).right, lessThan(tester.getRect(keycap).left));
+      expect(
+        tester.getRect(keycap).right,
+        lessThanOrEqualTo(tester.getRect(add).left),
+      );
+      // Row height stays close to a settings row, not a text field.
+      expect(
+        tester.getRect(row).height,
+        lessThanOrEqualTo(AppSizes.settingsRowMinHeight + AppSpacing.lg),
+      );
+      await tester.tap(
+        find.descendant(
+          of: keycap,
+          matching: find.byTooltip('Remove shortcut'),
+        ),
+      );
+      await flush(tester, appdata.updateSettings((_) {}));
+      final placeholder = find.descendant(
+        of: row,
+        matching: find.text('No shortcut'),
+      );
+      expect(placeholder, findsOneWidget);
+      expect(
+        tester.getCenter(placeholder).dy,
+        moreOrLessEquals(centre, epsilon: 2),
+      );
+      // Resetting now has work to do; after it the default returns.
+      expect(tester.widget<IconButton>(resetIcon).onPressed, isNotNull);
+      await tester.tap(reset);
+      await flush(tester, appdata.updateSettings((_) {}));
+      expect(keycap, findsOneWidget);
+      expect(tester.widget<IconButton>(resetIcon).onPressed, isNull);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
       chrome.dispose();
     },
   );
@@ -537,13 +665,12 @@ void main() {
       final chrome = DesktopChromeController();
       const channel = MethodChannel('window_manager');
       var closed = 0;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        channel,
-        (call) async {
-          if (call.method == 'close') closed++;
-          return null;
-        },
-      );
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        if (call.method == 'close') closed++;
+        return null;
+      });
       addTearDown(
         () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           channel,
@@ -551,9 +678,10 @@ void main() {
         ),
       );
       expect(
-        AppShortcutRegistry.resolve(null, macOS: true)['app.quit']!.map(
-          ShortcutCodec.encode,
-        ),
+        AppShortcutRegistry.resolve(
+          null,
+          macOS: true,
+        )['app.quit']!.map(ShortcutCodec.encode),
         ['meta+q'],
       );
       expect(
@@ -566,9 +694,10 @@ void main() {
               .expand((m) => m.menus)
               .firstWhere((i) => i.label == 'Quit Venera-PC');
       expect(
-        DesktopApplicationMenuBar.menus(chrome, macOS: true)
-            .expand((m) => m.menus)
-            .where((i) => i.label == 'Quit Venera-PC'),
+        DesktopApplicationMenuBar.menus(
+          chrome,
+          macOS: true,
+        ).expand((m) => m.menus).where((i) => i.label == 'Quit Venera-PC'),
         hasLength(1),
         reason: 'One visible quit entry after the native menu is replaced',
       );
@@ -647,9 +776,7 @@ void main() {
         ),
       );
 
-      await tester.pumpWidget(
-        const MaterialApp(home: WindowFrame(SizedBox())),
-      );
+      await tester.pumpWidget(const MaterialApp(home: WindowFrame(SizedBox())));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Application menu'), findsNothing);
       expect(find.byType(PopupMenuButton), findsNothing);
