@@ -11,6 +11,7 @@ import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/workspace_tab_drag.dart';
 import 'desktop_chrome.dart';
 import 'desktop_top_bar.dart';
+import 'desktop_traffic_lights.dart';
 import 'bookshelf_preview.dart';
 
 /// Keeps the navigator at a fixed position in the tree across width changes.
@@ -59,6 +60,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   bool _previewSuppressed = false;
   bool _previewPointerClaim = false;
   FocusNode? _suppressedFocusNode;
+  final DesktopTrafficLights _trafficLights = DesktopTrafficLights();
 
   @override
   void initState() {
@@ -90,6 +92,25 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   bool get _showSidebarHeader =>
       (desktopShellIsMacOS || desktopShellIsLinux) &&
       chrome?.sideTabBar == true;
+
+  bool get _showPreview =>
+      _previewVisible &&
+      !compact &&
+      !expanded &&
+      chrome?.readerActions?.immersive != true;
+
+  /// Whether any sidebar surface (pinned, compact overlay or hover preview) is
+  /// currently on screen and owns the folded header controls.
+  bool get _sidebarSurfaceVisible {
+    if (chrome?.readerActions?.immersive == true) return false;
+    if (compact) return overlay;
+    return expanded || _showPreview;
+  }
+
+  bool get _trafficLightsVisible =>
+      chrome?.sideTabBar != true || _sidebarSurfaceVisible;
+
+  void _syncTrafficLights() => _trafficLights.sync(_trafficLightsVisible);
 
   Widget _buildSidebarContent() {
     if (!_showSidebarHeader) return widget.navigation;
@@ -126,12 +147,14 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     final wasVisible = _previewVisible;
     _resetPreviewState();
     if (wasVisible && mounted) setState(() {});
+    if (mounted) _syncTrafficLights();
   }
 
   void _showPreviewNow() {
     _cancelPreviewTimers();
     if (_previewVisible || !mounted || !_previewEligible) return;
     setState(() => _previewVisible = true);
+    _syncTrafficLights();
   }
 
   /// Debounces trigger claims into the visible preview.
@@ -296,6 +319,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
         toggle: toggle,
         expanded: compact ? overlay : expanded,
       );
+      _syncTrafficLights();
     }
   });
 
@@ -361,6 +385,9 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     toolbarToggleFocus.dispose();
     chrome?.setBookshelf();
     overlayFocus.dispose();
+    // Never leave the window without its native traffic lights after the
+    // sidebar surface unmounts; the bridge ignores non-macOS platforms.
+    _trafficLights.sync(true);
     super.dispose();
   }
 
@@ -383,7 +410,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     // the fixed sidebar (expanded) and the compact overlay (compact), so
     // `widget.navigation` is never mounted twice. `_previewVisible` already
     // follows those forms, the extra conditions are a guard (`2.7`).
-    final showPreview = _previewVisible && !immersive && !compact && !expanded;
+    final showPreview = _showPreview;
     return Focus(
       canRequestFocus: false,
       onKeyEvent: (_, event) {
