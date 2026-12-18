@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:photo_view/photo_view.dart';
 import 'package:venera_next/components/message.dart';
+import 'package:venera_next/components/select.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/components/window_selection_task.dart';
@@ -2098,14 +2099,12 @@ void main() {
         shell.openSetting();
         await tester.pumpAndSettle();
         final presetDropdown = find.byWidgetPredicate(
-          (widget) =>
-              widget is DropdownButtonFormField<String> &&
-              widget.decoration.labelText == 'Preset',
+          (widget) => widget is SelectField<String> && widget.label == 'Preset',
         );
         expect(presetDropdown, findsOneWidget);
-        tester
-            .widget<DropdownButtonFormField<String>>(presetDropdown)
-            .onChanged!(preset.id);
+        tester.widget<SelectField<String>>(presetDropdown).onChanged!(
+          preset.id,
+        );
 
         // The selection, applied mode and comic layer land in the same save.
         await _pumpUntil(tester, () => presetStore.selectedId == preset.id);
@@ -2150,14 +2149,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           tester
-              .widget<DropdownButtonFormField<String>>(
+              .widget<SelectField<String>>(
                 find.byWidgetPredicate(
                   (widget) =>
-                      widget is DropdownButtonFormField<String> &&
-                      widget.decoration.labelText == 'Preset',
+                      widget is SelectField<String> && widget.label == 'Preset',
                 ),
               )
-              .initialValue,
+              .value,
           preset.id,
         );
         expect(tester.takeException(), isNull);

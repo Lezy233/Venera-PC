@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/comic_source/comic_source_api.dart';
 import 'package:venera_next/foundation/res.dart';
@@ -116,8 +117,8 @@ class _ComicPreviewState extends State<_ComicPreview> {
       },
       child: Dialog(
         insetPadding: const EdgeInsets.all(AppSpacing.lg),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+        shape: appSuperellipse(
+          radius: AppRadius.lg,
           side: BorderSide(
             color: _hasFocus
                 ? Theme.of(context).colorScheme.primary

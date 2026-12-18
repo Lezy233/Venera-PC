@@ -22,6 +22,7 @@ import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
 
 import 'comic_tile.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 
 class SliverGridComics extends StatefulWidget {
@@ -277,11 +278,11 @@ class _SliverGridComics extends StatelessWidget {
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
               : AppMotion.fast,
-          decoration: BoxDecoration(
+          decoration: appSurface(
             color: isSelected
                 ? Theme.of(context).colorScheme.accentContainer
                 : null,
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            radius: AppRadius.md,
           ),
           margin: const EdgeInsets.all(AppSpacing.xs),
           child: comic,
@@ -558,9 +559,9 @@ class ComicListState extends State<ComicList> {
           child: Center(
             child: Material(
               color: Theme.of(context).colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(8),
+              shape: appSuperellipse(radius: 8),
               child: ClickInkWell(
-                borderRadius: BorderRadius.circular(8),
+                customBorder: appSuperellipse(radius: 8),
                 onTap: _showJumpToPageDialog,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

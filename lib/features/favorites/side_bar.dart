@@ -5,6 +5,7 @@ import 'package:venera_next/foundation/application_preferences.dart';
 import 'package:venera_next/foundation/global_preference_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'sidebar_sections.dart';
 import 'package:venera_next/components/button.dart';
@@ -302,73 +303,85 @@ class _FavoritesFolderSidebarState extends State<FavoritesFolderSidebar>
                     ),
                   },
                   child: ExcludeSemantics(
-                    child: Material(
-                      color: current != null
-                          ? scheme.primaryContainer.withValues(
-                              alpha: AppOpacity.selectedContainer,
-                            )
-                          : scheme.surface.withValues(alpha: 0),
-                      child: InkWell(
-                        canRequestFocus: false,
-                        onTap: toggle,
-                        child: Container(
-                          constraints: const BoxConstraints(
-                            minHeight: AppSizes.navItemSize,
+                    // Inset rounded block (`design-spec.md` §1): no
+                    // full-width fill and no leading selection bar.
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                      ),
+                      child: Material(
+                        color: current != null
+                            ? scheme.accentContainer.withValues(
+                                alpha: AppOpacity.selectedContainer,
+                              )
+                            : Colors.transparent,
+                        animateColor: true,
+                        animationDuration:
+                            MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : AppMotion.fast,
+                        shape: appSuperellipse(radius: AppRadius.md),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          canRequestFocus: false,
+                          onTap: toggle,
+                          customBorder: appSuperellipse(radius: AppRadius.md),
+                          hoverColor: scheme.onSurface.withValues(
+                            alpha: AppOpacity.hover,
                           ),
-                          decoration: BoxDecoration(
-                            border: Border(
-                              left: BorderSide(
-                                width: AppSizes.settingsSelectedIndicatorWidth,
-                                color: current != null
-                                    ? scheme.primary
-                                    : scheme.primary.withValues(alpha: 0),
-                              ),
-                              bottom: BorderSide(
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minHeight: AppSizes.navItemSize,
+                            ),
+                            decoration: appSurface(
+                              radius: AppRadius.md,
+                              side: BorderSide(
                                 width: AppSizes.hairline,
                                 color: _focusedHeaders.contains(section)
                                     ? scheme.primary
-                                    : scheme.primary.withValues(alpha: 0),
+                                    : Colors.transparent,
                               ),
                             ),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs,
-                            vertical: AppSpacing.sm,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                expanded
-                                    ? Icons.expand_more
-                                    : Icons.chevron_right,
-                                size: AppSizes.shellIconSize,
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              Icon(icon, size: AppSizes.shellIconSize),
-                              const SizedBox(width: AppSpacing.xs),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    if (current != null)
-                                      Text(
-                                        current,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: AppFontSize.bodySmall,
-                                          color: scheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                  ],
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs,
+                              vertical: AppSpacing.sm,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  expanded
+                                      ? Icons.expand_more
+                                      : Icons.chevron_right,
+                                  size: AppSizes.shellIconSize,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: AppSpacing.xs),
+                                Icon(icon, size: AppSizes.shellIconSize),
+                                const SizedBox(width: AppSpacing.xs),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      if (current != null)
+                                        Text(
+                                          current,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: AppFontSize.bodySmall,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -750,9 +763,9 @@ class _FavoritesFolderSidebarState extends State<FavoritesFolderSidebar>
             Container(
               margin: EdgeInsets.only(right: 8),
               padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
+              decoration: appSurface(
                 color: context.colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(8),
+                radius: 8,
               ),
               child: Text(count.toString()),
             ),

@@ -11,6 +11,7 @@ import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
 import 'package:venera_next/components/bookshelf_preview.dart';
 import 'package:venera_next/components/bookshelf_workspace.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
+import 'package:venera_next/components/desktop_top_bar.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/favorites/favorites_manager.dart';
@@ -157,17 +158,20 @@ void main() {
       );
       expect(find.text('Home').hitTestable(), findsNothing);
 
-      // Compact overlay keeps the fixed entries and vertical tab list. On
-      // Linux side mode the independent top bar (and its toggle) is hidden,
-      // so open the overlay through the registered chrome toggle.
+      // Compact overlay keeps the fixed entries and vertical tab list. The
+      // independent top bar is hidden in side mode, so the sidebar switch
+      // lives in the floating nav capsule at the content's top-left corner
+      // (`design-spec.md` §4) and opening the overlay is a tap on it.
       tester.view.physicalSize = const Size(600, 900);
       await tester.pumpAndSettle();
       final chrome = DesktopChromeScope.maybeRead(
         tester.element(find.byType(DesktopWorkspace)),
       )!;
-      expect(find.byTooltip('Toggle bookshelf'), findsNothing);
-      chrome.toggleBookshelf();
+      expect(find.byKey(DesktopFloatingNavCluster.clusterKey), findsOneWidget);
+      expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
+      await tester.tap(find.byKey(DesktopFloatingNavCluster.toggleKey));
       await tester.pumpAndSettle();
+      expect(find.byKey(DesktopFloatingNavCluster.clusterKey), findsNothing);
       expect(find.byKey(const ValueKey('bookshelf-scrim')), findsOneWidget);
       expect(find.byType(VerticalTabList), findsOneWidget);
       expect(
@@ -177,6 +181,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('bookshelf-scrim')), findsNothing);
+      expect(find.byKey(DesktopFloatingNavCluster.clusterKey), findsOneWidget);
 
       // Immersive reading hides both the sidebar and the vertical tab list.
       tester.view.physicalSize = const Size(1400, 900);

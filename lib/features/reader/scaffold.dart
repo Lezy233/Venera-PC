@@ -4,6 +4,7 @@ import 'package:venera_next/components/settings_save_state.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/features/reader/status_info.dart';
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/reader/progress_bar.dart';
 import 'package:venera_next/features/reader/bottom_actions.dart';
 import 'package:venera_next/features/reader/top_bar.dart';
@@ -1039,10 +1040,7 @@ class _BottomResizeHandle extends StatelessWidget {
             child: Container(
               width: 40,
               height: 3,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(2),
-              ),
+              decoration: appSurface(color: color, radius: 2),
             ),
           ),
         ),

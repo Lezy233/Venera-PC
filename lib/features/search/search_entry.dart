@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/gesture.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/translations.dart';
@@ -19,9 +20,9 @@ class SearchEntry extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Material(
           color: context.colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(32),
+          shape: appSuperellipse(radius: 32),
           child: ClickInkWell(
-            borderRadius: BorderRadius.circular(32),
+            customBorder: appSuperellipse(radius: 32),
             onTap: () {
               context.to(() => const SearchPage());
             },

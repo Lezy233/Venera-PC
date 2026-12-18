@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher_string.dart';
 import 'package:venera_next/components/button.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
 import 'package:venera_next/components/settings_save_state.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/settings/data_sync_schedule_fields.dart';
 import 'package:venera_next/features/sync/sync.dart';
 import 'package:venera_next/features/webdav_library/webdav_library.dart';
@@ -183,9 +184,9 @@ class _DataSyncWebdavSettingState extends State<DataSyncWebdavSetting> {
                 child: syncMode != DataSyncMode.manual
                     ? Container(
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
+                        decoration: appSurface(
                           color: Theme.of(context).colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
+                          radius: 8,
                         ),
                         child: Row(
                           children: [
@@ -374,9 +375,9 @@ class _BackupWebdavSettingState extends SettingsSaveState<BackupWebdavSetting> {
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
+                decoration: appSurface(
                   color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(8),
+                  radius: 8,
                 ),
                 child: Row(
                   children: [
@@ -580,9 +581,9 @@ class _WebDavComicLibrarySettingState
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
+                decoration: appSurface(
                   color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(8),
+                  radius: 8,
                 ),
                 child: Row(
                   children: [

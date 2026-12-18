@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 import 'package:venera_next/components/layout.dart';
 import 'package:venera_next/components/rich_comment_content.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/comic_details/action_button.dart';
 import 'package:venera_next/features/comic_details/comments_page.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
@@ -132,9 +133,9 @@ class _CommentWidget extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 8, 0, 8),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       width: 324,
-      decoration: BoxDecoration(
+      decoration: appSurface(
         color: context.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
+        radius: 12,
       ),
       child: Column(
         children: [
@@ -144,8 +145,8 @@ class _CommentWidget extends StatelessWidget {
                 Container(
                   width: 36,
                   height: 36,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
+                  decoration: appSurface(
+                    radius: 18,
                     color: context.colorScheme.surfaceContainer,
                   ),
                   clipBehavior: Clip.antiAlias,

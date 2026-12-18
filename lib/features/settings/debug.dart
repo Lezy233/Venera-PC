@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/appbar.dart';
-import 'package:venera_next/components/scroll.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/features/settings/logs.dart';
 import 'package:venera_next/features/settings/debug_evaluator.dart';
@@ -14,6 +14,7 @@ import 'package:venera_next/foundation/log.dart';
 import 'package:venera_next/foundation/application_preferences.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
+import 'package:venera_next/components/panel_host.dart';
 
 void _reportDebugFailure(Object error, StackTrace stack) {
   try {
@@ -87,9 +88,10 @@ class DebugPageState extends State<DebugPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SmoothCustomScrollView(
+    return SettingsScrollBody(
       slivers: [
-        SliverAppbar(title: Text("Debug".tl)),
+        if (!PanelHostScope.isPanelEntry(context))
+          SliverAppbar(title: Text("Debug".tl)),
         CallbackSetting(
           title: "Reload Configs".tl,
           actionTitle: "Reload".tl,
@@ -142,9 +144,9 @@ class DebugPageState extends State<DebugPage> {
                 width: double.infinity,
                 height: 200,
                 margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                decoration: BoxDecoration(
-                  border: Border.all(color: context.colorScheme.outline),
-                  borderRadius: BorderRadius.circular(4),
+                decoration: appSurface(
+                  side: BorderSide(color: context.colorScheme.outline),
+                  radius: 4,
                 ),
                 child: SingleChildScrollView(
                   child: SelectableText(result).paddingAll(4),

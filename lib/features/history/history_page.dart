@@ -9,6 +9,7 @@ import 'package:venera_next/components/flyout.dart';
 import 'package:venera_next/components/menu.dart';
 import 'package:venera_next/components/message.dart';
 import 'package:venera_next/components/scroll.dart';
+import 'package:venera_next/components/workspace_page_scope.dart';
 import 'package:venera_next/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/foundation/comic_type.dart';
@@ -285,24 +286,32 @@ class _HistoryPageState extends State<HistoryPage> {
         body: SmoothCustomScrollView(
           slivers: [
             SliverAppbar(
-              leading: Tooltip(
-                message: multiSelectMode ? "Cancel".tl : "Back".tl,
-                child: IconButton(
-                  onPressed: () {
-                    if (multiSelectMode) {
-                      setState(() {
-                        multiSelectMode = false;
-                        selectedComics.clear();
-                      });
-                    } else {
-                      context.pop();
-                    }
-                  },
-                  icon: multiSelectMode
-                      ? const Icon(Icons.close)
-                      : const Icon(Icons.arrow_back),
-                ),
-              ),
+              // Multi-select cancel is a mode exit, not navigation, so it
+              // stays. The back action belongs to the desktop workspace shell
+              // when that shell renders one for the page area.
+              // See `design-spec.md` §7.1.
+              leading: multiSelectMode
+                  ? Tooltip(
+                      message: "Cancel".tl,
+                      child: IconButton(
+                        onPressed: () {
+                          setState(() {
+                            multiSelectMode = false;
+                            selectedComics.clear();
+                          });
+                        },
+                        icon: const Icon(Icons.close),
+                      ),
+                    )
+                  : shellProvidesPageBack(context)
+                  ? const SizedBox()
+                  : Tooltip(
+                      message: "Back".tl,
+                      child: IconButton(
+                        onPressed: context.pop,
+                        icon: const Icon(Icons.arrow_back),
+                      ),
+                    ),
               title: multiSelectMode
                   ? Text(selectedComics.length.toString())
                   : Text('History'.tl),

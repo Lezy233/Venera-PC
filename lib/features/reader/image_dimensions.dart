@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'auto_reading.dart';
 import 'package:venera_next/foundation/image_provider/base_image_provider.dart';
 import 'package:venera_next/foundation/translations.dart';
@@ -142,11 +143,11 @@ class ImageDimensionsOverlay extends StatelessWidget {
                     horizontal: 5,
                     vertical: 2,
                   ),
-                  decoration: BoxDecoration(
+                  decoration: appSurface(
                     color: colors.surfaceContainerHighest.withValues(
                       alpha: 0.9,
                     ),
-                    borderRadius: BorderRadius.circular(4),
+                    radius: 4,
                   ),
                   child: Text(
                     '$width × $height',

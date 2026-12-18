@@ -3,6 +3,7 @@ import 'package:venera_next/foundation/comment_markup.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/log.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/image_provider/cached_image.dart';
@@ -240,8 +241,8 @@ class _RichCommentContentState extends State<RichCommentContent> {
             spacing: 4,
             children: images.map((e) {
               Widget image = Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
+                decoration: appSurface(
+                  radius: 8,
                   color: Theme.of(context).colorScheme.surfaceContainerLow,
                 ),
                 width: 100,

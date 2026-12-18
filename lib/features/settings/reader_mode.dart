@@ -13,6 +13,7 @@ import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/components/settings_save_state.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/log.dart';
+import 'setting_components.dart';
 
 class ReaderModeSettings extends StatefulWidget {
   const ReaderModeSettings({
@@ -276,7 +277,7 @@ class _ReaderModeSettingsState extends SettingsSaveState<ReaderModeSettings> {
     final cid = widget.comicId;
     final source = widget.sourceKey;
     if (cid == null || source == null) {
-      final body = Column(
+      final body = SettingRowList(
         children: [
           SwitchListTile(
             title: Text('Choose reading mode automatically'.tl),
@@ -319,8 +320,7 @@ class _ReaderModeSettingsState extends SettingsSaveState<ReaderModeSettings> {
       ComicLayout.longStrip => 'Long-strip comic'.tl,
       ComicLayout.unknown => 'Not identified'.tl,
     };
-    final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final body = SettingRowList(
       children: [
         _ModifiedRow(
           modified:

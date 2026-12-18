@@ -1,5 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/context.dart';
 
 import 'consts.dart';
@@ -67,7 +69,7 @@ class AnimatedTapRegion extends StatefulWidget {
     super.key,
     required this.child,
     required this.onTap,
-    this.borderRadius = 0,
+    this.borderRadius = AppRadius.md,
     this.footer,
   });
 
@@ -89,12 +91,21 @@ class _AnimatedTapRegionState extends State<AnimatedTapRegion> {
 
   @override
   Widget build(BuildContext context) {
-    final surface = AnimatedPhysicalModel(
+    // `AnimatedPhysicalModel` only takes a `BorderRadius`, so the elevation
+    // transition is driven here and the surface is painted by a superellipse
+    // [PhysicalShape] (`design-spec.md` §1, §2.2).
+    final surface = TweenAnimationBuilder<double>(
       duration: fastAnimationDuration,
-      elevation: isHovered ? 3 : 1,
-      color: context.colorScheme.surface,
-      shadowColor: context.colorScheme.shadow,
-      borderRadius: BorderRadius.circular(widget.borderRadius),
+      tween: Tween<double>(end: isHovered ? 3 : 1),
+      builder: (context, elevation, child) {
+        return PhysicalShape(
+          clipper: appShapeClipper(radius: widget.borderRadius),
+          elevation: elevation,
+          color: context.colorScheme.surface,
+          shadowColor: context.colorScheme.shadow,
+          child: child,
+        );
+      },
       child: widget.child,
     );
     return MouseRegion(

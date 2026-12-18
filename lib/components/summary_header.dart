@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
 
 /// A compact overview title/count that keeps the trailing navigation cue visible.
@@ -32,9 +33,9 @@ class SummaryHeader extends StatelessWidget {
                     horizontal: 8,
                     vertical: 2,
                   ),
-                  decoration: BoxDecoration(
+                  decoration: appSurface(
                     color: Theme.of(context).colorScheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(8),
+                    radius: 8,
                   ),
                   child: Text(count.toString(), style: ts.s12),
                 ),

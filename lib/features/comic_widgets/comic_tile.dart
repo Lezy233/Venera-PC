@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:venera_next/components/workspace_navigation_scope.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/application_preferences.dart';
 import 'package:venera_next/foundation/global_preference_store.dart';
@@ -494,7 +495,7 @@ class ComicTile extends StatelessWidget {
 
     Widget interactive(Widget content) => ClickInkWell(
       hoverColor: hoverColor,
-      borderRadius: BorderRadius.circular(type == 'detailed' ? 12 : 8),
+      customBorder: appSuperellipse(radius: type == 'detailed' ? 12 : 8),
       onTap: _onTap,
       onLongPress: enableLongPressed ? () => _onLongPressed(context) : null,
       onSecondaryTapDown: (detail) => onSecondaryTap(detail, context),
@@ -553,9 +554,7 @@ class ComicTile extends StatelessWidget {
                     ? 4
                     : 6,
                 child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4),
-                  ),
+                  decoration: appSurface(radius: 4),
                   clipBehavior: Clip.antiAlias,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -643,10 +642,10 @@ class ComicTile extends StatelessWidget {
         Widget image = Container(
           width: height * 0.68,
           height: double.infinity,
-          decoration: BoxDecoration(
+          decoration: appSurface(
             color: Theme.of(context).colorScheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(8),
-            boxShadow: [
+            radius: 8,
+            shadows: [
               BoxShadow(
                 color: context.colorScheme.outlineVariant,
                 blurRadius: 1,
@@ -698,10 +697,10 @@ class ComicTile extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         Widget image = Container(
-          decoration: BoxDecoration(
+          decoration: appSurface(
             color: context.colorScheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(8),
-            boxShadow: [
+            radius: 8,
+            shadows: [
               BoxShadow(
                 color: Colors.black.toOpacity(0.2),
                 blurRadius: 2,
@@ -761,8 +760,8 @@ class ComicTile extends StatelessWidget {
                                 : constraints.maxWidth < 150
                                 ? const EdgeInsets.fromLTRB(4, 2, 4, 2)
                                 : const EdgeInsets.fromLTRB(5, 2, 5, 2),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
+                            decoration: appSurface(
+                              radius: 8,
                               color: Colors.black.toOpacity(0.5),
                             ),
                             constraints: BoxConstraints(
@@ -825,10 +824,10 @@ class ComicTile extends StatelessWidget {
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 88;
         Widget image = Container(
-          decoration: BoxDecoration(
+          decoration: appSurface(
             color: context.colorScheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(8),
-            boxShadow: [
+            radius: 8,
+            shadows: [
               BoxShadow(
                 color: Colors.black.toOpacity(0.16),
                 blurRadius: 2,
@@ -900,9 +899,9 @@ class ComicTile extends StatelessWidget {
                 ).read(FavoritePreferences.density) ==
                 'compact';
         Widget image = Container(
-          decoration: BoxDecoration(
+          decoration: appSurface(
             color: context.colorScheme.contentSurfaceRaised,
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            radius: AppRadius.md,
           ),
           clipBehavior: Clip.antiAlias,
           child: buildImage(context),
@@ -1088,9 +1087,9 @@ class _ComicSelectionControlState extends State<_ComicSelectionControl> {
         onEnter: (_) => setState(() => hovered = true),
         onExit: (_) => setState(() => hovered = false),
         child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(
+          decoration: appSurface(
+            radius: AppRadius.md,
+            side: BorderSide(
               color: widget.selected
                   ? Theme.of(context).colorScheme.primary
                   : Theme.of(context).colorScheme.outline.withValues(alpha: 0),
@@ -1107,7 +1106,7 @@ class _ComicSelectionControlState extends State<_ComicSelectionControl> {
                   right: AppSpacing.xs,
                   child: Material(
                     color: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    shape: appSuperellipse(radius: AppRadius.md),
                     child: Checkbox(
                       semanticLabel: 'Select @title'.tlParams({
                         'title': widget.title,
@@ -1323,11 +1322,11 @@ class _ComicDescription extends StatelessWidget {
                           constraints: BoxConstraints(
                             maxWidth: constraints.maxWidth * 0.45,
                           ),
-                          decoration: BoxDecoration(
+                          decoration: appSurface(
                             color: s == "Unavailable"
                                 ? context.colorScheme.errorContainer
                                 : context.colorScheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(8),
+                            radius: 8,
                           ),
                           child: Center(
                             widthFactor: 1,
@@ -1365,9 +1364,9 @@ class _ComicDescription extends StatelessWidget {
             if (badge != null)
               Container(
                 padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
-                decoration: BoxDecoration(
+                decoration: appSurface(
                   color: Theme.of(context).colorScheme.tertiaryContainer,
-                  borderRadius: const BorderRadius.all(Radius.circular(8)),
+                  radius: 8,
                 ),
                 child: Center(
                   child: Text(
@@ -1554,8 +1553,8 @@ class SimpleComicTile extends StatelessWidget {
     child = Container(
       width: 98,
       height: 136,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
+      decoration: appSurface(
+        radius: 8,
         color: Theme.of(context).colorScheme.secondaryContainer,
       ),
       clipBehavior: Clip.antiAlias,
@@ -1572,9 +1571,11 @@ class SimpleComicTile extends StatelessWidget {
               left: 0,
               top: 0,
               child: Container(
-                decoration: const BoxDecoration(
-                  borderRadius: BorderRadius.only(
-                    bottomRight: Radius.circular(4),
+                decoration: const ShapeDecoration(
+                  shape: RoundedSuperellipseBorder(
+                    borderRadius: BorderRadius.only(
+                      bottomRight: Radius.circular(4),
+                    ),
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -1601,7 +1602,7 @@ class SimpleComicTile extends StatelessWidget {
     }
 
     child = AnimatedTapRegion(
-      borderRadius: 8,
+      borderRadius: AppRadius.md,
       footer: withTitle
           ? Padding(
               padding: const EdgeInsets.only(top: 4),

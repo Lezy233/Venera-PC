@@ -568,6 +568,11 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
                                 registry: tab.tasks,
                                 child: DesktopChromeScope(
                                   controller: tab.chrome,
+                                  // The workspace top bar (or the vertical
+                                  // sidebar header) owns back/forward for the
+                                  // pages of this tab, so they drop their own
+                                  // back button. See `design-spec.md` §7.1.
+                                  providesPageBack: true,
                                   child: HeroControllerScope(
                                     controller: tab.heroes,
                                     child: Navigator(

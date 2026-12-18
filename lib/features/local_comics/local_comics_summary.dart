@@ -8,6 +8,7 @@ import 'package:venera_next/components/message.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
 import 'package:venera_next/components/select.dart';
 import 'package:venera_next/components/window_selection_task.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/selection_operation.dart';
 import 'package:venera_next/foundation/log.dart';
 import 'package:venera_next/features/comic_details/comic_details.dart';
@@ -63,15 +64,15 @@ class _LocalComicsSummaryState extends State<LocalComicsSummary> {
     return SliverToBoxAdapter(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(
+        decoration: appSurface(
+          radius: 8,
+          side: BorderSide(
             color: Theme.of(context).colorScheme.outlineVariant,
             width: 0.6,
           ),
-          borderRadius: BorderRadius.circular(8),
         ),
         child: ClickInkWell(
-          borderRadius: BorderRadius.circular(8),
+          customBorder: appSuperellipse(radius: 8),
           onTap: () {
             context.to(() => const LocalComicsPage());
           },
@@ -89,9 +90,9 @@ class _LocalComicsSummaryState extends State<LocalComicsSummary> {
                         horizontal: 8,
                         vertical: 2,
                       ),
-                      decoration: BoxDecoration(
+                      decoration: appSurface(
                         color: Theme.of(context).colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(8),
+                        radius: 8,
                       ),
                       child: Text(count.toString(), style: ts.s12),
                     ),

@@ -123,16 +123,6 @@ Finder _verticalTab(String id) => find.descendant(
 Finder _verticalTabAt(DesktopWorkspaceState workspace, int index) =>
     _verticalTab(workspace.record.tabs[index].id);
 
-Finder get _newTabButton => find.descendant(
-  of: find.byType(VerticalTabList),
-  matching: find.text('New tab'),
-);
-
-Finder get _newTabControl => find.descendant(
-  of: find.byType(VerticalTabList),
-  matching: find.byKey(const ValueKey('vertical-tab-new')),
-);
-
 Finder get _settingsButton => find.descendant(
   of: find.byType(VerticalTabList),
   matching: find.byKey(const ValueKey('vertical-tab-settings')),
@@ -624,7 +614,9 @@ void main() {
       final workspace = _workspace(tester);
       await setPosition(tester, 'side');
 
-      await tester.tap(_newTabButton);
+      // Every fixed entry creates a fresh root tab; the sidebar has no
+      // separate "New tab" row (`design-spec.md` §4).
+      await tester.tap(_entry('favorites'));
       await settle(tester);
       final ids = _tabIds(workspace);
       final activeId = workspace.record.activeId;
@@ -684,24 +676,38 @@ void main() {
   });
 
   testWidgets(
-    'side mode puts the new tab button first and settings at the bottom left',
+    'side mode puts the fixed entries at the top and settings at the bottom left',
     (tester) async {
       final host = await createHost(tester);
       await host.mount(tester);
       final workspace = _workspace(tester);
       await setPosition(tester, 'side');
 
-      final listRect = tester.getRect(find.byType(VerticalTabList));
-      final newRect = tester.getRect(_newTabControl);
+      final list = find.byType(VerticalTabList);
+      final listRect = tester.getRect(list);
       final entryRects = [
         for (final kind in _kinds) tester.getRect(_entry(kind)),
       ];
       final firstTab = tester.getRect(_verticalTabAt(workspace, 0));
       final settingsRect = tester.getRect(_settingsButton);
 
-      // Order: new tab -> fixed entries -> ordinary tabs -> settings.
-      expect(newRect.top, greaterThanOrEqualTo(listRect.top));
-      expect(newRect.bottom, lessThanOrEqualTo(entryRects.first.top));
+      // No separate "New tab" row: the five fixed entries are the top group.
+      expect(
+        find.descendant(of: list, matching: find.text('New tab')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: list,
+          matching: find.byKey(const ValueKey('vertical-tab-new')),
+        ),
+        findsNothing,
+      );
+      expect(entryRects.first.top, greaterThanOrEqualTo(listRect.top));
+      expect(
+        entryRects.first.top - listRect.top,
+        lessThanOrEqualTo(AppSpacing.sm * 3),
+      );
       for (var i = 1; i < entryRects.length; i++) {
         expect(
           entryRects[i].center.dx,
@@ -733,11 +739,17 @@ void main() {
       );
       expect(settingsIcon.right, lessThanOrEqualTo(settingsLabel.left));
 
-      // New tab and settings are keyboard focusable and activate with Enter.
-      await _focusEntry(tester, _newTabControl);
+      // A fixed entry and settings are keyboard focusable and activate with
+      // Enter.
+      final tabsBefore = workspace.record.tabs.length;
+      await _focusEntry(tester, _entry('categories'));
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await settle(tester);
-      expect(workspace.record.tabs, hasLength(2));
+      expect(workspace.record.tabs, hasLength(tabsBefore + 1));
+      expect(
+        workspace.record.active!.current.kind,
+        WorkspacePageKind.categories,
+      );
 
       final activeId = workspace.record.activeId;
       final stackLength = workspace.record.active!.routes.length;
@@ -773,9 +785,10 @@ void main() {
       final workspace = _workspace(tester);
       await setPosition(tester, 'side');
 
-      await tester.tap(_newTabButton);
+      // Fixed-entry clicks create fresh root tabs (no "New tab" row).
+      await tester.tap(_entry('favorites'));
       await settle(tester);
-      await tester.tap(_newTabButton);
+      await tester.tap(_entry('favorites'));
       await settle(tester);
       final ids = _tabIds(workspace);
       final activeId = workspace.record.activeId;
@@ -803,7 +816,7 @@ void main() {
   );
 
   testWidgets(
-    'the new tab button stays visible and clickable at the top of a long list',
+    'the fixed entries stay visible and clickable at the top of a long list',
     (tester) async {
       final host = await createHost(tester);
       await host.mount(tester);
@@ -839,10 +852,12 @@ void main() {
         ).hitTestable(),
         findsOneWidget,
       );
-      expect(_newTabButton.hitTestable(), findsOneWidget);
+      for (final kind in _kinds) {
+        expect(_entry(kind).hitTestable(), findsOneWidget);
+      }
 
       final before = workspace.record.tabs.length;
-      await tester.tap(_newTabButton.hitTestable());
+      await tester.tap(_entry('favorites').hitTestable());
       await settle(tester);
       expect(workspace.record.tabs.length, before + 1);
       expect(workspace.record.activeId, workspace.record.tabs.last.id);
@@ -858,7 +873,7 @@ void main() {
       final workspace = _workspace(tester);
       await setPosition(tester, 'side');
 
-      await tester.tap(_newTabButton);
+      await tester.tap(_entry('favorites'));
       await settle(tester);
       final ids = _tabIds(workspace);
       expect(ids, hasLength(2));
@@ -942,7 +957,7 @@ void main() {
       final workspace = _workspace(tester);
       await setPosition(tester, 'side');
 
-      await tester.tap(_newTabButton);
+      await tester.tap(_entry('favorites'));
       await settle(tester);
       final ids = _tabIds(workspace);
       final activeId = workspace.record.activeId;
@@ -969,8 +984,8 @@ void main() {
   // ---------------------------------------------------------------------
 
   testWidgets(
-    'side mode preview stays open across new, switch, close and fixed-entry '
-    'clicks while the pointer remains in the panel, then closes after leaving',
+    'side mode preview stays open across fixed-entry, switch and close clicks '
+    'while the pointer remains in the panel, then closes after leaving',
     (tester) async {
       resetBookshelfPreview();
       addTearDown(resetBookshelfPreview);
@@ -1009,12 +1024,12 @@ void main() {
       expect(preview, findsOneWidget);
 
       final initialCount = workspace.record.tabs.length;
-      final newTab = find.descendant(
+      final searchEntry = find.descendant(
         of: preview,
-        matching: find.text('New tab'),
+        matching: find.byKey(const ValueKey('vertical-tab-entry-search')),
       );
-      expect(newTab, findsOneWidget);
-      await tester.tap(newTab);
+      expect(searchEntry, findsOneWidget);
+      await tester.tap(searchEntry);
       await settle(tester);
       expect(workspace.record.tabs, hasLength(initialCount + 1));
       expect(preview, findsOneWidget);
@@ -1234,12 +1249,15 @@ void main() {
 
     tester.view.physicalSize = const Size(600, 900);
     await tester.pumpAndSettle();
-    // The Linux side-mode shell has no independent top bar toggle; open the
-    // compact overlay through the same chrome toggle it is bound to.
-    expect(find.byTooltip('Toggle bookshelf'), findsNothing);
+    // The side-mode shell has no independent top bar toggle; the folded
+    // sidebar keeps it in the floating nav capsule at the content's top-left
+    // corner (`design-spec.md` §4) until the overlay opens.
+    expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
+    expect(find.byKey(const ValueKey('floating-nav-cluster')), findsOneWidget);
     host.chrome.toggleBookshelf();
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('floating-nav-cluster')), findsNothing);
     expect(find.byKey(const ValueKey('bookshelf-scrim')), findsOneWidget);
     expect(find.byType(VerticalTabList), findsOneWidget);
     for (final kind in _kinds) {

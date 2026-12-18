@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
@@ -9,7 +11,7 @@ class HoverBox extends StatefulWidget {
   const HoverBox({
     super.key,
     required this.child,
-    this.borderRadius = BorderRadius.zero,
+    this.borderRadius = const BorderRadius.all(Radius.circular(AppRadius.md)),
   });
 
   final Widget child;
@@ -31,7 +33,7 @@ class _HoverBoxState extends State<HoverBox> {
       cursor: SystemMouseCursors.click,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        decoration: BoxDecoration(
+        decoration: appSurface(
           color: isHover
               ? Theme.of(context).colorScheme.surfaceContainerLow
               : null,
@@ -210,10 +212,10 @@ class _ButtonState extends State<Button> {
           duration: const Duration(milliseconds: 160),
           padding: padding,
           constraints: const BoxConstraints(minWidth: 76, minHeight: 32),
-          decoration: BoxDecoration(
+          decoration: appSurface(
             color: buttonColor,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow:
+            radius: 16,
+            shadows:
                 (isHover &&
                     !isLoading &&
                     (widget.type == ButtonType.filled ||
@@ -226,14 +228,14 @@ class _ButtonState extends State<Button> {
                     ),
                   ]
                 : null,
-            border: widget.type == ButtonType.outlined
-                ? Border.all(
+            side: widget.type == ButtonType.outlined
+                ? BorderSide(
                     color:
                         widget.color ??
                         Theme.of(context).colorScheme.outlineVariant,
                     width: 0.6,
                   )
-                : null,
+                : BorderSide.none,
           ),
           child: AnimatedSize(
             duration: const Duration(milliseconds: 160),
@@ -344,11 +346,11 @@ class _IconButtonState extends State<_IconButton> {
         child: Tooltip(
           message: widget.tooltip ?? "",
           child: Container(
-            decoration: BoxDecoration(
+            decoration: appSurface(
               color: isHover
                   ? Theme.of(context).colorScheme.outlineVariant.toOpacity(0.4)
                   : null,
-              borderRadius: BorderRadius.circular((iconSize + 12) / 2),
+              radius: (iconSize + 12) / 2,
             ),
             padding: const EdgeInsets.all(6),
             child: icon,

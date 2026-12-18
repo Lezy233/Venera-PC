@@ -1,6 +1,9 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:venera_next/components/panel_host.dart';
+import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/routing/app_navigation.dart';
 import 'package:venera_next/foundation/app_page_route.dart';
@@ -49,9 +52,9 @@ class PopUpWidget<T> extends PopupRoute<T> {
       route: this,
       child: Container(
         decoration: showPopUp
-            ? BoxDecoration(
-                borderRadius: BorderRadius.all(Radius.circular(12)),
-                boxShadow: context.brightness == ui.Brightness.dark
+            ? appSurface(
+                radius: AppRadius.lg,
+                shadows: context.brightness == ui.Brightness.dark
                     ? [
                         BoxShadow(
                           color: Colors.white.withAlpha(50),
@@ -155,6 +158,9 @@ class _PopUpWidgetScaffoldState extends State<PopUpWidgetScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    if (PanelHostScope.isPanelEntry(context)) {
+      return _buildPanelEntry(context);
+    }
     return Material(
       child: Column(
         children: [
@@ -235,6 +241,36 @@ class _PopUpWidgetScaffoldState extends State<PopUpWidgetScaffold> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Floating settings panels own the title bar and the close action, so a
+  /// page hosted there keeps only its body and its own actions. The panel
+  /// viewport also owns the scroll bar, which must stay on its edge.
+  /// See `design-spec.md` §4, §7.2.
+  Widget _buildPanelEntry(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.tailing != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: widget.tailing!,
+            ),
+          ),
+        Flexible(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: widget.body,
+          ),
+        ),
+      ],
     );
   }
 }

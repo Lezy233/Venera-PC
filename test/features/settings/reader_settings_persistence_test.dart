@@ -437,9 +437,13 @@ void main() {
       );
       final release = Completer<void>();
       final exclusive = AppDataOperations.instance.run(() => release.future);
-      await tester.tap(
-        find.descendant(of: control, matching: find.byType(Switch)),
+      final toggle = find.descendant(
+        of: control,
+        matching: find.byType(Switch),
       );
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
       await tester.pump();
       expect(appdata.settings['showChapterComments'], isTrue);
       expect(appdata.settings['showChapterCommentsAtEnd'], isTrue);

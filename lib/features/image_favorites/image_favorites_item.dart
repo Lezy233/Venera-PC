@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:venera_next/components/gesture.dart';
 import 'package:venera_next/components/image.dart';
 import 'package:venera_next/components/menu.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/comic_details/comic_details.dart';
 import 'package:venera_next/features/comic_source/comic_source_api.dart';
 import 'package:venera_next/features/history/history_api.dart';
@@ -146,15 +147,15 @@ class _ImageFavoritesItemState extends State<ImageFavoritesItem>
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      decoration: BoxDecoration(
-        border: Border.all(
+      decoration: appSurface(
+        radius: 8,
+        side: BorderSide(
           color: Theme.of(context).colorScheme.outlineVariant,
           width: 0.6,
         ),
-        borderRadius: BorderRadius.circular(8),
       ),
       child: ClickInkWell(
-        borderRadius: BorderRadius.circular(8),
+        customBorder: appSuperellipse(radius: 8),
         onSecondaryTapDown: onSecondaryTap,
         onLongPress: onLongPress,
         onTap: () {
@@ -206,12 +207,12 @@ class _ImageFavoritesItemState extends State<ImageFavoritesItem>
       onLongPress: () {
         goPhotoView(image);
       },
-      borderRadius: BorderRadius.circular(8),
+      customBorder: appSuperellipse(radius: 8),
       child: Container(
         width: 98,
         height: 128,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
+        decoration: appSurface(
+          radius: 8,
           color: isSelected
               ? Theme.of(context).colorScheme.primaryContainer
               : null,
@@ -221,8 +222,8 @@ class _ImageFavoritesItemState extends State<ImageFavoritesItem>
           children: [
             Container(
               height: 128,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
+              decoration: appSurface(
+                radius: 8,
                 color: Theme.of(context).colorScheme.secondaryContainer,
               ),
               clipBehavior: Clip.antiAlias,
@@ -277,9 +278,9 @@ class _ImageFavoritesItemState extends State<ImageFavoritesItem>
         ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
+          decoration: appSurface(
             color: Theme.of(context).colorScheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(8),
+            radius: 8,
           ),
           child: Text(
             "${imageFavorites.length}/${widget.imageFavoritesComic.maxPageFromEp}",

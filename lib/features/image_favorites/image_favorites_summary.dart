@@ -2,6 +2,7 @@ import 'package:venera_next/features/history/history_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/gesture.dart';
 import 'package:venera_next/components/scroll.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/comic_source/comic_source_api.dart';
 import 'package:venera_next/features/history/image_favorites.dart';
 import 'package:venera_next/features/history/history_api.dart';
@@ -76,15 +77,15 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
     return SliverToBoxAdapter(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(
+        decoration: appSurface(
+          radius: 8,
+          side: BorderSide(
             color: Theme.of(context).colorScheme.outlineVariant,
             width: 0.6,
           ),
-          borderRadius: BorderRadius.circular(8),
         ),
         child: ClickInkWell(
-          borderRadius: BorderRadius.circular(8),
+          customBorder: appSuperellipse(radius: 8),
           onTap: () {
             context.to(() => ImageFavoritesPage(manager: _manager));
           },
@@ -103,11 +104,11 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
                           horizontal: 8,
                           vertical: 2,
                         ),
-                        decoration: BoxDecoration(
+                        decoration: appSurface(
                           color: Theme.of(
                             context,
                           ).colorScheme.secondaryContainer,
-                          borderRadius: BorderRadius.circular(8),
+                          radius: 8,
                         ),
                         child: Text(
                           imageFavoritesCompute!.count.toString(),
@@ -149,7 +150,7 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
   Widget buildTypeButton(int type, String text) {
     const radius = 24.0;
     return ClickInkWell(
-      borderRadius: BorderRadius.circular(radius),
+      customBorder: appSuperellipse(radius: radius),
       onTap: () {
         final generation = ++_scrollGeneration;
         setState(() => displayType = type);
@@ -167,15 +168,15 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
       child: AnimatedContainer(
         width: 96,
         padding: const EdgeInsets.symmetric(vertical: 4),
-        decoration: BoxDecoration(
+        decoration: appSurface(
           color: displayType == type
               ? context.colorScheme.primaryContainer
               : null,
-          border: Border.all(
+          side: BorderSide(
             color: Theme.of(context).colorScheme.outlineVariant,
             width: 0.6,
           ),
-          borderRadius: BorderRadius.circular(radius),
+          radius: radius,
         ),
         duration: const Duration(milliseconds: 200),
         child: Center(child: Text(text, style: ts.s16)),
@@ -272,7 +273,7 @@ class __ChartLineState extends State<_ChartLine>
     return Row(
       children: [
         ClickInkWell(
-          borderRadius: BorderRadius.circular(4),
+          customBorder: appSuperellipse(radius: 4),
           onTap: () {
             widget.onTap?.call(widget.text);
           },
@@ -293,8 +294,8 @@ class __ChartLineState extends State<_ChartLine>
                   return Container(
                     width: width * _controller.value,
                     height: 18,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(2),
+                    decoration: appSurface(
+                      radius: 2,
                       gradient: LinearGradient(
                         colors: context.isDarkMode
                             ? [Colors.blue.shade800, Colors.blue.shade500]

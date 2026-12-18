@@ -86,6 +86,11 @@ abstract final class AppSizes {
   static const double shellSearchIconSize = 16;
   static const double macTrafficLightsWidth = 68;
   static const double shellControlSize = 30;
+
+  /// Height of the floating sidebar-switch / back / forward capsule that
+  /// stays in the content's top-left corner while the side tab bar's sidebar
+  /// surface is folded. See `design-spec.md` §4.
+  static const double floatingNavHeight = 36;
   static const double navTopBarHeight = 48;
   static const double navBottomBarHeight = 58;
   static const double navSideRailWidth = 48;
@@ -100,6 +105,30 @@ abstract final class AppSizes {
   static const double settingsCategoryHeight = 46;
   static const double settingsHeaderHeight = 56;
   static const double settingsSelectedIndicatorWidth = 2;
+  static const double settingsContentMaxWidth = 800;
+
+  /// Maximum width of the comic detail content column. The scroll viewport
+  /// keeps the whole pane so the scrollbar stays on its trailing edge; only
+  /// the content inside is centered and capped. See `design-spec.md` §7.3.
+  static const double detailsContentMaxWidth = 960;
+
+  /// Maximum width of the floating panel that hosts third-level and deeper
+  /// settings on non-compact windows. See `design-spec.md` §4.
+  static const double settingsPanelWidth = 640;
+
+  /// Minimum height of a single settings row (label + control).
+  static const double settingsRowMinHeight = 48;
+
+  /// Fixed width of a settings row's control column. Every control aligns its
+  /// trailing edge to this column; a segmented control fills it.
+  /// See `design-spec.md` §7.2.
+  static const double settingsControlColumnWidth = 260;
+
+  /// Row width below which a settings row stacks its label and control
+  /// vertically instead of giving the control a fixed column. A two-segment
+  /// control needs roughly 200px, so under this width the label column would
+  /// be squeezed.
+  static const double settingsRowStackWidth = 480;
   static const double authIconSize = 36;
 }
 
@@ -124,6 +153,11 @@ extension AppColorRoles on ColorScheme {
   Color get contentSurface => surface;
 
   Color get contentSurfaceRaised => surfaceContainerLow;
+
+  /// Surface of the floating nav capsule that sits above the content while
+  /// the sidebar is folded — one step above [contentSurfaceRaised] so the
+  /// capsule reads as floating over the page. See `design-spec.md` §4.
+  Color get contentSurfaceHigh => surfaceContainerHigh;
 
   Color get contentBorder => outlineVariant;
 

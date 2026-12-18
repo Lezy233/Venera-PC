@@ -1,7 +1,6 @@
 import 'package:venera_next/foundation/application_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/appbar.dart';
-import 'package:venera_next/components/scroll.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/features/settings/setting_components.dart';
 import 'package:venera_next/features/settings/author_blacklist.dart';
@@ -21,109 +20,117 @@ class ExploreSettings extends StatefulWidget {
 class _ExploreSettingsState extends State<ExploreSettings> {
   @override
   Widget build(BuildContext context) {
-    return SmoothCustomScrollView(
+    return SettingsScrollBody(
       slivers: [
-        SliverAppbar(title: Text("Explore".tl)),
-        SelectSetting.preference(
-          title: "Display mode of comic tile".tl,
-          preference: DiscoveryPreferences.comicDisplayMode,
-          optionTranslation: {"detailed": "Detailed".tl, "brief": "Brief".tl},
-        ).toSliver(),
-        SliderSetting.preference(
-          title: "Size of comic tile".tl,
-          preference: DiscoveryPreferences.comicTileScale,
-        ).toSliver(),
-        PopupWindowSetting(
-          title: "Explore Pages".tl,
-          builder: setExplorePagesWidget,
-        ).toSliver(),
-        PopupWindowSetting(
-          title: "Category Pages".tl,
-          builder: setCategoryPagesWidget,
-        ).toSliver(),
-        PopupWindowSetting(
-          title: "Network Favorite Pages".tl,
-          builder: setFavoritesPagesWidget,
-        ).toSliver(),
-        PopupWindowSetting(
-          title: "Search Sources".tl,
-          builder: setSearchSourcesWidget,
-        ).toSliver(),
-        PopupWindowSetting(
-          title: "Search profiles".tl,
-          builder: () => const SearchProfilesSettings(),
-        ).toSliver(),
-        PopupWindowSetting(
-          title: "Author title blacklist".tl,
-          builder: () => const AuthorBlacklistSettings(),
-        ).toSliver(),
-        SwitchSetting.preference(
-          title: "Show favorite status on comic tile".tl,
-          preference: DiscoveryPreferences.showFavoriteStatusOnTile,
-        ).toSliver(),
-        SwitchSetting.preference(
-          title: "Show history on comic tile".tl,
-          preference: DiscoveryPreferences.showHistoryStatusOnTile,
-        ).toSliver(),
-        SwitchSetting.preference(
-          title: 'Show detailed reading progress'.tl,
-          subtitle:
-              'Show saved chapter totals and pages in the current chapter. No extra network requests.'
-                  .tl,
-          preference: DiscoveryPreferences.showDetailedReadingProgress,
-          onChanged: appNavigation.forceRebuild,
-        ).toSliver(),
-        SwitchSetting.preference(
-          title: "Show update status on comic tile".tl,
-          preference: DiscoveryPreferences.showUpdateStatusOnTile,
-        ).toSliver(),
-        PopupWindowSetting(
-          title: "Keyword blocking".tl,
-          builder: () => const KeywordBlockingSettings(),
-        ).toSliver(),
-        PopupWindowSetting(
-          title: "Comment keyword blocking".tl,
-          builder: () => const KeywordBlockingSettings(comments: true),
-        ).toSliver(),
-        SelectSetting.preference(
-          title: "Default Search Target".tl,
-          preference: DiscoveryPreferences.defaultSearchTarget,
-          optionTranslation: {
-            '_aggregated_': "Aggregated".tl,
-            ...(() {
-              var map = <String, String>{};
-              for (var c in ComicSource.all()) {
-                map[c.key] = c.name;
-              }
-              return map;
-            }()),
-          },
-        ).toSliver(),
-        SelectSetting.preference(
-          title: "Auto Language Filters".tl,
-          preference: DiscoveryPreferences.autoAddLanguageFilter,
-          optionTranslation: {
-            'none': "None".tl,
-            'chinese': "Chinese",
-            'english': "English",
-            'japanese': "Japanese",
-          },
-        ).toSliver(),
-        SelectSetting.preference(
-          title: "Display mode of comic list".tl,
-          preference: DiscoveryPreferences.comicListDisplayMode,
-          optionTranslation: {
-            "paging": "Paging".tl,
-            "Continuous": "Continuous".tl,
-          },
-        ).toSliver(),
-        SelectSetting.preference(
-          title: "Comic detail mode".tl,
-          preference: DiscoveryPreferences.comicDetailMode,
-          optionTranslation: {
-            'information': "Information first".tl,
-            'reading': "Reading first".tl,
-          },
+        SliverAppbar(title: Text("Explore & Search".tl)),
+        // The page is a single partition, so every row shares one panel.
+        SettingGroup(
+          children: [
+            SelectSetting.preference(
+              title: "Display mode of comic tile".tl,
+              preference: DiscoveryPreferences.comicDisplayMode,
+              optionTranslation: {
+                "detailed": "Detailed".tl,
+                "brief": "Brief".tl,
+              },
+            ),
+            SliderSetting.preference(
+              title: "Size of comic tile".tl,
+              preference: DiscoveryPreferences.comicTileScale,
+            ),
+            PopupWindowSetting(
+              title: "Explore Pages".tl,
+              builder: setExplorePagesWidget,
+            ),
+            PopupWindowSetting(
+              title: "Category Pages".tl,
+              builder: setCategoryPagesWidget,
+            ),
+            PopupWindowSetting(
+              title: "Network Favorite Pages".tl,
+              builder: setFavoritesPagesWidget,
+            ),
+            PopupWindowSetting(
+              title: "Search Sources".tl,
+              builder: setSearchSourcesWidget,
+            ),
+            PopupWindowSetting(
+              title: "Search profiles".tl,
+              builder: () => const SearchProfilesSettings(),
+            ),
+            PopupWindowSetting(
+              title: "Author title blacklist".tl,
+              builder: () => const AuthorBlacklistSettings(),
+            ),
+            SwitchSetting.preference(
+              title: "Show favorite status on comic tile".tl,
+              preference: DiscoveryPreferences.showFavoriteStatusOnTile,
+            ),
+            SwitchSetting.preference(
+              title: "Show history on comic tile".tl,
+              preference: DiscoveryPreferences.showHistoryStatusOnTile,
+            ),
+            SwitchSetting.preference(
+              title: 'Show detailed reading progress'.tl,
+              subtitle:
+                  'Show saved chapter totals and pages in the current chapter. No extra network requests.'
+                      .tl,
+              preference: DiscoveryPreferences.showDetailedReadingProgress,
+              onChanged: appNavigation.forceRebuild,
+            ),
+            SwitchSetting.preference(
+              title: "Show update status on comic tile".tl,
+              preference: DiscoveryPreferences.showUpdateStatusOnTile,
+            ),
+            PopupWindowSetting(
+              title: "Keyword blocking".tl,
+              builder: () => const KeywordBlockingSettings(),
+            ),
+            PopupWindowSetting(
+              title: "Comment keyword blocking".tl,
+              builder: () => const KeywordBlockingSettings(comments: true),
+            ),
+            SelectSetting.preference(
+              title: "Default Search Target".tl,
+              preference: DiscoveryPreferences.defaultSearchTarget,
+              optionTranslation: {
+                '_aggregated_': "Aggregated".tl,
+                ...(() {
+                  var map = <String, String>{};
+                  for (var c in ComicSource.all()) {
+                    map[c.key] = c.name;
+                  }
+                  return map;
+                }()),
+              },
+            ),
+            SelectSetting.preference(
+              title: "Auto Language Filters".tl,
+              preference: DiscoveryPreferences.autoAddLanguageFilter,
+              optionTranslation: {
+                'none': "None".tl,
+                'chinese': "Chinese",
+                'english': "English",
+                'japanese': "Japanese",
+              },
+            ),
+            SelectSetting.preference(
+              title: "Display mode of comic list".tl,
+              preference: DiscoveryPreferences.comicListDisplayMode,
+              optionTranslation: {
+                "paging": "Paging".tl,
+                "Continuous": "Continuous".tl,
+              },
+            ),
+            SelectSetting.preference(
+              title: "Comic detail mode".tl,
+              preference: DiscoveryPreferences.comicDetailMode,
+              optionTranslation: {
+                'information': "Information first".tl,
+                'reading': "Reading first".tl,
+              },
+            ),
+          ],
         ).toSliver(),
       ],
     );

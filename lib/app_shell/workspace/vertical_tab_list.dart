@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/workspace_comic_drag.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
@@ -153,16 +154,10 @@ class _VerticalTabListState extends State<VerticalTabList> {
               ),
             ),
             child: Material(
-              color: scheme.shellSurface,
+              type: MaterialType.transparency,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _newTabButton(context),
-                  Divider(
-                    height: AppSizes.hairline,
-                    thickness: AppSizes.hairline,
-                    color: scheme.shellBorder,
-                  ),
                   _fixedEntryBar(context),
                   Divider(
                     height: AppSizes.hairline,
@@ -240,24 +235,6 @@ class _VerticalTabListState extends State<VerticalTabList> {
     );
   }
 
-  Widget _newTabButton(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Tooltip(
-          message: 'New tab'.tl,
-          child: TextButton.icon(
-            key: const ValueKey('vertical-tab-new'),
-            onPressed: widget.newTab,
-            icon: const Icon(Icons.add, size: AppSizes.shellIconSize),
-            label: Text('New tab'.tl),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _settingsButton(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
@@ -309,7 +286,7 @@ class _VerticalTabListState extends State<VerticalTabList> {
   }
 }
 
-class _VerticalTab extends StatelessWidget {
+class _VerticalTab extends StatefulWidget {
   const _VerticalTab({
     required this.title,
     required this.active,
@@ -324,61 +301,118 @@ class _VerticalTab extends StatelessWidget {
   final double scale;
 
   @override
+  State<_VerticalTab> createState() => _VerticalTabState();
+}
+
+class _VerticalTabState extends State<_VerticalTab> {
+  final FocusNode _focusNode = FocusNode(debugLabel: 'vertical tab');
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_handleFocusChange);
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_handleFocusChange);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _handleFocusChange() {
+    if (_focusNode.hasFocus != _focused) {
+      setState(() => _focused = _focusNode.hasFocus);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      selected: active,
-      button: true,
-      label: title,
-      child: Material(
-        color: active
-            ? scheme.accentContainer.withValues(alpha: .55)
-            : scheme.shellSurface,
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: scheme.outlineVariant.withValues(alpha: .45),
-                width: AppSizes.hairline,
-              ),
-            ),
-          ),
-          child: InkWell(
-            onTap: activate,
-            child: SizedBox(
-              height: AppSizes.workspaceTabHeight * scale,
-              child: Row(
-                children: [
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Tooltip(
-                      message: title,
-                      waitDuration: AppMotion.tooltipWait,
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+    final active = widget.active;
+    final radius = BorderRadius.circular(AppRadius.md);
+    final base = active
+        ? scheme.accentContainer.withValues(alpha: AppOpacity.selectedContainer)
+        : Colors.transparent;
+    final color = _hovered && !active
+        ? Color.alphaBlend(
+            scheme.onSurface.withValues(alpha: AppOpacity.hover),
+            base,
+          )
+        : base;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      child: Semantics(
+        selected: active,
+        button: true,
+        label: widget.title,
+        child: MouseRegion(
+          onEnter: (_) => _setHovered(true),
+          onExit: (_) => _setHovered(false),
+          child: Material(
+            color: color,
+            animateColor: true,
+            animationDuration: reduceMotion ? Duration.zero : AppMotion.fast,
+            shape: appSuperellipseFrom(radius),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              focusNode: _focusNode,
+              onTap: widget.activate,
+              customBorder: appSuperellipseFrom(radius),
+              hoverColor: Colors.transparent,
+              focusColor: Colors.transparent,
+              highlightColor: Colors.transparent,
+              child: DecoratedBox(
+                decoration: appSurface(
+                  borderRadius: radius,
+                  side: BorderSide(
+                    width: AppSizes.hairline,
+                    color: _focused ? scheme.accent : Colors.transparent,
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  SizedBox.square(
-                    dimension: AppSizes.workspaceTabHeight * scale,
-                    child: IconButton(
-                      tooltip: 'Close tab'.tl,
-                      onPressed: close,
-                      icon: const Icon(
-                        Icons.close,
-                        size: AppSizes.shellIconSize,
+                ),
+                child: SizedBox(
+                  height: AppSizes.workspaceTabHeight * widget.scale,
+                  child: Row(
+                    children: [
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Tooltip(
+                          message: widget.title,
+                          waitDuration: AppMotion.tooltipWait,
+                          child: Text(
+                            widget.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: AppSpacing.xs),
+                      SizedBox.square(
+                        dimension: AppSizes.workspaceTabHeight * widget.scale,
+                        child: IconButton(
+                          tooltip: 'Close tab'.tl,
+                          onPressed: widget.close,
+                          icon: const Icon(
+                            Icons.close,
+                            size: AppSizes.shellIconSize,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  void _setHovered(bool value) {
+    if (value != _hovered) setState(() => _hovered = value);
   }
 }

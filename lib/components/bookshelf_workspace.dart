@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_next/components/settings_save_state.dart';
 import 'package:venera_next/design_system/breakpoints.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/appdata.dart';
@@ -35,7 +36,8 @@ class BookshelfWorkspace extends StatefulWidget {
   State<BookshelfWorkspace> createState() => _BookshelfWorkspaceState();
 }
 
-class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
+class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
+    with SingleTickerProviderStateMixin {
   static const preferenceKey = 'bookshelfExpanded';
   late bool expanded;
   bool overlay = false;
@@ -46,6 +48,16 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   FocusNode? returnFocus;
   late final VoidCallback toggle = _toggle;
   bool _toolbarToggleFocused = false;
+
+  // Sidebar reveal: 0 = hidden, 1 = fully revealed. Drives the pinned sidebar
+  // (content offset + panel slide) and the compact overlay (panel slide +
+  // scrim fade) so the navigation form change is a transition rather than a
+  // hard cut (`design-spec.md` §2.3, §7.1). Only toggle/shortcut actions
+  // animate it: breakpoint or window-width changes snap, so a resize stays
+  // under the pointer.
+  late final AnimationController _sidebarReveal;
+  double _sidebarRevealTarget = 0;
+  bool _reduceMotion = false;
 
   // Hover/focus preview: trigger claims are debounced into `_previewVisible`.
   // The pointer trigger is the window's left-edge hot zone; the delay keeps a
@@ -71,6 +83,12 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   void initState() {
     super.initState();
     expanded = appdata.implicitData[preferenceKey] != false;
+    _sidebarRevealTarget = expanded ? 1 : 0;
+    _sidebarReveal = AnimationController(
+      vsync: this,
+      duration: AppMotion.emphasized,
+      value: _sidebarRevealTarget,
+    );
     toolbarToggleFocus.addListener(_syncToggleFocus);
     if (widget.showToolbar) {
       registerBookshelfPreviewTriggerFocus(this, toolbarToggleFocus);
@@ -81,6 +99,27 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     workspaceTabDragActive.addListener(_handleTabDragActiveChanged);
     GestureBinding.instance.pointerRouter.addGlobalRoute(
       _handleGlobalPointerRoute,
+    );
+  }
+
+  /// Target reveal for the current sidebar form: the pinned sidebar in a wide
+  /// window, the overlay panel in a compact one.
+  double get _sidebarTarget => (compact ? overlay : expanded) ? 1 : 0;
+
+  /// Moves the reveal to [next]. [animate] is false for changes the user did
+  /// not trigger on the sidebar itself (breakpoint flips, window resizes), so
+  /// those snap instead of trailing the pointer.
+  void _setSidebarTarget(double next, {bool animate = true}) {
+    if (_sidebarRevealTarget == next) return;
+    _sidebarRevealTarget = next;
+    if (!animate || _reduceMotion) {
+      _sidebarReveal.value = next;
+      return;
+    }
+    _sidebarReveal.animateTo(
+      next,
+      duration: AppMotion.emphasized,
+      curve: Curves.easeOutCubic,
     );
   }
 
@@ -114,6 +153,19 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     if (compact) return overlay;
     return expanded || _showPreview;
   }
+
+  /// Whether the floating nav capsule stands in for the folded sidebar header
+  /// (`design-spec.md` §4, §7.1): only in the side tab bar form, never while
+  /// any sidebar surface owns those controls, never during immersive reading,
+  /// and only once the reveal has finished collapsing so the two button sets
+  /// can never be on screen together. The standalone local toolbar already
+  /// carries the controls and never uses this capsule.
+  bool get _showFloatingNav =>
+      _showSidebarHeader &&
+      !widget.showToolbar &&
+      !_sidebarSurfaceVisible &&
+      chrome?.readerActions?.immersive != true &&
+      _sidebarReveal.value == 0;
 
   bool get _trafficLightsVisible =>
       chrome?.sideTabBar != true || _sidebarSurfaceVisible;
@@ -347,12 +399,17 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
     final nextCompact = Breakpoints.isCompact(context);
     if (compact != nextCompact) {
       overlay = false;
       if (overlayFocus.hasFocus) returnFocus?.requestFocus();
     }
     compact = nextCompact;
+    // Breakpoint and preference-driven changes snap; only `_toggle` and
+    // `_closeOverlay` animate the sidebar, and they update the target
+    // themselves so a dependency change cannot restart or cut their motion.
+    _setSidebarTarget(_sidebarTarget, animate: false);
     final next = DesktopChromeScope.maybeOf(context);
     if (chrome != next) {
       chrome?.setBookshelf();
@@ -382,6 +439,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   void _closeOverlay() {
     if (!overlay) return;
     setState(() => overlay = false);
+    _setSidebarTarget(0);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && returnFocus?.context != null) returnFocus?.requestFocus();
     });
@@ -397,6 +455,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
       }
       returnFocus = FocusManager.instance.primaryFocus;
       setState(() => overlay = true);
+      _setSidebarTarget(1);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && overlay) overlayFocus.requestFocus();
       });
@@ -407,6 +466,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
         // preview would otherwise cover the now-fixed sidebar.
         if (expanded) _resetPreviewState();
       });
+      _setSidebarTarget(expanded ? 1 : 0);
       if (expanded) setBookshelfPreviewPointer(this, active: false);
       final value = expanded;
       final path = App.dataPath;
@@ -432,6 +492,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
   @override
   void dispose() {
     _cancelPreviewTimers();
+    _sidebarReveal.dispose();
     registerBookshelfPreviewDismissRequest(null);
     toolbarToggleFocus.removeListener(_syncToggleFocus);
     bookshelfPreviewPointer.removeListener(_syncPreviewFromTriggers);
@@ -455,21 +516,6 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
     overlayFocus.traversalEdgeBehavior = compact
         ? TraversalEdgeBehavior.closedLoop
         : TraversalEdgeBehavior.parentScope;
-    final scheme = Theme.of(context).colorScheme;
-    final forward = chrome?.workspaceActions?.forward;
-    final immersive = chrome?.readerActions?.immersive == true;
-    final scale =
-        MediaQuery.textScalerOf(context).scale(AppFontSize.body) /
-        AppFontSize.body;
-    final width = math.min(
-      AppSizes.bookshelfWidth,
-      MediaQuery.sizeOf(context).width - AppSizes.navItemSize,
-    );
-    // Hover/focus preview for the collapsed bookshelf. Mutually exclusive with
-    // the fixed sidebar (expanded) and the compact overlay (compact), so
-    // `widget.navigation` is never mounted twice. `_previewVisible` already
-    // follows those forms, the extra conditions are a guard (`2.7`).
-    final showPreview = _showPreview;
     return Focus(
       canRequestFocus: false,
       onKeyEvent: (_, event) {
@@ -490,202 +536,275 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace> {
         return KeyEventResult.ignored;
       },
       child: withSettingsSaveFailureFeedback(
-        Stack(
-          children: [
-            Positioned.fill(
-              left: !immersive && !compact && expanded ? width : 0,
-              child: ExcludeFocus(
-                excluding: compact && overlay,
-                child: Column(
-                  children: [
-                    Visibility(
-                      visible: widget.showToolbar && !immersive,
-                      maintainState: true,
-                      child: Material(
-                        color: scheme.shellSurface,
-                        child: Container(
-                          constraints: BoxConstraints(
-                            minHeight: AppSizes.workspaceToolbarHeight * scale,
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                color: scheme.shellBorder,
-                                width: AppSizes.hairline,
-                              ),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Semantics(
-                                toggled: compact ? overlay : expanded,
-                                child: IconButton(
-                                  focusNode: toolbarToggleFocus,
-                                  tooltip: 'Toggle bookshelf'.tl,
-                                  onPressed: _toggle,
-                                  icon: const Icon(Icons.view_sidebar_outlined),
-                                ),
-                              ),
-                              if (chrome != null) ...[
-                                IconButton(
-                                  tooltip: 'Back'.tl,
-                                  onPressed: chrome!.canGoBack
-                                      ? chrome!.goBack
-                                      : null,
-                                  icon: Icon(
-                                    Icons.arrow_back,
-                                    color: chrome!.canGoBack
-                                        ? null
-                                        : scheme.disabledForeground,
-                                  ),
-                                ),
-                                // Forward stays mounted while unavailable so
-                                // the toolbar keeps a stable layout (2.4).
-                                IconButton(
-                                  tooltip: 'Go forward'.tl,
-                                  onPressed:
-                                      chrome!.canForward && forward != null
-                                      ? forward
-                                      : null,
-                                  icon: Icon(
-                                    Icons.arrow_forward,
-                                    color: chrome!.canForward
-                                        ? null
-                                        : scheme.disabledForeground,
-                                  ),
-                                ),
-                              ],
-                              const Expanded(
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: DesktopSearchBox(),
-                                ),
-                              ),
-                              if (chrome?.favoritesActive == true)
-                                const DesktopLayoutControls(),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Expanded(child: widget.child),
-                  ],
-                ),
-              ),
-            ),
-            if (!immersive && compact && overlay)
-              Positioned.fill(
-                child: ModalBarrier(
-                  key: const ValueKey('bookshelf-scrim'),
-                  dismissible: true,
-                  onDismiss: _closeOverlay,
-                  color: scheme.scrim.withValues(
-                    alpha: AppOpacity.selectedContainer,
-                  ),
-                  semanticsLabel: 'Close bookshelf'.tl,
-                ),
-              ),
-            if (!immersive && ((!compact && expanded) || (compact && overlay)))
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: width,
-                child: FocusScope(
-                  node: overlayFocus,
-                  onKeyEvent: (_, event) {
-                    if (compact &&
-                        overlay &&
-                        event is KeyDownEvent &&
-                        event.logicalKey == LogicalKeyboardKey.escape) {
-                      _closeOverlay();
-                      return KeyEventResult.handled;
-                    }
-                    return KeyEventResult.ignored;
-                  },
+        AnimatedBuilder(
+          animation: _sidebarReveal,
+          builder: (context, _) => _buildLayers(context),
+        ),
+      ),
+    );
+  }
+
+  /// The floating sidebar surface shared by the pinned sidebar, the compact
+  /// overlay and the hover preview (`design-spec.md` §1, §4, §7.1): an inset
+  /// rounded card instead of a full-height edge panel.
+  Widget _sidebarPanel(
+    BuildContext context, {
+    required bool floating,
+    required Widget child,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: DecoratedBox(
+        key: const ValueKey('bookshelf-sidebar-panel'),
+        decoration: appSurface(
+          color: scheme.contentSurfaceRaised,
+          radius: AppRadius.lg,
+          side: BorderSide(color: scheme.shellBorder, width: AppSizes.hairline),
+          shadows: floating ? AppShadows.floating(scheme) : null,
+        ),
+        child: appClipRRect(
+          radius: AppRadius.lg,
+          child: Material(type: MaterialType.transparency, child: child),
+        ),
+      ),
+    );
+  }
+
+  /// Builds the shell layers for the current sidebar reveal value.
+  ///
+  /// Re-runs on every reveal tick so the sidebar panel and the workspace offset
+  /// move together (`design-spec.md` §2.3, §7.1). `widget.child` and
+  /// `widget.navigation` stay the same instances, so neither payload subtree
+  /// rebuilds during the transition.
+  Widget _buildLayers(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final forward = chrome?.workspaceActions?.forward;
+    final immersive = chrome?.readerActions?.immersive == true;
+    final scale =
+        MediaQuery.textScalerOf(context).scale(AppFontSize.body) /
+        AppFontSize.body;
+    final width = math.min(
+      AppSizes.bookshelfWidth,
+      MediaQuery.sizeOf(context).width - AppSizes.navItemSize,
+    );
+    // 0 hidden .. 1 revealed, already eased by the controller's simulation.
+    final reveal = _sidebarReveal.value;
+    // The sidebar panel stays mounted while the collapse animation runs so it
+    // slides out together with the workspace offset instead of disappearing on
+    // the first frame.
+    final sidebarMounted =
+        !immersive &&
+        ((!compact && expanded) || (compact && overlay) || reveal > 0);
+    // Hover/focus preview for the collapsed bookshelf. Mutually exclusive with
+    // the fixed sidebar (expanded), the compact overlay (compact) and a panel
+    // that is still sliding out, so `widget.navigation` is never mounted twice.
+    // `_previewVisible` already follows those forms, the extra conditions are a
+    // guard (`2.7`).
+    final showPreview = _showPreview && reveal == 0;
+    // The floating nav capsule overlaps the content's top-left corner, so the
+    // content yields that band while it is up and takes it back when the
+    // sidebar header owns the controls again (`design-spec.md` §4, §7.1).
+    final showFloatingNav = _showFloatingNav;
+    return Stack(
+      children: [
+        Positioned.fill(
+          // The pinned sidebar inset follows the reveal, so the workspace
+          // slides instead of jumping when the sidebar opens or closes.
+          left: !immersive && !compact ? width * reveal : 0,
+          child: ExcludeFocus(
+            excluding: compact && overlay,
+            child: Column(
+              children: [
+                Visibility(
+                  visible: widget.showToolbar && !immersive,
+                  maintainState: true,
                   child: Material(
                     color: scheme.shellSurface,
-                    child: DecoratedBox(
+                    child: Container(
+                      constraints: BoxConstraints(
+                        minHeight: AppSizes.workspaceToolbarHeight * scale,
+                      ),
                       decoration: BoxDecoration(
                         border: Border(
-                          right: BorderSide(
+                          bottom: BorderSide(
                             color: scheme.shellBorder,
                             width: AppSizes.hairline,
                           ),
                         ),
                       ),
-                      child: _buildSidebarContent(),
-                    ),
-                  ),
-                ),
-              ),
-            if (showPreview)
-              // Floating preview: overlays the content without shifting it and
-              // deliberately has no ModalBarrier (the pointer leaving the
-              // trigger closes it). FocusTraversalGroup stays inside the
-              // Positioned and outside the Material so Tab order covers the
-              // preview's Search entry and navigation items.
-              //
-              // The panel keeps the preview alive while the pointer or focus
-              // is inside it. Clicks and the rebuilds they trigger never close
-              // it; only leaving the panel (after the grace period), Escape or
-              // losing preview eligibility does.
-              Positioned(
-                key: const ValueKey('bookshelf-hover-preview'),
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: width,
-                child: MouseRegion(
-                  key: _previewPanelKey,
-                  onEnter: (_) => _handlePreviewPointerEnter(),
-                  onExit: (_) => _handlePreviewPointerExit(),
-                  child: Focus(
-                    canRequestFocus: false,
-                    onFocusChange: _handlePreviewFocusChange,
-                    child: FocusTraversalGroup(
-                      policy: ReadingOrderTraversalPolicy(),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          boxShadow: AppShadows.floating(scheme),
-                        ),
-                        child: Material(
-                          color: scheme.shellSurface,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              border: Border(
-                                right: BorderSide(
-                                  color: scheme.shellBorder,
-                                  width: AppSizes.hairline,
-                                ),
+                      child: Row(
+                        children: [
+                          Semantics(
+                            toggled: compact ? overlay : expanded,
+                            child: IconButton(
+                              focusNode: toolbarToggleFocus,
+                              tooltip: 'Toggle bookshelf'.tl,
+                              onPressed: _toggle,
+                              icon: const Icon(Icons.view_sidebar_outlined),
+                            ),
+                          ),
+                          if (chrome != null) ...[
+                            IconButton(
+                              tooltip: 'Back'.tl,
+                              onPressed: chrome!.canGoBack
+                                  ? chrome!.goBack
+                                  : null,
+                              icon: Icon(
+                                Icons.arrow_back,
+                                color: chrome!.canGoBack
+                                    ? null
+                                    : scheme.disabledForeground,
                               ),
                             ),
-                            child: _buildSidebarContent(),
+                            // Forward stays mounted while unavailable so
+                            // the toolbar keeps a stable layout (2.4).
+                            IconButton(
+                              tooltip: 'Go forward'.tl,
+                              onPressed: chrome!.canForward && forward != null
+                                  ? forward
+                                  : null,
+                              icon: Icon(
+                                Icons.arrow_forward,
+                                color: chrome!.canForward
+                                    ? null
+                                    : scheme.disabledForeground,
+                              ),
+                            ),
+                          ],
+                          const Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: DesktopSearchBox(),
+                            ),
                           ),
-                        ),
+                          if (chrome?.favoritesActive == true)
+                            const DesktopLayoutControls(),
+                        ],
                       ),
                     ),
                   ),
                 ),
+                Expanded(
+                  // `widget.child` stays the same instance, so the page
+                  // subtree is never rebuilt by the inset or the reveal.
+                  child: AnimatedPadding(
+                    duration: _reduceMotion ? Duration.zero : AppMotion.normal,
+                    curve: Curves.easeOutCubic,
+                    padding: EdgeInsets.only(
+                      top: showFloatingNav
+                          ? DesktopFloatingNavCluster.contentInset
+                          : 0,
+                    ),
+                    child: widget.child,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (!immersive && compact && (overlay || reveal > 0))
+          Positioned.fill(
+            child: ModalBarrier(
+              key: const ValueKey('bookshelf-scrim'),
+              dismissible: true,
+              onDismiss: _closeOverlay,
+              color: scheme.scrim.withValues(
+                alpha: AppOpacity.selectedContainer * reveal,
               ),
-            // The left-edge hover strip only observes the pointer: translucent
-            // hit testing keeps clicks and scrolling on the content below.
-            Positioned(
-              key: const ValueKey('bookshelf-edge-hot-zone'),
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: AppSizes.sidebarEdgeHotZoneWidth,
-              child: MouseRegion(
-                hitTestBehavior: HitTestBehavior.translucent,
-                onEnter: _handleEdgeHotZoneEnter,
-                onExit: _handleEdgeHotZoneExit,
-                child: const SizedBox.expand(),
+              semanticsLabel: 'Close bookshelf'.tl,
+            ),
+          ),
+        if (sidebarMounted)
+          Positioned(
+            // Slides in from the leading edge in step with the workspace
+            // offset, so the panel's trailing edge stays glued to it. The
+            // panel itself is drawn inset inside this column.
+            left: -width * (1 - reveal),
+            top: 0,
+            bottom: 0,
+            width: width,
+            child: FocusScope(
+              node: overlayFocus,
+              onKeyEvent: (_, event) {
+                if (compact &&
+                    overlay &&
+                    event is KeyDownEvent &&
+                    event.logicalKey == LogicalKeyboardKey.escape) {
+                  _closeOverlay();
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              },
+              child: _sidebarPanel(
+                context,
+                floating: compact,
+                child: _buildSidebarContent(),
               ),
             ),
-          ],
+          ),
+        if (showPreview)
+          // Floating preview: overlays the content without shifting it and
+          // deliberately has no ModalBarrier (the pointer leaving the
+          // trigger closes it). FocusTraversalGroup stays inside the
+          // Positioned and outside the panel so Tab order covers the
+          // preview's Search entry and navigation items.
+          //
+          // The panel keeps the preview alive while the pointer or focus
+          // is inside it. Clicks and the rebuilds they trigger never close
+          // it; only leaving the panel (after the grace period), Escape or
+          // losing preview eligibility does.
+          Positioned(
+            key: const ValueKey('bookshelf-hover-preview'),
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: width,
+            child: MouseRegion(
+              key: _previewPanelKey,
+              onEnter: (_) => _handlePreviewPointerEnter(),
+              onExit: (_) => _handlePreviewPointerExit(),
+              child: Focus(
+                canRequestFocus: false,
+                onFocusChange: _handlePreviewFocusChange,
+                child: FocusTraversalGroup(
+                  policy: ReadingOrderTraversalPolicy(),
+                  child: _sidebarPanel(
+                    context,
+                    floating: true,
+                    child: _buildSidebarContent(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        // Folded side tab bar: the sidebar switch and history controls stay
+        // reachable in the content's top-left corner, inset from the edge and
+        // from the reserved content band (`design-spec.md` §4, §7.1). The
+        // capsule does not follow the reveal offset — while it is up the
+        // reveal is 0 and the content starts at the leading edge.
+        if (showFloatingNav)
+          const Positioned(
+            left: AppSpacing.sm,
+            top: AppSpacing.sm,
+            child: DesktopFloatingNavCluster(),
+          ),
+        // The left-edge hover strip only observes the pointer: translucent
+        // hit testing keeps clicks and scrolling on the content below.
+        Positioned(
+          key: const ValueKey('bookshelf-edge-hot-zone'),
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: AppSizes.sidebarEdgeHotZoneWidth,
+          child: MouseRegion(
+            hitTestBehavior: HitTestBehavior.translucent,
+            onEnter: _handleEdgeHotZoneEnter,
+            onExit: _handleEdgeHotZoneExit,
+            child: const SizedBox.expand(),
+          ),
         ),
-      ),
+      ],
     );
   }
 }

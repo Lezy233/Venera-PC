@@ -78,9 +78,11 @@ void main() {
           .widget<Text>(find.text('Long title 0 with a readable second line'))
           .style
           ?.fontSize;
-      await tester.tap(find.text('Comfortable'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Compact').last);
+      // Two density options render as an always-visible segmented control, so
+      // one tap on the 'Compact' segment selects it.
+      expect(find.text('Comfortable'), findsOneWidget);
+      await tester.tap(find.text('Compact'));
+      await tester.pump();
       await settleSidebarWork(tester, () => appdata.writeImplicitData());
       await tester.pumpAndSettle();
       expect(

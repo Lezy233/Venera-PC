@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/gesture.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
 
@@ -48,13 +49,13 @@ class ComicDetailActionButton extends StatelessWidget {
             mouseCursor: enabled
                 ? SystemMouseCursors.click
                 : SystemMouseCursors.basic,
-            borderRadius: BorderRadius.circular(18),
+            customBorder: appSuperellipse(radius: 18),
             // Keep the compact outline inside the full-height touch target.
             child: Container(
               margin: const EdgeInsets.symmetric(vertical: 6),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
+              decoration: appSurface(
+                radius: 18,
+                side: BorderSide(
                   color: context.colorScheme.outlineVariant,
                   width: 0.6,
                 ),

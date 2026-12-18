@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_next/components/floating_menu.dart';
 import 'package:venera_next/components/select.dart';
 import 'package:venera_next/components/settings_save_state.dart';
 import 'package:venera_next/features/history/history_manager.dart';
@@ -245,22 +246,19 @@ void main() {
         await tester.ensureVisible(field);
         await tester.pumpAndSettle();
         expect(appdata.settings['language'], 'unknown');
-        final tile = find.descendant(
+        // Four languages stay a dropdown; the row itself is a [SettingRow].
+        final select = find.descendant(
           of: field,
-          matching: find.byType(ListTile),
+          matching: find.byType(Select),
         );
-        final select = find.descendant(of: tile, matching: find.byType(Select));
-        await tester.tap(select.evaluate().isEmpty ? tile : select);
+        await tester.tap(select);
         await tester.pumpAndSettle();
         for (final label in ['System', '简体中文', '繁體中文', 'English']) {
-          expect(
-            find.widgetWithText(PopupMenuItem<String>, label),
-            findsOneWidget,
-          );
+          expect(find.widgetWithText(FloatingMenuItem, label), findsOneWidget);
         }
         final release = Completer<void>();
         final exclusive = AppDataOperations.instance.run(() => release.future);
-        await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'English'));
+        await tester.tap(find.widgetWithText(FloatingMenuItem, 'English'));
         await tester.pump();
         final before = appdata.settings['language'];
         release.complete();

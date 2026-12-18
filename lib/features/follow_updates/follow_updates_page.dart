@@ -15,6 +15,7 @@ import 'package:venera_next/components/message.dart';
 import 'package:venera_next/components/scroll.dart';
 import 'package:venera_next/components/settings_save_state.dart';
 import 'package:venera_next/components/window_selection_task.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_next/routing/app_navigation.dart';
 import 'package:venera_next/foundation/app.dart';
@@ -125,15 +126,15 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
     return SliverToBoxAdapter(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(
+        decoration: appSurface(
+          radius: 8,
+          side: BorderSide(
             color: Theme.of(context).colorScheme.outlineVariant,
             width: 0.6,
           ),
-          borderRadius: BorderRadius.circular(8),
         ),
         child: ClickInkWell(
-          borderRadius: BorderRadius.circular(8),
+          customBorder: appSuperellipse(radius: 8),
           onTap: () {
             context.to(() => FollowUpdatesPage());
           },
@@ -153,9 +154,9 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
                           horizontal: 8,
                           vertical: 2,
                         ),
-                        decoration: BoxDecoration(
+                        decoration: appSurface(
                           color: Theme.of(context).colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
+                          radius: 8,
                         ),
                         child: Text(
                           '@c updates'.tlParams({'c': _count}),
@@ -296,12 +297,12 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
     return SliverToBoxAdapter(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(
+        decoration: appSurface(
+          radius: 8,
+          side: BorderSide(
             color: Theme.of(context).colorScheme.outlineVariant,
             width: 0.6,
           ),
-          borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -330,12 +331,12 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
     return SliverToBoxAdapter(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(
+        decoration: appSurface(
+          radius: 8,
+          side: BorderSide(
             color: Theme.of(context).colorScheme.outlineVariant,
             width: 0.6,
           ),
-          borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -452,9 +453,9 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
                     horizontal: 12,
                     vertical: 4,
                   ),
-                  decoration: BoxDecoration(
+                  decoration: appSurface(
                     color: Theme.of(context).colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(16),
+                    radius: 16,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

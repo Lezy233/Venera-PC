@@ -1,5 +1,6 @@
 import "package:flutter/material.dart";
 import 'package:venera_next/components/workspace_page_scope.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:shimmer_animation/shimmer_animation.dart';
 import "package:venera_next/components/appbar.dart";
@@ -293,9 +294,9 @@ class _SliverSearchResultState extends State<_SliverSearchResult>
       height: _kComicHeight,
       width: _comicWidth,
       margin: const EdgeInsets.only(left: _kLeftPadding),
-      decoration: BoxDecoration(
+      decoration: appSurface(
         color: context.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
+        radius: 8,
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_next/components/floating_menu.dart';
 import 'package:venera_next/components/select.dart';
 import 'package:venera_next/features/history/history.dart';
 import 'package:venera_next/features/image_favorites/image_favorites_page.dart';
@@ -95,7 +96,7 @@ void main() {
   Future<void> chooseCustom(WidgetTester tester) async {
     await tester.tap(find.byType(Select).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Custom'));
+    await tester.tap(find.widgetWithText(FloatingMenuItem, 'Custom'));
     await tester.pumpAndSettle();
   }
 

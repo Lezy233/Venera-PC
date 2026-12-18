@@ -6,6 +6,7 @@ import 'package:venera_next/components/workspace_navigation_scope.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
 import 'package:venera_next/components/layout.dart';
 import 'package:venera_next/components/menu.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/features/comic_widgets/comic_widgets.dart';
@@ -525,12 +526,12 @@ class _AuthorShelfState extends State<_AuthorShelf> {
                 )),
                 dimension: AppSizes.comicSelectionHandleSize,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(
+                  decoration: appSurface(
                     color: enabled && handleHovered
                         ? colors.surfaceContainerHighest
                         : Colors.transparent,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    border: Border.all(
+                    radius: AppRadius.sm,
+                    side: BorderSide(
                       width: AppSizes.hairline,
                       color: enabled && handleFocused
                           ? colors.primary

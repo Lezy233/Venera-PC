@@ -12,6 +12,7 @@ import 'package:venera_next/components/gesture.dart';
 import 'package:venera_next/components/image.dart';
 import 'package:venera_next/components/loading.dart';
 import 'package:venera_next/design_system/breakpoints.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/comic_source/comic_source_api.dart'
     show ComicThumbnailLoader;
 import 'package:venera_next/foundation/image_provider/cached_image.dart';
@@ -169,17 +170,15 @@ class _ComicThumbnailsState extends State<ComicThumbnails> {
                   Expanded(
                     child: ClickInkWell(
                       onTap: () => widget.readPage(index + 1),
-                      borderRadius: const BorderRadius.all(Radius.circular(8)),
+                      customBorder: appSuperellipse(radius: 8),
                       child: Container(
-                        foregroundDecoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
+                        foregroundDecoration: appSurface(
+                          radius: 8,
+                          side: BorderSide(
                             color: Theme.of(context).colorScheme.outline,
                           ),
                         ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                        decoration: appSurface(radius: 8),
                         width: double.infinity,
                         height: double.infinity,
                         clipBehavior: Clip.antiAlias,

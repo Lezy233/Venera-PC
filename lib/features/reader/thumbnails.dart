@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/image_provider/reader_image.dart';
 
 /// One display page and the chapter images it contains.
@@ -179,7 +180,7 @@ class _ThumbnailTile extends StatelessWidget {
       color: current
           ? theme.colorScheme.primaryContainer
           : theme.colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(6),
+      shape: appSuperellipse(radius: 6),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -195,9 +196,9 @@ class _ThumbnailTile extends StatelessWidget {
               left: 6,
               top: 6,
               child: DecoratedBox(
-                decoration: BoxDecoration(
+                decoration: appSurface(
                   color: theme.colorScheme.surface.withValues(alpha: 0.75),
-                  borderRadius: BorderRadius.circular(4),
+                  radius: 4,
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

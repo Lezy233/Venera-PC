@@ -74,22 +74,25 @@ class _HistoryRetentionSettingState
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ListTile(
-            title: Text('Auto Clear History'.tl, softWrap: true, maxLines: 2),
-            trailing: Text(
-              value.toString(),
-              style: const TextStyle(fontSize: 12),
-            ),
-            subtitle: Slider(
-              value: value.clamp(0, AppPreferences.historyRetentionEditorMax),
-              min: 0,
-              max: AppPreferences.historyRetentionEditorMax,
-              divisions:
-                  (AppPreferences.historyRetentionEditorMax /
-                          AppPreferences.historyRetentionEditorStep)
-                      .toInt(),
-              onChanged: enabled ? _previewDays : null,
-              onChangeEnd: enabled ? _save : null,
+          SettingsJumpAnchor(
+            title: 'Auto Clear History'.tl,
+            child: ListTile(
+              title: Text('Auto Clear History'.tl, softWrap: true, maxLines: 2),
+              trailing: Text(
+                value.toString(),
+                style: const TextStyle(fontSize: 12),
+              ),
+              subtitle: Slider(
+                value: value.clamp(0, AppPreferences.historyRetentionEditorMax),
+                min: 0,
+                max: AppPreferences.historyRetentionEditorMax,
+                divisions:
+                    (AppPreferences.historyRetentionEditorMax /
+                            AppPreferences.historyRetentionEditorStep)
+                        .toInt(),
+                onChanged: enabled ? _previewDays : null,
+                onChangeEnd: enabled ? _save : null,
+              ),
             ),
           ),
           if (hasSettingsSaveError)
@@ -287,14 +290,17 @@ class _AuthorizationRequiredSettingState
     Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SwitchListTile(
-          title: Text('Authorization Required'.tl),
-          value:
-              _preview ??
-              GlobalPreferenceStore(
-                appdata.settings,
-              ).read(AppPreferences.authorizationRequired),
-          onChanged: _change,
+        SettingsJumpAnchor(
+          title: 'Authorization Required'.tl,
+          child: SwitchListTile(
+            title: Text('Authorization Required'.tl),
+            value:
+                _preview ??
+                GlobalPreferenceStore(
+                  appdata.settings,
+                ).read(AppPreferences.authorizationRequired),
+            onChanged: _change,
+          ),
         ),
         settingsSaveStatus,
       ],

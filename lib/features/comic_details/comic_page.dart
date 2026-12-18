@@ -1,6 +1,8 @@
+import 'dart:math' as math;
 import 'package:venera_next/foundation/app_page_route.dart';
 import 'package:venera_next/components/workspace_page_scope.dart';
-import 'package:venera_next/components/desktop_chrome.dart';
+import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/history/history_scope.dart';
 import 'package:venera_next/features/favorites/favorites_scope.dart';
 import 'package:venera_next/components/file_save_task.dart';
@@ -44,6 +46,13 @@ import 'package:venera_next/foundation/image_save_work.dart';
 import 'package:venera_next/foundation/log.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
+
+/// Leading inset that centers the detail content capped at
+/// [AppSizes.detailsContentMaxWidth] inside a viewport [width] wide. Narrow
+/// panes keep the full-width layout the page has always had.
+/// See `design-spec.md` §7.3.
+double detailsContentHorizontalInset(double width) =>
+    math.max(0, (width - AppSizes.detailsContentMaxWidth) / 2);
 
 bool isReadOnlyComicInfoNamespace(String namespace) {
   final key = namespace.trim().toLowerCase();
@@ -275,27 +284,44 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
       body: SmoothCustomScrollView(
         controller: scrollController,
         slivers: [
-          ...buildTitle(),
-          buildActions(),
-          if (!readingFirst || _detailsExpanded) ...[
-            buildDescription(),
-            buildInfo(),
-          ] else
-            SliverToBoxAdapter(
-              child: ListTile(
-                title: Text("Works details and sources".tl),
-                trailing: const Icon(Icons.expand_more),
-                onTap: () => setState(() => _detailsExpanded = true),
+          // The scroll viewport spans the whole pane, so its scrollbar stays
+          // on the trailing edge; only the content is capped and centered once
+          // the pane is wider than [AppSizes.detailsContentMaxWidth].
+          // See `design-spec.md` §7.3.
+          SliverLayoutBuilder(
+            builder: (context, constraints) => SliverPadding(
+              padding: EdgeInsets.symmetric(
+                horizontal: detailsContentHorizontalInset(
+                  constraints.crossAxisExtent,
+                ),
+              ),
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  ...buildTitle(),
+                  buildActions(),
+                  if (!readingFirst || _detailsExpanded) ...[
+                    buildDescription(),
+                    buildInfo(),
+                  ] else
+                    SliverToBoxAdapter(
+                      child: ListTile(
+                        title: Text("Works details and sources".tl),
+                        trailing: const Icon(Icons.expand_more),
+                        onTap: () => setState(() => _detailsExpanded = true),
+                      ),
+                    ),
+                  buildChapters(),
+                  buildComments(),
+                  buildThumbnails(),
+                  buildRecommend(),
+                  SliverPadding(
+                    padding: EdgeInsets.only(
+                      bottom: context.padding.bottom + 80,
+                    ), // Add additional padding for FAB
+                  ),
+                ],
               ),
             ),
-          buildChapters(),
-          buildComments(),
-          buildThumbnails(),
-          buildRecommend(),
-          SliverPadding(
-            padding: EdgeInsets.only(
-              bottom: context.padding.bottom + 80,
-            ), // Add additional padding for FAB
           ),
         ],
       ),
@@ -379,9 +405,9 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     final subtitle = comic.subTitle ?? comic.findAuthor();
 
     yield SliverAppbar(
-      leading: DesktopChromeScope.maybeOf(context) == null
-          ? null
-          : const SizedBox.shrink(),
+      // The desktop workspace shell owns page back for its page area.
+      // See `design-spec.md` §7.1.
+      leading: shellProvidesPageBack(context) ? const SizedBox.shrink() : null,
       title: AnimatedOpacity(
         opacity: showAppbarTitle ? 1.0 : 0.0,
         duration: const Duration(milliseconds: 200),
@@ -408,10 +434,10 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
             child: Hero(
               tag: "cover${widget.heroID}",
               child: Container(
-                decoration: BoxDecoration(
+                decoration: appSurface(
                   color: context.colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: [
+                  radius: 8,
+                  shadows: [
                     BoxShadow(
                       color: context.colorScheme.outlineVariant,
                       blurRadius: 1,
@@ -679,7 +705,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
         color = context.colorScheme.surfaceContainerLow;
       }
 
-      final borderRadius = BorderRadius.circular(12);
+      final shape = appSuperellipse(radius: 12);
 
       const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 6);
 
@@ -688,9 +714,9 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
           builder: (tagContext) {
             return Material(
               color: color,
-              borderRadius: borderRadius,
+              shape: shape,
               child: ClickInkWell(
-                borderRadius: borderRadius,
+                customBorder: shape,
                 onTap: onTap,
                 onLongPress: () {
                   if (onLongPress != null) {
@@ -724,7 +750,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
         );
       } else {
         return Container(
-          decoration: BoxDecoration(color: color, borderRadius: borderRadius),
+          decoration: ShapeDecoration(color: color, shape: shape),
           child: Text(text).padding(padding),
         );
       }
@@ -943,9 +969,9 @@ class _StatusPill extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
+      decoration: appSurface(
+        radius: 24,
         color: context.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -992,9 +1018,9 @@ class _ComicPageLoadingPlaceHolder extends StatelessWidget {
       return Container(
         height: height,
         width: width,
-        decoration: BoxDecoration(
+        decoration: appSurface(
           color: color ?? context.colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(radius ?? 4),
+          radius: radius ?? 4,
         ),
       );
     }
@@ -1063,10 +1089,10 @@ class _ComicPageLoadingPlaceHolder extends StatelessWidget {
     return Hero(
       tag: "cover$heroID",
       child: Container(
-        decoration: BoxDecoration(
+        decoration: appSurface(
           color: context.colorScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: [
+          radius: 8,
+          shadows: [
             BoxShadow(
               color: context.colorScheme.outlineVariant,
               blurRadius: 1,

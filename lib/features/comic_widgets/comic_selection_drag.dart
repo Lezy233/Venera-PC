@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_next/components/workspace_comic_drag.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/translations.dart';
 
@@ -67,7 +68,7 @@ class _ComicSelectionDragState extends State<ComicSelectionDrag> {
           },
           feedback: Material(
             color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            shape: appSuperellipse(radius: AppRadius.md),
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Text(

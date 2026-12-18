@@ -5,6 +5,7 @@ import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/gesture.dart';
 import 'package:venera_next/components/loading.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/routing/app_navigation.dart';
 import 'package:venera_next/foundation/app_locale.dart';
 import 'package:venera_next/foundation/appdata.dart';
@@ -255,10 +256,10 @@ class _CategoryPage extends StatelessWidget {
       child: Builder(
         builder: (context) {
           return Material(
-            borderRadius: const BorderRadius.all(Radius.circular(8)),
+            shape: appSuperellipse(radius: 8),
             color: context.colorScheme.primaryContainer.toOpacity(0.72),
             child: ClickInkWell(
-              borderRadius: const BorderRadius.all(Radius.circular(8)),
+              customBorder: appSuperellipse(radius: 8),
               onTap: onClick,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),

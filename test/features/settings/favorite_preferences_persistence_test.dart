@@ -5,7 +5,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:venera_next/components/select.dart';
 import 'package:venera_next/features/favorites/favorites_manager.dart';
 import 'package:venera_next/features/settings/local_favorites.dart';
 import 'package:venera_next/features/settings/setting_components.dart';
@@ -64,7 +63,7 @@ void main() {
     App.cachePath = previousCache;
     root.deleteSync(recursive: true);
   });
-  Finder field(String title) => find.widgetWithText(ListTile, title);
+  Finder field(String title) => find.widgetWithText(SettingRow, title);
   Future<void> open(
     WidgetTester tester, {
     bool dark = false,
@@ -207,17 +206,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.ensureVisible(tile);
       await tester.pumpAndSettle();
-      final selector = find.descendant(of: tile, matching: find.byType(Select));
-      await tester.tap(selector.evaluate().isEmpty ? tile : selector);
-      await tester.pumpAndSettle();
-      expect(
-        find.widgetWithText(PopupMenuItem<String>, 'Start'),
-        findsOneWidget,
-      );
-      expect(find.widgetWithText(PopupMenuItem<String>, 'End'), findsOneWidget);
+      // Two mutually exclusive options render as a segmented control: both
+      // segments are visible at once and a single tap picks the value.
+      final start = find.descendant(of: tile, matching: find.text('Start'));
+      final end = find.descendant(of: tile, matching: find.text('End'));
+      expect(start, findsOneWidget);
+      expect(end, findsOneWidget);
       final release = Completer<void>();
       final exclusive = AppDataOperations.instance.run(() => release.future);
-      await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Start'));
+      await tester.tap(start);
       await tester.pump();
       final before = appdata.settings['newFavoriteAddTo'];
       release.complete();

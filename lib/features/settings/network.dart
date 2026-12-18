@@ -4,7 +4,6 @@ import 'package:venera_next/foundation/global_preference_store.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
-import 'package:venera_next/components/scroll.dart';
 import 'package:venera_next/features/settings/setting_components.dart';
 import 'package:venera_next/components/settings_save_state.dart';
 import 'package:venera_next/foundation/appdata.dart';
@@ -25,20 +24,25 @@ class NetworkSettings extends StatefulWidget {
 class _NetworkSettingsState extends State<NetworkSettings> {
   @override
   Widget build(BuildContext context) {
-    return SmoothCustomScrollView(
+    return SettingsScrollBody(
       slivers: [
         SliverAppbar(title: Text("Network".tl)),
-        PopupWindowSetting(
-          title: "Proxy".tl,
-          builder: () => const _ProxySettingView(),
-        ).toSliver(),
-        PopupWindowSetting(
-          title: "DNS Overrides".tl,
-          builder: () => const _DNSOverrides(),
-        ).toSliver(),
-        SliderSetting.preference(
-          title: "Download Threads".tl,
-          preference: NetworkPreferences.downloadThreads,
+        // The page is a single partition, so every row shares one panel.
+        SettingGroup(
+          children: [
+            PopupWindowSetting(
+              title: "Proxy".tl,
+              builder: () => const _ProxySettingView(),
+            ),
+            PopupWindowSetting(
+              title: "DNS Overrides".tl,
+              builder: () => const _DNSOverrides(),
+            ),
+            SliderSetting.preference(
+              title: "Download Threads".tl,
+              preference: NetworkPreferences.downloadThreads,
+            ),
+          ],
         ).toSliver(),
       ],
     );

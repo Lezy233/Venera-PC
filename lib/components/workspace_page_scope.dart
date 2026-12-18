@@ -1,5 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
+
+/// Whether the desktop workspace shell around [context] already renders the
+/// back/forward controls for this page, so the page MUST NOT draw a back
+/// button of its own. See `design-spec.md` §7.1.
+///
+/// Two facts identify that shell, and both come from the tree instead of the
+/// page guessing its own placement:
+/// * the workspace marks the scope wrapping a tab's page area with
+///   [DesktopChromeScope.providesPageBack], which covers every page pushed
+///   into that tab — tracked workspace pages and plain auxiliary ones such as
+///   history, local comics and favorite reordering alike;
+/// * a page that owns a [WorkspacePageScope] is by construction the content
+///   of a workspace route, so the shell owns its back whenever it is rendered
+///   under any desktop chrome scope (hosts and tests that mount the page and
+///   the scopes without the workspace's own shell wrapper).
+///
+/// Compact single-column navigation and modal routes are outside both: they
+/// have no workspace scope and inherit the root chrome only, so they keep
+/// their own back button.
+bool shellProvidesPageBack(BuildContext context) =>
+    DesktopChromeScope.providesPageBackOf(context) ||
+    (WorkspacePageScope.read(context) != null &&
+        DesktopChromeScope.maybeOf(context) != null);
 
 /// One route's retained view state; never owns a business store or network cache.
 class WorkspacePageBinding extends ChangeNotifier {

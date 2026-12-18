@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/button.dart';
-import 'package:venera_next/components/scroll.dart';
+import 'package:venera_next/components/panel_host.dart';
+import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/features/settings/setting_components.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
@@ -56,9 +58,11 @@ class _SponsorsPageState extends State<SponsorsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return SmoothCustomScrollView(
+    // In the floating settings panel the panel's header owns the title.
+    final inPanel = PanelHostScope.isPanelEntry(context);
+    return SettingsScrollBody(
       slivers: [
-        SliverAppbar(title: Text("Sponsors".tl)),
+        if (!inPanel) SliverAppbar(title: Text("Sponsors".tl)),
         FutureBuilder<SponsorCatalog>(
           future: _sponsors,
           builder: (context, snapshot) {
@@ -175,11 +179,11 @@ class _SponsorsPageState extends State<SponsorsPage> {
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
+        decoration: appSurface(
           color: style.crown
               ? colorScheme.primaryContainer
               : colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(8),
+          radius: 8,
         ),
         child: Wrap(
           spacing: 8,

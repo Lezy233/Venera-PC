@@ -317,8 +317,18 @@ class DesktopChromeScope extends InheritedNotifier<DesktopChromeController> {
   const DesktopChromeScope({
     super.key,
     required DesktopChromeController controller,
+    this.providesPageBack = false,
     required super.child,
   }) : super(notifier: controller);
+
+  /// Whether the shell around this subtree already renders the back/forward
+  /// controls for the pages below it. The workspace sets this on the scope
+  /// that wraps a tab's page area: its top bar (or the vertical sidebar
+  /// header) owns page back, so those pages MUST NOT draw a second one.
+  /// A scope above the root navigator (the shell itself, and every modal
+  /// route built by that navigator) leaves this false.
+  /// See `design-spec.md` §7.1.
+  final bool providesPageBack;
 
   /// Route owners revoke immediately, but widget listeners cannot rebuild
   /// during a locked frame. Pure controllers retain synchronous notification.
@@ -343,6 +353,20 @@ class DesktopChromeScope extends InheritedNotifier<DesktopChromeController> {
   static DesktopChromeController? maybeOf(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<DesktopChromeScope>()
       ?.notifier;
+
+  /// Whether the nearest scope already owns page back navigation. Tracks the
+  /// scope as a dependency so a subtree that moves between the page area and
+  /// a modal rebuilds with the right chrome.
+  static bool providesPageBackOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<DesktopChromeScope>()
+          ?.providesPageBack ??
+      false;
+
+  @override
+  bool updateShouldNotify(covariant DesktopChromeScope oldWidget) =>
+      super.updateShouldNotify(oldWidget) ||
+      oldWidget.providesPageBack != providesPageBack;
 }
 
 /// Primary shortcut for the current desktop platform.

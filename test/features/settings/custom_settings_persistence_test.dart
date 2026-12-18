@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:venera_next/components/floating_menu.dart';
 import 'package:venera_next/components/select.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -470,7 +471,7 @@ void main() {
       await tester.pumpAndSettle();
       updateHost(() => comic = 'two');
       await tester.pump();
-      await tester.tap(find.byType(PopupMenuItem<String>).last);
+      await tester.tap(find.byType(FloatingMenuItem).last);
       await tester.pumpAndSettle();
       expect(appdata.settings.comicReaderModeOverride('one', 'local'), isNull);
       expect(appdata.settings.comicReaderModeOverride('two', 'local'), isNull);
@@ -508,7 +509,7 @@ void main() {
       await tester.pumpAndSettle();
       final release = Completer<void>();
       final exclusive = AppDataOperations.instance.run(() => release.future);
-      await tester.tap(find.byType(PopupMenuItem<String>).last);
+      await tester.tap(find.byType(FloatingMenuItem).last);
       await tester.pump(const Duration(milliseconds: 400));
       updateHost(() => comic = 'two');
       await tester.pump();
@@ -582,6 +583,8 @@ void main() {
             .map((field) => field.initialValue),
         ['edited.test', '+07897', 'user', 'pass'],
       );
+      await tester.ensureVisible(find.text('Save'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Save'));
       await _flush(tester, appdata.saveData(false));
       await tester.pumpAndSettle();
@@ -612,6 +615,8 @@ void main() {
       await tester.enterText(find.byType(TextFormField).first, 'localhost');
       await tester.enterText(find.byType(TextFormField).at(1), '7897');
       final blocked = Directory('${root.path}/appdata.json')..createSync();
+      await tester.ensureVisible(find.text('Save'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Save'));
       for (var i = 0; i < 500 && find.text('Retry').evaluate().isEmpty; i++) {
         await tester.runAsync(
@@ -626,7 +631,9 @@ void main() {
       await _flush(tester, appdata.saveData(false));
       expect(_saved(root)['proxy'], 'localhost:7897');
       expect(find.text('Retry'), findsNothing);
-      await tester.tap(find.byIcon(Icons.arrow_back_sharp));
+      // The floating panel's header owns the close action; the editor has no
+      // back button of its own.
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(find.byType(TextFormField), findsNothing);
       expect(tester.takeException(), isNull);
