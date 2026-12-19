@@ -15,7 +15,7 @@
 
 ## 3. 阅读器共行与返回去重
 
-- [ ] 3.1 `ReaderTopBar` 在 `shellProvidesPageBack` 时隐藏自身 BackButton 并在 leading 侧避让胶囊；壳层返回触发与 `reader.onExit` 等价的退出（保存/退出守卫），沉浸阅读不显示胶囊、保留自身返回；补/改阅读器返回与折叠胶囊共行测试。
+- [x] 3.1 `ReaderTopBar` 在 `shellProvidesPageBack` 时隐藏自身 BackButton 并在 leading 侧避让胶囊；壳层返回触发与 `reader.onExit` 等价的退出（保存/退出守卫），沉浸阅读不显示胶囊、保留自身返回；补/改阅读器返回与折叠胶囊共行测试。— 备注：`ReaderTopBar` 在 `shellProvidesPageBack(context)` 且壳层非沉浸（`DesktopChromeScope.readerActions?.immersive != true`）时不渲染自身 `BackButton`，顶部行包 `FloatingNavLeadingYield`（`FloatingNavScope.headerInsetKey`）仅在胶囊可见时让出 136，标题/右侧工具照旧；无胶囊/非壳层仍为 0 且保留自身返回，沉浸（壳层隐藏胶囊与顶栏）保留自身返回。壳层返回等价性核对：`DesktopWorkspace.back()` 走 `tab.navigator.maybePop()`，route `popDisposition == doNotPop` 触发 `ReaderExitGuard` 的 `PopScope.onPopInvokedWithResult(false)` → `requestExit()`，与 `ReaderTopBar.onBack → widget.onExit() → reader.requestExit()` 同一守卫路径，无需改壳层 pop 守卫。测试：`test/features/reader/reader_top_bar_test.dart` 6 例（壳层去重、胶囊 136 避让与共行、无胶囊 0、壳层外保留可点、tracked 去重、沉浸保留返回）；`test/app_shell/workspace_floating_nav_test.dart` 增折叠胶囊下「只剩胶囊返回键 + 顶栏共行标题避让 136 + 展开归零」与「沉浸隐藏胶囊、阅读器保留自身返回」；`test/features/reader/reader_exit_integration_test.dart` 增壳层胶囊返回集成例（保存中显示 `Saving...`、二次返回复用同一 attempt、历史仅写一次 page=2、无重复路由）。
 
 ## 4. 验证
 

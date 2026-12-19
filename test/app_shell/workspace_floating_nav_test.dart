@@ -13,6 +13,7 @@ import 'package:venera_next/components/floating_nav_scope.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/appdata.dart';
+import 'package:venera_next/features/reader/top_bar.dart';
 
 import '../components/sidebar_presentation_test.dart' show settleSidebarWork;
 
@@ -31,6 +32,29 @@ const _probeKey = ValueKey('floating-nav-inset-probe');
 /// capsule's width through [FloatingNavScope], and the capsule steps aside the
 /// moment any sidebar surface owns those controls.
 void _noop() {}
+
+/// A reader page with its tool row open, so the folded capsule can be checked
+/// against [ReaderTopBar] (`design-spec.md` §4, §7.1).
+Widget readerContent({required VoidCallback onBack}) => Column(
+  children: [
+    SizedBox(
+      height: 56,
+      child: ReaderTopBar(
+        title: 'Book',
+        chapterTitle: 'Chapter 1',
+        actions: [
+          IconButton(
+            tooltip: 'Reader settings',
+            icon: const Icon(Icons.settings),
+            onPressed: _noop,
+          ),
+        ],
+        onBack: onBack,
+      ),
+    ),
+    const Expanded(child: SizedBox.expand(key: _contentKey)),
+  ],
+);
 
 /// Reads the leading inset a page header would yield right now.
 class _InsetProbe extends StatelessWidget {
@@ -63,6 +87,8 @@ void main() {
     bool canGoBack = true,
     bool canForward = true,
     bool immersive = false,
+    bool providesPageBack = false,
+    Widget? content,
     Size size = const Size(1200, 900),
   }) async {
     final root = Directory.systemTemp.createTempSync('floating-nav-');
@@ -132,6 +158,7 @@ void main() {
       MaterialApp(
         home: DesktopChromeScope(
           controller: chrome,
+          providesPageBack: providesPageBack,
           child: Scaffold(
             body: BookshelfWorkspace(
               showToolbar: false,
@@ -139,14 +166,16 @@ void main() {
                 padding: EdgeInsets.all(AppSpacing.sm),
                 child: Text('Navigation'),
               ),
-              child: const Material(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    SizedBox.expand(key: _contentKey),
-                    _InsetProbe(),
-                  ],
-                ),
+              child: Material(
+                child:
+                    content ??
+                    const Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        SizedBox.expand(key: _contentKey),
+                        _InsetProbe(),
+                      ],
+                    ),
               ),
             ),
           ),
@@ -408,6 +437,139 @@ void main() {
       tester.getSize(find.byKey(_probeKey)).width,
       AppSizes.floatingNavLeadingInset,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('folded side tab bar leaves the capsule as the reader back and '
+      'shares its row with the reader tool bar', (tester) async {
+    var exits = 0;
+    final harness = await pumpWorkspace(
+      tester,
+      providesPageBack: true,
+      content: readerContent(onBack: () => exits++),
+    );
+    final cube = tester.getRect(find.byKey(_clusterKey));
+    final top = find.byType(ReaderTopBar);
+    expect(top, findsOneWidget);
+
+    // Only the capsule carries a back control; the reader tool row has none.
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(_backKey),
+        matching: find.byTooltip('Back'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: top, matching: find.byType(BackButton)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: top, matching: find.byTooltip('Back')),
+      findsNothing,
+    );
+
+    // The tool row yields the capsule inset, so its title starts at the
+    // capsule's trailing edge while the trailing tools keep the same row.
+    final yielded = tester
+        .renderObject<RenderFloatingNavLeadingYield>(
+          find.descendant(
+            of: top,
+            matching: find.byType(FloatingNavLeadingYield),
+          ),
+        )
+        .yieldedWidth;
+    expect(yielded, AppSizes.floatingNavLeadingInset);
+    expect(AppSizes.floatingNavLeadingInset, 136);
+    final title = tester.getRect(find.text('Book'));
+    final chapter = tester.getRect(find.text('Chapter 1'));
+    final settings = tester.getRect(find.byIcon(Icons.settings));
+    expect(title.left, greaterThanOrEqualTo(cube.right));
+    expect(chapter.left, greaterThanOrEqualTo(cube.right));
+    expect(
+      title.left,
+      greaterThanOrEqualTo(AppSpacing.sm + AppSizes.floatingNavLeadingInset),
+    );
+    expect(settings.left, greaterThan(title.left));
+    expect(settings.left, greaterThan(chapter.left));
+    for (final rect in [title, chapter, settings]) {
+      expect(rect.center.dy, greaterThan(cube.top));
+      expect(rect.center.dy, lessThan(cube.bottom));
+    }
+    expect(exits, 0);
+    expect(tester.takeException(), isNull);
+
+    // Expanding the sidebar hands back to the sidebar header: the capsule
+    // leaves, the yield returns to zero and the reader still adds no second
+    // back button.
+    await tester.tap(find.byKey(_toggleKey));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_clusterKey), findsNothing);
+    expect(find.byKey(_headerKey), findsOneWidget);
+    expect(
+      headerControl(const ValueKey('sidebar-header-back')),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(
+      find.descendant(of: top, matching: find.byType(BackButton)),
+      findsNothing,
+    );
+    expect(
+      tester
+          .renderObject<RenderFloatingNavLeadingYield>(
+            find.descendant(
+              of: top,
+              matching: find.byType(FloatingNavLeadingYield),
+            ),
+          )
+          .yieldedWidth,
+      0,
+    );
+    expect(harness.backCalls, 0);
+    expect(exits, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('immersive reading hides the capsule and leaves the reader its '
+      'own back button', (tester) async {
+    var exits = 0;
+    await pumpWorkspace(
+      tester,
+      providesPageBack: true,
+      immersive: true,
+      content: readerContent(onBack: () => exits++),
+    );
+    final top = find.byType(ReaderTopBar);
+    expect(top, findsOneWidget);
+    expect(find.byKey(_clusterKey), findsNothing);
+    expect(find.byKey(_headerKey), findsNothing);
+    expect(find.byTooltip('Toggle bookshelf'), findsNothing);
+
+    // The shell hides every surface that owns page back during immersive
+    // reading, so the reader keeps its own control and yields nothing.
+    expect(
+      find.descendant(of: top, matching: find.byType(BackButton)),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(
+      tester
+          .renderObject<RenderFloatingNavLeadingYield>(
+            find.descendant(
+              of: top,
+              matching: find.byType(FloatingNavLeadingYield),
+            ),
+          )
+          .yieldedWidth,
+      0,
+    );
+    await tester.tap(
+      find.descendant(of: top, matching: find.byType(BackButton)),
+    );
+    await tester.pump();
+    expect(exits, 1);
     expect(tester.takeException(), isNull);
   });
 
