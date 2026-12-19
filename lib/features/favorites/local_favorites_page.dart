@@ -220,6 +220,11 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
 
   int _creatorRevision = 0;
 
+  /// Members of every favorite folder with their folder attribution, read on
+  /// demand for the all folder's folder groups and dropped whenever the
+  /// observed manager reports a change.
+  List<FavoriteItemWithFolderInfo>? _folderMembers;
+
   Widget _platformNames(Set<String> authors) => CreatorPlatformNamesView(
     creators: Set.of(authors),
     revision: _creatorRevision,
@@ -324,6 +329,7 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
     final folder = widget.folder;
     _loadError = null;
     isLoading = false;
+    _folderMembers = null;
     try {
       final count = isAllFolder
           ? manager.totalComics
@@ -396,6 +402,45 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
       }
       return true;
     }).toList();
+  }
+
+  bool _matchesSearch(FavoriteItem item) =>
+      !searchMode ||
+      matchKeyword(keyword, item) ||
+      matchKeywordT(keyword, item) ||
+      matchKeywordS(keyword, item);
+
+  /// All folder with an author filter: results are grouped by favorite folder
+  /// (`design-spec.md` §7.5).
+  bool get _groupAllFolderByAuthor =>
+      isAllFolder && authorFilters.isNotEmpty && _canReadObservedFolder;
+
+  /// Matching members of every folder, each folder holding its own copies so
+  /// a comic that sits in several folders shows up in each of them.
+  List<FavoriteFolderGroup> _allFolderGroups() {
+    if (!_groupAllFolderByAuthor) return const [];
+    final members = _folderMembers ??= _observedManager.allComics();
+    return [
+      for (final group in favoriteFolderGroups(
+        filterComics(
+          members,
+        ).where(_matchesSearch).whereType<FavoriteItemWithFolderInfo>(),
+        folderOrder: _observedManager.folderNames,
+      ))
+        FavoriteFolderGroup(
+          group.folder,
+          sortFavoriteItems(group.items, sortMode, aliases: _authorAliases),
+        ),
+    ];
+  }
+
+  /// Opens one author group's folder; the author filter is persisted, so the
+  /// folder opens with the same filters active.
+  void _openAuthorFolder(String folder) {
+    if (!_canReadObservedFolder || !_observedManager.existsFolder(folder)) {
+      return;
+    }
+    widget.onFolderSelected(false, folder);
   }
 
   bool _matchesTagFilters(FavoriteItem comic) {
@@ -1234,6 +1279,9 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
     // The right panel only exists once the two-panel thresholds both pass; the
     // header switch toggles it there and opens the sheet/dialog otherwise.
     final filterPanelAvailable = context.width > _kFilterPanelBreakpoint;
+    final folderGroups = _groupAllFolderByAuthor && !isLoading
+        ? _allFolderGroups()
+        : null;
 
     Widget body = SmoothCustomScrollView(
       controller: scrollController,
@@ -1685,6 +1733,8 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
           FavoriteFolderComics(
             folder: widget.folder,
             shelves: !isAllFolder && sortMode == 'authorManual',
+            folderGroups: folderGroups,
+            onOpenFolder: _openAuthorFolder,
             members:
                 !isAllFolder &&
                     sortMode == 'authorManual' &&
@@ -1699,15 +1749,9 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
                     sortMode == 'authorManual' &&
                     _canReadObservedFolder &&
                     manager.existsFolder(widget.folder)
-                ? filterComics(manager.getFolderComics(widget.folder))
-                      .where(
-                        (item) =>
-                            !searchMode ||
-                            matchKeyword(keyword, item) ||
-                            matchKeywordT(keyword, item) ||
-                            matchKeywordS(keyword, item),
-                      )
-                      .toList()
+                ? filterComics(
+                    manager.getFolderComics(widget.folder),
+                  ).where(_matchesSearch).toList()
                 : sortFavoriteItems(
                     filterComics(searchMode ? searchResults : comics),
                     sortMode,

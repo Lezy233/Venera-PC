@@ -11,7 +11,8 @@
 
 ## 2. 全部文件夹作者筛选
 
-- [ ] 2.1 「全部」文件夹的创作者筛选可用（别名/规范名匹配不变）；选中作者后结果按收藏夹分组（文件夹名 + 数量），可进入对应文件夹并保留作者筛选；清除筛选恢复普通全部视图；补 widget/单元测试覆盖跨文件夹、多文件夹同漫画、清除筛选与进入文件夹。
+- [x] 2.1 「全部」文件夹的创作者筛选可用（别名/规范名匹配不变）；选中作者后结果按收藏夹分组（文件夹名 + 数量），可进入对应文件夹并保留作者筛选；清除筛选恢复普通全部视图；补 widget/单元测试覆盖跨文件夹、多文件夹同漫画、清除筛选与进入文件夹。
+  - 备注：`FavoriteFolderComics` 增加 `folderGroups`/`onOpenFolder` 分支：每文件夹渲染 `FavoriteFolderGroupHeader`（文件夹名 + 本组数量 + 可点击进入）+ 常规 `SliverGridComics`（沿用显示模式/列数、多选/菜单/打开）；成员带 folder 归属由页面用 `manager.allComics()` 读取（管理器通知即失效重读），`favoriteFolderGroups()` 按 `folderNames` 顺序分组并保留同一漫画在多组各出现一次；进入文件夹走既有 `onFolderSelected` + 已持久化的 `local_favorites_author_filter`，清除筛选回普通全部视图，`authorManual` 仍在全部文件夹被 `_sortModes` 排除。新增 `test/features/favorites/all_folder_author_groups_test.dart`（单元 2 + widget 2：别名/多文件夹同漫画/组头名与数量/多选用作者/进入文件夹保留筛选/清除筛选/无匹配空态/无筛选原视图/监听刷新/跨组选中身份）。
 
 ## 3. 验证
 
