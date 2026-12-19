@@ -89,8 +89,25 @@ abstract final class AppSizes {
 
   /// Height of the floating sidebar-switch / back / forward capsule that
   /// stays in the content's top-left corner while the side tab bar's sidebar
-  /// surface is folded. See `design-spec.md` §4.
+  /// surface is folded. See `design-spec.md` §4, §7.1.
   static const double floatingNavHeight = 36;
+
+  /// Hit width every sidebar switch / back / forward control gets, both in the
+  /// sidebar header and in the folded floating nav capsule.
+  /// See `design-spec.md` §4, §7.1.
+  static const double navControlWidth = 40;
+
+  /// Width of the folded floating nav capsule: three [navControlWidth]
+  /// controls plus one [AppSpacing.xs] gap between each pair.
+  /// See `design-spec.md` §4, §7.1.
+  static const double floatingNavWidth =
+      navControlWidth * 3 + AppSpacing.xs * 2;
+
+  /// Leading inset a page header yields while the floating nav capsule is on
+  /// screen: [floatingNavWidth] plus one [AppSpacing.sm] gap.
+  /// See `design-spec.md` §4, §7.1.
+  static const double floatingNavLeadingInset =
+      floatingNavWidth + AppSpacing.sm;
   static const double navTopBarHeight = 48;
   static const double navBottomBarHeight = 58;
   static const double navSideRailWidth = 48;

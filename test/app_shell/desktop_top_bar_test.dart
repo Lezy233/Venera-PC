@@ -1,10 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/components/bookshelf_preview.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/components/desktop_top_bar.dart';
+import 'package:venera_next/components/desktop_traffic_lights.dart';
 import 'package:venera_next/components/overlay_host.dart';
+import 'package:venera_next/design_system/tokens.dart';
 
 void main() {
   testWidgets('layout controls render above the app Overlay', (tester) async {
@@ -201,5 +205,254 @@ void main() {
       expect(toggles, 1);
       expect(tester.takeException(), isNull);
     },
+  );
+
+  testWidgets(
+    'workspace nav controls share a 40x36 hit target and 18px icons on one '
+    'vertical center',
+    (tester) async {
+      final chrome = DesktopChromeController()
+        ..setBookshelf(toggle: () {}, expanded: true)
+        ..setWorkspaceActions(
+          DesktopWorkspaceActions(
+            newTab: () {},
+            closeTab: () {},
+            nextTab: () {},
+            previousTab: () {},
+            back: () {},
+            forward: () {},
+          ),
+        )
+        ..setNavigationAvailability(canGoBack: true, canForward: true);
+      addTearDown(chrome.dispose);
+
+      await tester.pumpWidget(
+        DesktopChromeScope(
+          controller: chrome,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  height: AppSizes.floatingNavHeight,
+                  child: DesktopWorkspaceNavControls(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final toggle = find.byTooltip('Toggle bookshelf');
+      final back = find.byTooltip('Back');
+      final forward = find.byTooltip('Go forward');
+      expect(toggle, findsOneWidget);
+      expect(back, findsOneWidget);
+      expect(forward, findsOneWidget);
+
+      // Every control is one `navControlWidth` × `floatingNavHeight` target
+      // (`design-spec.md` §4, §7.1).
+      for (final control in [toggle, back, forward]) {
+        expect(
+          tester.getSize(control),
+          const Size(AppSizes.navControlWidth, AppSizes.floatingNavHeight),
+        );
+        expect(
+          tester.getSize(control),
+          const Size(40, 36),
+          reason: 'token values are part of the contract',
+        );
+      }
+      expect(AppSizes.navControlWidth, 40);
+      expect(AppSizes.floatingNavHeight, 36);
+
+      final toggleCenter = tester.getCenter(toggle).dy;
+      expect(tester.getCenter(back).dy, toggleCenter);
+      expect(tester.getCenter(forward).dy, toggleCenter);
+
+      // One icon size for all three controls.
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.view_sidebar_outlined)).size,
+        AppSizes.shellIconSize,
+      );
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.arrow_back)).size,
+        AppSizes.shellIconSize,
+      );
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.arrow_forward)).size,
+        AppSizes.shellIconSize,
+      );
+      expect(AppSizes.shellIconSize, 18);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'nav controls keep disabled back/forward, callbacks and keyboard focus',
+    (tester) async {
+      var toggles = 0, backs = 0, forwards = 0;
+      final chrome = DesktopChromeController()
+        ..setBookshelf(toggle: () => toggles++, expanded: true)
+        ..bindGlobalActions(
+          openSettings: () {},
+          openSearch: () {},
+          navigate: (_) {},
+          back: () => backs++,
+        )
+        ..setWorkspaceActions(
+          DesktopWorkspaceActions(
+            newTab: () {},
+            closeTab: () {},
+            nextTab: () {},
+            previousTab: () {},
+            back: () {},
+            forward: () => forwards++,
+          ),
+        )
+        ..setNavigationAvailability(canGoBack: false, canForward: false);
+      addTearDown(chrome.dispose);
+
+      Future<void> pump() => tester.pumpWidget(
+        DesktopChromeScope(
+          controller: chrome,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  height: AppSizes.floatingNavHeight,
+                  child: DesktopWorkspaceNavControls(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await pump();
+      final scheme = Theme.of(
+        tester.element(find.byTooltip('Back')),
+      ).colorScheme;
+      IconButton buttonFor(IconData icon) => tester.widget<IconButton>(
+        find.ancestor(of: find.byIcon(icon), matching: find.byType(IconButton)),
+      );
+
+      // Unavailable history keeps its slot and reads as disabled.
+      expect(buttonFor(Icons.arrow_back).onPressed, isNull);
+      expect(buttonFor(Icons.arrow_forward).onPressed, isNull);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.arrow_back)).color,
+        scheme.disabledForeground,
+      );
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.arrow_forward)).color,
+        scheme.disabledForeground,
+      );
+      await tester.tap(find.byTooltip('Back'));
+      await tester.tap(find.byTooltip('Go forward'));
+      expect(backs, 0);
+      expect(forwards, 0);
+      expect(tester.getSize(find.byTooltip('Back')), const Size(40, 36));
+
+      // Keyboard focus reaches the sidebar switch and Enter activates it.
+      final toggleButton = buttonFor(Icons.view_sidebar_outlined);
+      expect(toggleButton.focusNode, isNotNull);
+      toggleButton.focusNode!.requestFocus();
+      await tester.pump();
+      expect(toggleButton.focusNode!.hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(toggles, 1);
+
+      // Callbacks fire once history becomes available.
+      chrome.setNavigationAvailability(canGoBack: true, canForward: true);
+      await pump();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.tap(find.byTooltip('Go forward'));
+      await tester.tap(find.byTooltip('Toggle bookshelf'));
+      expect(backs, 1);
+      expect(forwards, 1);
+      expect(toggles, 2);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'macOS sidebar header asks the native traffic lights onto its control row '
+    'and restores them when it leaves',
+    (tester) async {
+      expect(debugDefaultTargetPlatformOverride, TargetPlatform.macOS);
+      final alignCalls = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(DesktopTrafficLights.channel, (
+        call,
+      ) async {
+        if (call.method == DesktopTrafficLights.alignMethod) {
+          alignCalls.add(
+            (call.arguments as Map)[DesktopTrafficLights.alignCenterKey],
+          );
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(
+          DesktopTrafficLights.channel,
+          null,
+        ),
+      );
+      final chrome = DesktopChromeController()
+        ..setBookshelf(toggle: () {}, expanded: true)
+        ..setNavigationAvailability(canGoBack: true, canForward: true);
+      addTearDown(chrome.dispose);
+
+      await tester.pumpWidget(
+        DesktopChromeScope(
+          controller: chrome,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                // The sidebar header sits inside the floating panel's inset.
+                child: SizedBox(
+                  width: AppSizes.bookshelfWidth,
+                  child: Padding(
+                    padding: EdgeInsets.all(AppSpacing.sm),
+                    child: DesktopSidebarHeader(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        DesktopSidebarHeader.trafficLightsCenterY,
+        AppSpacing.sm + AppSizes.titleBarHeight / 2,
+      );
+      expect(alignCalls, [DesktopSidebarHeader.trafficLightsCenterY]);
+
+      final toggle = find.byKey(const ValueKey('sidebar-header-toggle'));
+      final back = find.byKey(const ValueKey('sidebar-header-back'));
+      final forward = find.byKey(const ValueKey('sidebar-header-forward'));
+      for (final control in [toggle, back, forward]) {
+        expect(control, findsOneWidget);
+        expect(tester.getSize(control), const Size(40, 36));
+      }
+      final center = tester.getCenter(toggle).dy;
+      expect(center, DesktopSidebarHeader.trafficLightsCenterY);
+      expect(tester.getCenter(back).dy, center);
+      expect(tester.getCenter(forward).dy, center);
+      expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.byTooltip('Go forward'), findsOneWidget);
+
+      // The traffic lights return to their native placement with the header.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      expect(alignCalls, [DesktopSidebarHeader.trafficLightsCenterY, null]);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 }

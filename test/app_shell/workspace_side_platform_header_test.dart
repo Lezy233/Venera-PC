@@ -12,6 +12,7 @@ import 'package:venera_next/components/bookshelf_preview.dart';
 import 'package:venera_next/components/bookshelf_workspace.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/components/desktop_top_bar.dart';
+import 'package:venera_next/components/desktop_traffic_lights.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/favorites/favorites_manager.dart';
@@ -58,6 +59,7 @@ void main() {
     WidgetTester tester, {
     String position = 'top',
     bool bookshelfExpanded = true,
+    List<Object?>? trafficLightAlignCalls,
   }) async {
     final root = Directory.systemTemp.createTempSync('side-platform-header-');
     final oldPath = App.dataPath, oldCache = App.cachePath;
@@ -88,6 +90,19 @@ void main() {
       const MethodChannel('window_manager'),
       (_) async => false,
     );
+    if (trafficLightAlignCalls != null) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        DesktopTrafficLights.channel,
+        (call) async {
+          if (call.method == DesktopTrafficLights.alignMethod) {
+            trafficLightAlignCalls.add(
+              (call.arguments as Map)[DesktopTrafficLights.alignCenterKey],
+            );
+          }
+          return null;
+        },
+      );
+    }
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1400, 900);
     addTearDown(() async {
@@ -101,6 +116,10 @@ void main() {
       chrome.dispose();
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel('window_manager'),
+        null,
+      );
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        DesktopTrafficLights.channel,
         null,
       );
       oldSettings.forEach((k, v) => appdata.settings[k] = v);
@@ -375,5 +394,77 @@ void main() {
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'macOS sidebar header aligns the native traffic lights with its controls '
+    'and restores them whenever the header leaves',
+    (tester) async {
+      expect(debugDefaultTargetPlatformOverride, TargetPlatform.macOS);
+      final alignCalls = <Object?>[];
+      await pumpSideWorkspace(
+        tester,
+        position: 'side',
+        trafficLightAlignCalls: alignCalls,
+      );
+
+      // The sidebar panel is inset by `AppSpacing.sm`, so the header row
+      // centers one half-row below that inset; the native buttons are asked
+      // onto exactly that line (`design-spec.md` §4, §7.1).
+      final headerRect = tester.getRect(find.byKey(_headerKey));
+      expect(headerRect.top, AppSpacing.sm);
+      expect(headerRect.height, AppSizes.titleBarHeight);
+      final toggle = headerControl(_toggleKey);
+      final back = headerControl(_backKey);
+      final forward = headerControl(_forwardKey);
+      for (final control in [toggle, back, forward]) {
+        expect(control, findsOneWidget);
+        expect(
+          tester.getSize(control),
+          const Size(AppSizes.navControlWidth, AppSizes.floatingNavHeight),
+        );
+      }
+      final center = tester.getCenter(toggle).dy;
+      expect(center, DesktopSidebarHeader.trafficLightsCenterY);
+      expect(tester.getCenter(back).dy, center);
+      expect(tester.getCenter(forward).dy, center);
+      expect(alignCalls, [center]);
+
+      // Collapsing the sidebar hands the controls to the floating capsule, so
+      // the native buttons return to their own placement.
+      await tester.tap(headerControl(_toggleKey));
+      await settleWorkspace(tester);
+      expect(find.byKey(_headerKey), findsNothing);
+      expect(find.byKey(_floatingClusterKey), findsOneWidget);
+      expect(alignCalls.last, isNull);
+
+      // The hover preview mounts the header again and aligns them again.
+      final hotZone = find.byKey(const ValueKey('bookshelf-edge-hot-zone'));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(1200, 700));
+      await tester.pump();
+      final rect = tester.getRect(hotZone);
+      await mouse.moveTo(Offset(rect.left + rect.width * 0.75, 450));
+      await tester.pump();
+      await tester.pump(AppMotion.fast);
+      expect(find.byKey(_previewKey), findsOneWidget);
+      expect(alignCalls.last, center);
+
+      // Dismissing the preview restores the native buttons once more.
+      await mouse.moveTo(const Offset(1200, 700));
+      await tester.pump();
+      await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      expect(find.byKey(_previewKey), findsNothing);
+      expect(alignCalls.last, isNull);
+
+      // The merged top bar form has no sidebar header, so nothing is sent.
+      final beforeTop = alignCalls.length;
+      await setPosition(tester, 'top');
+      expect(find.byKey(_headerKey), findsNothing);
+      expect(alignCalls.length, beforeTop);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 }

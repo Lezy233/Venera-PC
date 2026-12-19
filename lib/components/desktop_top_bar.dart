@@ -10,6 +10,19 @@ import 'package:venera_next/routing/app_navigation.dart';
 
 import 'bookshelf_preview.dart';
 import 'desktop_chrome.dart';
+import 'desktop_traffic_lights.dart';
+
+/// Geometry every sidebar switch / back / forward control shares: one
+/// [AppSizes.navControlWidth] × [AppSizes.floatingNavHeight] hit target with
+/// an [AppSizes.shellIconSize] icon on its center. The tap-target padding is
+/// dropped so the three controls keep the same vertical center in both the
+/// sidebar header and the folded capsule (`design-spec.md` §4, §7.1).
+final ButtonStyle _navControlStyle = IconButton.styleFrom(
+  padding: EdgeInsets.zero,
+  fixedSize: const Size(AppSizes.navControlWidth, AppSizes.floatingNavHeight),
+  iconSize: AppSizes.shellIconSize,
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+);
 
 class DesktopLayoutControls extends StatelessWidget {
   const DesktopLayoutControls({super.key});
@@ -140,6 +153,8 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
         child: IconButton(
           focusNode: _focusNode,
           tooltip: 'Toggle bookshelf'.tl,
+          style: _navControlStyle,
+          iconSize: AppSizes.shellIconSize,
           icon: const Icon(
             Icons.view_sidebar_outlined,
             size: AppSizes.shellIconSize,
@@ -202,8 +217,11 @@ class _SidebarToggleButton extends StatelessWidget {
 /// header and the floating nav capsule that stands in for it while the
 /// sidebar surface is folded (`design-spec.md` §4, §7.1).
 ///
-/// Back and forward stay mounted while unavailable so the row keeps a stable
-/// layout instead of letting the remaining buttons shift.
+/// All three controls are [AppSizes.navControlWidth] ×
+/// [AppSizes.floatingNavHeight] (40×36) hit targets with an
+/// [AppSizes.shellIconSize] (18) icon on one vertical center. Back and forward
+/// stay mounted while unavailable so the row keeps a stable layout instead of
+/// letting the remaining buttons shift.
 class DesktopWorkspaceNavControls extends StatelessWidget {
   const DesktopWorkspaceNavControls({
     super.key,
@@ -229,18 +247,24 @@ class DesktopWorkspaceNavControls extends StatelessWidget {
         IconButton(
           key: backKey,
           tooltip: 'Back'.tl,
+          style: _navControlStyle,
+          iconSize: AppSizes.shellIconSize,
           onPressed: chrome.canGoBack ? chrome.goBack : null,
           icon: Icon(
             Icons.arrow_back,
+            size: AppSizes.shellIconSize,
             color: chrome.canGoBack ? null : scheme.disabledForeground,
           ),
         ),
         IconButton(
           key: forwardKey,
           tooltip: 'Go forward'.tl,
+          style: _navControlStyle,
+          iconSize: AppSizes.shellIconSize,
           onPressed: chrome.canForward && forward != null ? forward : null,
           icon: Icon(
             Icons.arrow_forward,
+            size: AppSizes.shellIconSize,
             color: chrome.canForward ? null : scheme.disabledForeground,
           ),
         ),
@@ -283,6 +307,7 @@ class DesktopFloatingNavCluster extends StatelessWidget {
         shadows: AppShadows.floating(scheme),
       ),
       child: const SizedBox(
+        width: AppSizes.floatingNavWidth,
         height: AppSizes.floatingNavHeight,
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
@@ -303,9 +328,39 @@ class DesktopFloatingNavCluster extends StatelessWidget {
 /// It mirrors the title bar's sidebar switch and history controls while
 /// keeping the window drag regions. On macOS the leading [DragToMoveArea]
 /// keeps the native traffic lights' width reserved; the native visibility
-/// bridge hooks in separately.
-class DesktopSidebarHeader extends StatelessWidget {
+/// bridge hooks in separately, and this header asks the same bridge to move
+/// the traffic lights onto the control row's vertical center while it is on
+/// screen (`design-spec.md` §4, §7.1).
+class DesktopSidebarHeader extends StatefulWidget {
   const DesktopSidebarHeader({super.key});
+
+  /// Vertical center of the macOS traffic lights while this header owns the
+  /// navigation controls: the header sits inside the floating sidebar panel's
+  /// [AppSpacing.sm] inset, so the [AppSizes.titleBarHeight] row centers one
+  /// half-row below that inset. See `design-spec.md` §4, §7.1.
+  static const double trafficLightsCenterY =
+      AppSpacing.sm + AppSizes.titleBarHeight / 2;
+
+  @override
+  State<DesktopSidebarHeader> createState() => _DesktopSidebarHeaderState();
+}
+
+class _DesktopSidebarHeaderState extends State<DesktopSidebarHeader> {
+  final DesktopTrafficLights _trafficLights = DesktopTrafficLights();
+
+  @override
+  void initState() {
+    super.initState();
+    _trafficLights.align(DesktopSidebarHeader.trafficLightsCenterY);
+  }
+
+  @override
+  void dispose() {
+    // Never leave the native buttons at the header's offset once the header
+    // leaves the screen (sidebar folded, preview dismissed, top bar restored).
+    _trafficLights.align(null);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

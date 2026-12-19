@@ -13,18 +13,40 @@ import 'desktop_chrome.dart';
 /// appears and disappears.
 typedef TrafficLightsNativeSetter = Future<void> Function(bool visible);
 
+/// Native macOS window-button placement channel.
+///
+/// [centerY] is the requested vertical center measured in logical points
+/// below the top of the window content; `null` restores the native default
+/// placement. Used while the sidebar header sits inside the inset floating
+/// panel so its controls and the traffic lights share one horizontal center
+/// line (`design-spec.md` §4, §7.1).
+typedef TrafficLightsNativeAligner = Future<void> Function(double? centerY);
+
 class DesktopTrafficLights {
-  DesktopTrafficLights({TrafficLightsNativeSetter? setNativeVisible})
-    : _setNativeVisible = setNativeVisible ?? _invokeNative;
+  DesktopTrafficLights({
+    TrafficLightsNativeSetter? setNativeVisible,
+    TrafficLightsNativeAligner? alignNative,
+  }) : _setNativeVisible = setNativeVisible ?? _invokeNative,
+       _alignNative = alignNative ?? _invokeNativeAlign;
 
   static const String method = 'setTrafficLightsVisible';
+  static const String alignMethod = 'setTrafficLightsVerticalCenter';
+
+  /// Key of the [alignMethod] argument map holding the requested center.
+  static const String alignCenterKey = 'centerY';
   static const MethodChannel channel = MethodChannel('venera/method_channel');
 
   final TrafficLightsNativeSetter _setNativeVisible;
+  final TrafficLightsNativeAligner _alignNative;
   bool? _lastVisible;
+  bool _alignmentSent = false;
+  double? _lastCenterY;
 
   static Future<void> _invokeNative(bool visible) =>
       channel.invokeMethod<void>(method, visible);
+
+  static Future<void> _invokeNativeAlign(double? centerY) =>
+      channel.invokeMethod<void>(alignMethod, {alignCenterKey: centerY});
 
   /// Applies [visible] on macOS only. Duplicate states are skipped so rebuilds
   /// do not spam the channel, and native failures degrade silently because the
@@ -33,10 +55,25 @@ class DesktopTrafficLights {
     if (!desktopShellIsMacOS) return;
     if (_lastVisible == visible) return;
     _lastVisible = visible;
+    _send(() => _setNativeVisible(visible));
+  }
+
+  /// Applies [centerY] on macOS only, with the same deduplication and
+  /// best-effort failure handling as [sync]. `null` restores the native
+  /// placement, and is a no-op until some placement was sent.
+  void align(double? centerY) {
+    if (!desktopShellIsMacOS) return;
+    if (!_alignmentSent && centerY == null) return;
+    if (_alignmentSent && _lastCenterY == centerY) return;
+    _alignmentSent = true;
+    _lastCenterY = centerY;
+    _send(() => _alignNative(centerY));
+  }
+
+  void _send(Future<void> Function() operation) {
     try {
-      final operation = _setNativeVisible(visible);
       unawaited(
-        operation.then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+        operation().then<void>((_) {}, onError: (Object _, StackTrace _) {}),
       );
     } catch (_) {
       // Best-effort native polish; never let a broken bridge break the shell.

@@ -159,6 +159,31 @@ void main() {
         expect(cube.left, AppSpacing.sm);
         expect(cube.top, AppSpacing.sm);
         expect(cube.height, AppSizes.floatingNavHeight);
+        expect(cube.width, AppSizes.floatingNavWidth);
+        expect(cube.width, 3 * AppSizes.navControlWidth + AppSpacing.xs * 2);
+        expect(AppSizes.floatingNavWidth, 128);
+
+        // All three controls share one 40×36 hit target and one center line.
+        final controls = [
+          find.byKey(_toggleKey),
+          find.byKey(_backKey),
+          find.byKey(_forwardKey),
+        ];
+        for (final control in controls) {
+          expect(
+            tester.getSize(control),
+            const Size(AppSizes.navControlWidth, AppSizes.floatingNavHeight),
+          );
+          expect(tester.getCenter(control).dy, cube.center.dy);
+        }
+        expect(
+          tester.getCenter(find.byKey(_toggleKey)).dy,
+          tester.getCenter(find.byKey(_backKey)).dy,
+        );
+        expect(
+          tester.getCenter(find.byKey(_toggleKey)).dy,
+          tester.getCenter(find.byKey(_forwardKey)).dy,
+        );
         final scheme = Theme.of(
           tester.element(find.byKey(_clusterKey)),
         ).colorScheme;

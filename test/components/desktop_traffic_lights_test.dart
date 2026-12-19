@@ -90,4 +90,89 @@ void main() {
       returnsNormally,
     );
   });
+
+  test(
+    'macOS sends deduplicated vertical centers and restores with null',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      final calls = <double?>[];
+      final lights = DesktopTrafficLights(
+        alignNative: (center) async {
+          calls.add(center);
+        },
+      );
+
+      // Nothing was moved yet, so a restore has nothing to undo.
+      lights.align(null);
+      lights.align(26);
+      lights.align(26);
+      lights.align(null);
+      lights.align(null);
+      lights.align(26);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(calls, [26, null, 26]);
+    },
+  );
+
+  test('non-macOS platforms never send a vertical center', () async {
+    for (final platform in const [
+      TargetPlatform.linux,
+      TargetPlatform.windows,
+    ]) {
+      debugDefaultTargetPlatformOverride = platform;
+      final calls = <double?>[];
+      DesktopTrafficLights(
+        alignNative: (center) async {
+          calls.add(center);
+        },
+      ).align(26);
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, isEmpty, reason: 'platform $platform');
+    }
+  });
+
+  test('default channel invokes setTrafficLightsVerticalCenter', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(DesktopTrafficLights.channel, (call) async {
+          calls.add(call);
+          return null;
+        });
+
+    final lights = DesktopTrafficLights();
+    lights.align(26);
+    lights.align(null);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(calls.map((c) => c.method), [
+      DesktopTrafficLights.alignMethod,
+      DesktopTrafficLights.alignMethod,
+    ]);
+    expect(calls.map((c) => c.arguments), [
+      {DesktopTrafficLights.alignCenterKey: 26.0},
+      {DesktopTrafficLights.alignCenterKey: null},
+    ]);
+  });
+
+  test('vertical center channel failures degrade silently', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(DesktopTrafficLights.channel, (call) async {
+          throw PlatformException(code: 'bridge_down');
+        });
+
+    DesktopTrafficLights().align(26);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(
+      () => DesktopTrafficLights(
+        alignNative: (center) {
+          throw StateError('boom');
+        },
+      ).align(26),
+      returnsNormally,
+    );
+  });
 }

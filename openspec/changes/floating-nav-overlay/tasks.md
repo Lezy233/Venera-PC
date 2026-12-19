@@ -4,8 +4,8 @@
 
 ## 1. 头部导航控件与 macOS 对齐
 
-- [ ] 1.1 tokens 增加 `AppSizes.navControlWidth = 40`、`floatingNavWidth = 128`、`floatingNavLeadingInset = 136`；`DesktopWorkspaceNavControls` 三按钮统一 40×36 命中区与 18px 图标，保持 tooltip/禁用态/键盘行为；补 widget 几何测试。
-- [ ] 1.2 macOS 红绿灯与侧栏头部控件同一垂直中心：扩展 macOS Runner MethodChannel 与 `DesktopSidebarHeader` 调用，侧栏展开/预览/隐藏时同步可见性与位置；Dart 侧以 mock 测试通道调用与几何；注明 macOS 实机复验待 owner。
+- [x] 1.1 tokens 增加 `AppSizes.navControlWidth = 40`、`floatingNavWidth = 128`、`floatingNavLeadingInset = 136`；`DesktopWorkspaceNavControls` 三按钮统一 40×36 命中区与 18px 图标，保持 tooltip/禁用态/键盘行为；补 widget 几何测试。— 备注：`tokens.dart` §4/§7.1 登记三 token；`_navControlStyle`（`fixedSize` 40×36、`tapTargetSize.shrinkWrap`、18 图标）供侧栏开关与前进/后退共用，胶囊宽度由 `floatingNavWidth` 定宽；几何/禁用/键盘/回调用例见 `test/app_shell/desktop_top_bar_test.dart` 与 `test/app_shell/workspace_floating_nav_test.dart`。
+- [x] 1.2 macOS 红绿灯与侧栏头部控件同一垂直中心：扩展 macOS Runner MethodChannel 与 `DesktopSidebarHeader` 调用，侧栏展开/预览/隐藏时同步可见性与位置；Dart 侧以 mock 测试通道调用与几何；注明 macOS 实机复验待 owner。— 备注：`DesktopTrafficLights.align/alignMethod=setTrafficLightsVerticalCenter` + `AppDelegate` `alignTrafficLights`（原生按 `contentView` 顶距换算移动 standardWindowButton，记默认位、随 `didResize` 复贴）；`DesktopSidebarHeader` 挂载请求 `sm + titleBarHeight/2 = 26`、卸载还原，mock 通道断言见 `test/components/desktop_traffic_lights_test.dart`、`test/app_shell/desktop_top_bar_test.dart`、`test/app_shell/workspace_side_platform_header_test.dart`；**macOS 红绿灯对齐实机效果待 owner 实机复验**。
 
 ## 2. 胶囊 overlay 与页面头部避让
 
