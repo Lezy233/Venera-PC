@@ -53,6 +53,16 @@ class FloatingNavScope extends InheritedWidget {
   static double headerLeadingInsetOf(BuildContext context) =>
       visibleOf(context) ? AppSizes.floatingNavLeadingInset : 0;
 
+  /// Top inset a nested panel yields while the capsule overlays the content:
+  /// the capsule's own band plus one [AppSpacing.sm] margin above and below.
+  ///
+  /// A page header yields width on its leading side instead, but a narrow
+  /// nested panel — the settings category column, the favorites folder bar,
+  /// the narrow folder selector — cannot spare the capsule's width without
+  /// squeezing its own row, so it steps its content below the capsule.
+  static double panelTopInsetOf(BuildContext context) =>
+      visibleOf(context) ? AppSizes.floatingNavHeight + AppSpacing.sm * 2 : 0;
+
   @override
   bool updateShouldNotify(FloatingNavScope oldWidget) =>
       oldWidget.visible != visible;

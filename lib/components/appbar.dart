@@ -343,6 +343,7 @@ class AppTabBar extends StatefulWidget {
     required this.tabs,
     this.actionButton,
     this.withUnderLine = true,
+    this.avoidFloatingNav = false,
   });
 
   final TabController? controller;
@@ -352,6 +353,12 @@ class AppTabBar extends StatefulWidget {
   final Widget? actionButton;
 
   final bool withUnderLine;
+
+  /// Whether this strip is the page's own top row, sharing the folded floating
+  /// nav capsule's band (`design-spec.md` §4). A page whose first row is a tab
+  /// bar sets this so its first tab is not covered by the capsule; the strip
+  /// scrolls, so it always gives up the capsule's width.
+  final bool avoidFloatingNav;
 
   @override
   State<AppTabBar> createState() => _AppTabBarState();
@@ -542,7 +549,19 @@ class _AppTabBarState extends State<AppTabBar> {
               ),
             )
           : null,
-      child: widget.tabs.isEmpty ? const SizedBox() : child,
+      child: widget.tabs.isEmpty
+          ? const SizedBox()
+          : Padding(
+              // Only a page-level strip yields: the container keeps its own
+              // full-width surface and divider, and the scrolling row inside
+              // starts after the capsule.
+              padding: EdgeInsetsDirectional.only(
+                start: widget.avoidFloatingNav
+                    ? FloatingNavScope.headerLeadingInsetOf(context)
+                    : 0,
+              ),
+              child: child,
+            ),
     );
   }
 

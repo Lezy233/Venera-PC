@@ -10,6 +10,7 @@ import 'package:venera_next/design_system/tokens.dart';
 import 'sidebar_sections.dart';
 import 'package:venera_next/components/button.dart';
 import 'package:venera_next/components/file_save_task.dart';
+import 'package:venera_next/components/floating_nav_scope.dart';
 import 'package:venera_next/components/gesture.dart';
 import 'package:venera_next/components/menu.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
@@ -165,6 +166,12 @@ class _FavoritesFolderSidebarState extends State<FavoritesFolderSidebar>
 
   @override
   Widget build(BuildContext context) {
+    // The folder bar is a nested panel at the content's top-left corner, so
+    // the folded floating nav capsule sits over its first row. It cannot yield
+    // the capsule's width on the leading side without squeezing the folder
+    // rows, so it steps its content below the capsule instead
+    // (`design-spec.md` §4, §7.5).
+    final floatingNavInset = FloatingNavScope.panelTopInsetOf(context);
     return Container(
       width: double.infinity,
       height: double.infinity,
@@ -189,29 +196,36 @@ class _FavoritesFolderSidebarState extends State<FavoritesFolderSidebar>
                   Text("Folders".tl, style: ts.s18),
                 ],
               ),
-            ).paddingTop(context.padding.top),
+            ).paddingTop(context.padding.top + floatingNavInset),
           Expanded(
-            child: ListView(
-              padding: widget.withAppbar
-                  ? EdgeInsets.zero
-                  : EdgeInsets.only(top: context.padding.top),
-              children: [
-                _group(FavoriteSidebarSection.local, buildLocalTitle(), [
-                  if (_sections.expanded(FavoriteSidebarSection.local)) ...[
-                    buildLocalFolder(localAllFolderLabel),
-                    for (final folder in folders) buildLocalFolder(folder),
-                  ],
-                ]),
-                _group(FavoriteSidebarSection.series, buildSeriesTitle(), [
-                  if (_sections.expanded(FavoriteSidebarSection.series))
-                    for (final series in _manager.series) buildSeries(series),
-                ]),
-                _group(FavoriteSidebarSection.network, buildNetworkTitle(), [
-                  if (_sections.expanded(FavoriteSidebarSection.network))
-                    for (final folder in networkFolders)
-                      buildNetworkFolder(folder),
-                ]),
-              ],
+            child: Padding(
+              // The viewport starts below the capsule, so a scrolled row never
+              // slides under it and every row stays clickable.
+              padding: EdgeInsets.only(
+                top: widget.withAppbar ? 0 : floatingNavInset,
+              ),
+              child: ListView(
+                padding: widget.withAppbar
+                    ? EdgeInsets.zero
+                    : EdgeInsets.only(top: context.padding.top),
+                children: [
+                  _group(FavoriteSidebarSection.local, buildLocalTitle(), [
+                    if (_sections.expanded(FavoriteSidebarSection.local)) ...[
+                      buildLocalFolder(localAllFolderLabel),
+                      for (final folder in folders) buildLocalFolder(folder),
+                    ],
+                  ]),
+                  _group(FavoriteSidebarSection.series, buildSeriesTitle(), [
+                    if (_sections.expanded(FavoriteSidebarSection.series))
+                      for (final series in _manager.series) buildSeries(series),
+                  ]),
+                  _group(FavoriteSidebarSection.network, buildNetworkTitle(), [
+                    if (_sections.expanded(FavoriteSidebarSection.network))
+                      for (final folder in networkFolders)
+                        buildNetworkFolder(folder),
+                  ]),
+                ],
+              ),
             ),
           ),
         ],

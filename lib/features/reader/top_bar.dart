@@ -5,6 +5,7 @@ import 'package:venera_next/components/workspace_page_scope.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
 import 'package:venera_next/design_system/tokens.dart';
+import 'package:window_manager/window_manager.dart';
 
 class ReaderTopBar extends StatelessWidget {
   const ReaderTopBar({
@@ -47,52 +48,71 @@ class ReaderTopBar extends StatelessWidget {
             left: context.padding.left,
             right: context.padding.right,
           ),
-          // While the folded capsule overlays the content, the tool row shares
-          // its horizontal band and yields the capsule's width on the leading
-          // side; the title and the trailing tools keep their place
-          // (`design-spec.md` §4).
-          child: FloatingNavLeadingYield(
-            key: FloatingNavScope.headerInsetKey,
-            inset: FloatingNavScope.headerLeadingInsetOf(context),
-            child: Row(
-              children: [
-                const SizedBox(width: 8),
-                if (!_shellOwnsBack(context)) ...[
-                  BackButton(onPressed: onBack),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: chapterTitle == null
-                      ? Text(
-                          title,
-                          style: ts.s18,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              title,
-                              style: ts.s16,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Text(
-                              chapterTitle!,
-                              style: ts.s12,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
+          // The blank band of the tool row drags the window, exactly like an
+          // `Appbar`: the drag layer fills the row and the interactive row
+          // above is hit-tested first, so the back button, the title and the
+          // tools keep priority (`design-spec.md` §4, §7.1).
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const DragToMoveArea(
+                key: FloatingNavScope.headerDragAreaKey,
+                child: SizedBox.expand(),
+              ),
+              // While the folded capsule overlays the content, the tool row
+              // shares its horizontal band and yields the capsule's width on
+              // the leading side; the title and the trailing tools keep their
+              // place (`design-spec.md` §4).
+              FloatingNavLeadingYield(
+                key: FloatingNavScope.headerInsetKey,
+                inset: FloatingNavScope.headerLeadingInsetOf(context),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 8),
+                    if (!_shellOwnsBack(context)) ...[
+                      BackButton(onPressed: onBack),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      // The title shrink-wraps, so the rest of the band stays
+                      // a blank window-drag area.
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: chapterTitle == null
+                            ? Text(
+                                title,
+                                style: ts.s18,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    title,
+                                    style: ts.s16,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    chapterTitle!,
+                                    style: ts.s12,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ...actions,
+                    const SizedBox(width: 8),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                ...actions,
-                const SizedBox(width: 8),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

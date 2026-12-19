@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/components/floating_nav_scope.dart';
@@ -140,6 +141,11 @@ void main() {
     expect(_yieldedWidth(tester), AppSizes.floatingNavLeadingInset);
     expect(AppSizes.floatingNavLeadingInset, 136);
     expect(_inTopBar(find.byType(BackButton)), findsNothing);
+    // The blank band still drags the window while the capsule shares the row.
+    expect(
+      _inTopBar(find.byKey(FloatingNavScope.headerDragAreaKey)),
+      findsOneWidget,
+    );
 
     final band = tester.getRect(
       _inTopBar(find.byType(FloatingNavLeadingYield)),
@@ -246,6 +252,84 @@ void main() {
     await tester.tap(_inTopBar(find.byType(BackButton)));
     await tester.pump();
     expect(exits, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the reader tool row drags the window from its blank band while '
+      'its back and settings buttons keep priority', (tester) async {
+    final host = _Host();
+    addTearDown(host.dispose);
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('window_manager'),
+      (call) async {
+        calls.add(call.method);
+        return false;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('window_manager'),
+        null,
+      ),
+    );
+    var exits = 0;
+    var settingsTaps = 0;
+    await tester.pumpWidget(
+      host.wrap(
+        Scaffold(
+          body: Column(
+            children: [
+              _readerTopBar(
+                onBack: () => exits++,
+                actions: [
+                  IconButton(
+                    tooltip: 'Reader settings',
+                    icon: const Icon(Icons.settings),
+                    onPressed: () => settingsTaps++,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    // The blank band is a window-drag layer, like a page header's
+    // (`design-spec.md` §4, §7.1).
+    expect(
+      _inTopBar(find.byKey(FloatingNavScope.headerDragAreaKey)),
+      findsOneWidget,
+    );
+
+    // Blank band right of the title: the window follows the pointer.
+    final title = tester.getRect(find.text('Book'));
+    await tester.dragFrom(
+      Offset(title.right + 80, title.center.dy),
+      const Offset(0, 120),
+    );
+    await tester.pumpAndSettle();
+    expect(calls, contains('startDragging'));
+    expect(exits, 0);
+    expect(settingsTaps, 0);
+
+    // Buttons above the drag layer keep their own gestures.
+    await tester.tap(_inTopBar(find.byTooltip('Reader settings')));
+    await tester.pump();
+    expect(settingsTaps, 1);
+    await tester.tap(_inTopBar(find.byType(BackButton)));
+    await tester.pump();
+    expect(exits, 1);
+
+    // A drag that starts on a button belongs to the button, not the window.
+    final drags = calls.where((method) => method == 'startDragging').length;
+    await tester.dragFrom(
+      tester.getCenter(_inTopBar(find.byTooltip('Reader settings'))),
+      const Offset(0, 120),
+    );
+    await tester.pumpAndSettle();
+    expect(calls.where((method) => method == 'startDragging').length, drags);
     expect(tester.takeException(), isNull);
   });
 }

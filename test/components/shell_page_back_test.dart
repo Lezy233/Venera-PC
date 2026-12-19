@@ -382,4 +382,67 @@ void main() {
     expect(calls, isNot(contains('startDragging')));
     expect(tester.takeException(), isNull);
   });
+
+  // Pages whose first row is a tab strip rather than an app bar (explore,
+  // categories) still share the capsule's row, so their strip yields the
+  // capsule's width on the leading side (`design-spec.md` §4). Strips nested
+  // inside a page — chapter tabs, filter dialogs — keep their own leading edge.
+  Widget tabStrip({required bool avoidFloatingNav}) => DefaultTabController(
+    length: 2,
+    child: Scaffold(
+      body: AppTabBar(
+        avoidFloatingNav: avoidFloatingNav,
+        tabs: const [
+          Tab(text: 'Explore'),
+          Tab(text: 'Category'),
+        ],
+      ),
+    ),
+  );
+
+  testWidgets('a page-level tab strip keeps its first tab clear of the '
+      'capsule', (tester) async {
+    final host = _Host(providesPageBack: true, floatingNav: true);
+    addTearDown(host.dispose);
+    await tester.pumpWidget(host.wrap(tabStrip(avoidFloatingNav: true)));
+    await tester.pumpAndSettle();
+
+    expect(AppSizes.floatingNavLeadingInset, 136);
+    expect(
+      tester.getRect(find.text('Explore')).left,
+      greaterThanOrEqualTo(AppSizes.floatingNavLeadingInset),
+    );
+    // Only the scrolling row moves: the strip keeps its full-width surface and
+    // divider.
+    expect(tester.getSize(find.byType(AppTabBar)).width, 800);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the strip returns to its leading edge once the capsule leaves', (
+    tester,
+  ) async {
+    final host = _Host(providesPageBack: true);
+    addTearDown(host.dispose);
+    await tester.pumpWidget(host.wrap(tabStrip(avoidFloatingNav: true)));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('Explore')).left,
+      lessThan(AppSizes.floatingNavLeadingInset),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a nested tab strip keeps its leading edge under the capsule', (
+    tester,
+  ) async {
+    final host = _Host(providesPageBack: true, floatingNav: true);
+    addTearDown(host.dispose);
+    await tester.pumpWidget(host.wrap(tabStrip(avoidFloatingNav: false)));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('Explore')).left,
+      lessThan(AppSizes.floatingNavLeadingInset),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_next/components/floating_nav_scope.dart';
 import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/settings/settings.dart';
@@ -205,4 +206,56 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  /// The category column is a nested panel at the content's top-left corner,
+  /// so the folded floating nav capsule shares its row (`design-spec.md` §4).
+  /// While the capsule is on screen the column yields its width on the leading
+  /// side; once the capsule leaves, the column keeps its own leading edge.
+  Widget capsuleHost(bool visible) => FloatingNavScope(
+    visible: visible,
+    child: const MaterialApp(home: SettingsPage()),
+  );
+
+  for (final (name, width, hasBack) in [
+    ('two-pane', 1200.0, false),
+    ('compact', 600.0, true),
+  ]) {
+    testWidgets('the $name settings column clears the floating capsule and '
+        'restores its leading edge', (tester) async {
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(capsuleHost(true));
+      await tester.pump();
+      await tester.pump();
+
+      // The capsule occupies the leading 136 of the row.
+      final capsuleRight = AppSpacing.sm + AppSizes.floatingNavWidth;
+      expect(AppSizes.floatingNavLeadingInset, 136);
+      final title = tester.getRect(find.text('Settings'));
+      expect(title.left, greaterThanOrEqualTo(capsuleRight));
+      if (hasBack) {
+        final back = tester.getRect(find.byTooltip('Back'));
+        expect(back.left, greaterThanOrEqualTo(capsuleRight));
+        expect(back.center.dy, title.center.dy);
+      } else {
+        expect(find.byTooltip('Back'), findsNothing);
+      }
+
+      // The capsule leaves: the header returns to its own leading edge.
+      await tester.pumpWidget(capsuleHost(false));
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester.getRect(find.text('Settings')).left,
+        lessThan(capsuleRight),
+      );
+      if (hasBack) {
+        expect(find.byTooltip('Back'), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

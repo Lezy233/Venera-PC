@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_next/components/floating_nav_scope.dart';
 import 'package:venera_next/components/select.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/favorites/favorites_manager.dart';
@@ -358,4 +359,105 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  // The folder bar is a nested panel at the content's top-left corner, where
+  // the folded floating nav capsule overlays the content (`design-spec.md`
+  // §4, §7.5). It cannot spare the capsule's width, so it steps its first row
+  // below the capsule while the capsule is on screen.
+  final capsuleBottom = AppSpacing.sm + AppSizes.floatingNavHeight;
+
+  Widget folderBarHost({required bool capsuleVisible, required Widget bar}) =>
+      _host(
+        FloatingNavScope(
+          visible: capsuleVisible,
+          child: SizedBox(width: 240, height: 600, child: bar),
+        ),
+      );
+
+  FavoritesFolderSidebar folderBar({required bool withAppbar}) =>
+      FavoritesFolderSidebar(
+        withAppbar: withAppbar,
+        selectedFolder: 'A',
+        isNetworkSelected: false,
+        onFolderSelected: (isNetwork, folder) {},
+        onClose: () {},
+      );
+
+  testWidgets('the wide folder bar steps below the floating capsule and back', (
+    tester,
+  ) async {
+    await _prepare(tester, width: 1280);
+
+    await tester.pumpWidget(
+      folderBarHost(capsuleVisible: false, bar: folderBar(withAppbar: false)),
+    );
+    await tester.pumpAndSettle();
+    final title = find.descendant(
+      of: find.byType(FavoritesFolderSidebar),
+      matching: find.text('Local'),
+    );
+    final atRest = tester.getRect(title).top;
+    expect(atRest, lessThan(capsuleBottom));
+
+    await tester.pumpWidget(
+      folderBarHost(capsuleVisible: true, bar: folderBar(withAppbar: false)),
+    );
+    await tester.pumpAndSettle();
+    // The first group header clears the capsule instead of sitting under it.
+    expect(tester.getRect(title).top, greaterThanOrEqualTo(capsuleBottom));
+    // Rows stay reachable and clickable below the capsule.
+    final folder = find.descendant(
+      of: find.byType(FavoritesFolderSidebar),
+      matching: find.text('B'),
+    );
+    expect(folder.hitTestable(), findsOneWidget);
+    await tester.tap(folder);
+    await tester.pump();
+
+    // The capsule leaves: the bar returns to its leading edge.
+    await tester.pumpWidget(
+      folderBarHost(capsuleVisible: false, bar: folderBar(withAppbar: false)),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(title).top, atRest);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the narrow folder selector clears the floating capsule', (
+    tester,
+  ) async {
+    await _prepare(tester, width: 390);
+
+    await tester.pumpWidget(
+      folderBarHost(capsuleVisible: false, bar: folderBar(withAppbar: true)),
+    );
+    await tester.pumpAndSettle();
+    final close = find.descendant(
+      of: find.byType(FavoritesFolderSidebar),
+      matching: find.byType(CloseButton),
+    );
+    final atRest = tester.getRect(close).top;
+    expect(atRest, lessThan(capsuleBottom));
+
+    await tester.pumpWidget(
+      folderBarHost(capsuleVisible: true, bar: folderBar(withAppbar: true)),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(close).top, greaterThanOrEqualTo(capsuleBottom));
+    final title = find.descendant(
+      of: find.byType(FavoritesFolderSidebar),
+      matching: find.text('Folders'),
+    );
+    expect(tester.getRect(title).left, greaterThan(AppSpacing.sm));
+    expect(close.hitTestable(), findsOneWidget);
+    await tester.tap(close);
+    await tester.pump();
+
+    await tester.pumpWidget(
+      folderBarHost(capsuleVisible: false, bar: folderBar(withAppbar: true)),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(close).top, atRest);
+    expect(tester.takeException(), isNull);
+  });
 }

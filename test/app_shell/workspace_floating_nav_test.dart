@@ -25,6 +25,7 @@ const _headerKey = ValueKey('desktop-sidebar-header');
 const _previewKey = ValueKey('bookshelf-hover-preview');
 const _contentKey = ValueKey('floating-nav-content');
 const _probeKey = ValueKey('floating-nav-inset-probe');
+const _panelProbeKey = ValueKey('floating-nav-panel-probe');
 
 /// Folded side tab bar (`design-spec.md` §4, §7.1): the sidebar switch and the
 /// history controls move into a floating capsule that overlays the content's
@@ -67,6 +68,21 @@ class _InsetProbe extends StatelessWidget {
       key: _probeKey,
       width: FloatingNavScope.headerLeadingInsetOf(context),
       height: AppSizes.hairline,
+    ),
+  );
+}
+
+/// Reads the top inset a nested panel steps its content below right now.
+class _PanelInsetProbe extends StatelessWidget {
+  const _PanelInsetProbe();
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.topStart,
+    child: SizedBox(
+      key: _panelProbeKey,
+      width: AppSizes.hairline,
+      height: FloatingNavScope.panelTopInsetOf(context),
     ),
   );
 }
@@ -469,6 +485,15 @@ void main() {
       find.descendant(of: top, matching: find.byTooltip('Back')),
       findsNothing,
     );
+    // The tool row's blank band is a window-drag layer even while the capsule
+    // shares its row (`design-spec.md` §4, §7.1).
+    expect(
+      find.descendant(
+        of: top,
+        matching: find.byKey(FloatingNavScope.headerDragAreaKey),
+      ),
+      findsOneWidget,
+    );
 
     // The tool row yields the capsule inset, so its title starts at the
     // capsule's trailing edge while the trailing tools keep the same row.
@@ -570,6 +595,31 @@ void main() {
     );
     await tester.pump();
     expect(exits, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the folded capsule publishes a panel top inset that clears it '
+      'again when the sidebar expands', (tester) async {
+    await pumpWorkspace(
+      tester,
+      content: const Stack(
+        fit: StackFit.expand,
+        children: [
+          SizedBox.expand(key: _contentKey),
+          _PanelInsetProbe(),
+        ],
+      ),
+    );
+    // Nested panels (settings column, favorites folder bar) step their content
+    // below the capsule band while it overlays the content.
+    final inset = tester.getSize(find.byKey(_panelProbeKey)).height;
+    expect(inset, AppSizes.floatingNavHeight + AppSpacing.sm * 2);
+    expect(inset, 52);
+
+    await tester.tap(find.byKey(_toggleKey));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_clusterKey), findsNothing);
+    expect(tester.getSize(find.byKey(_panelProbeKey)).height, 0);
     expect(tester.takeException(), isNull);
   });
 
