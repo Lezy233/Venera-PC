@@ -11,6 +11,7 @@ import 'package:venera_next/routing/app_navigation.dart';
 import 'bookshelf_preview.dart';
 import 'desktop_chrome.dart';
 import 'desktop_traffic_lights.dart';
+import 'floating_nav_scope.dart';
 
 /// Geometry every sidebar switch / back / forward control shares: one
 /// [AppSizes.navControlWidth] × [AppSizes.floatingNavHeight] hit target with
@@ -278,10 +279,11 @@ class DesktopWorkspaceNavControls extends StatelessWidget {
 /// surface (`design-spec.md` §4, §7.1).
 ///
 /// A `contentSurfaceHigh` pill of exactly [AppSizes.floatingNavHeight] with a
-/// 1px `shellBorder` and [AppShadows.floating]. The surrounding workspace
-/// MUST reserve [contentInset] at the top of the content so the capsule never
-/// covers it, and MUST NOT mount this capsule while the sidebar header is on
-/// screen — the two carry the same controls.
+/// 1px `shellBorder` and [AppShadows.floating]. It is an overlay: the
+/// surrounding workspace MUST NOT reserve a band for it, and page headers
+/// yield [AppSizes.floatingNavLeadingInset] on their leading side instead
+/// (see `FloatingNavScope`). The blank area around the three controls drags
+/// the window; the controls themselves keep priority.
 class DesktopFloatingNavCluster extends StatelessWidget {
   const DesktopFloatingNavCluster({super.key});
 
@@ -289,11 +291,6 @@ class DesktopFloatingNavCluster extends StatelessWidget {
   static const ValueKey<String> toggleKey = ValueKey('floating-nav-toggle');
   static const ValueKey<String> backKey = ValueKey('floating-nav-back');
   static const ValueKey<String> forwardKey = ValueKey('floating-nav-forward');
-
-  /// Top inset the content yields: the capsule plus an `AppSpacing.sm` gap
-  /// above and below it.
-  static const double contentInset =
-      AppSizes.floatingNavHeight + AppSpacing.sm * 2;
 
   @override
   Widget build(BuildContext context) {
@@ -309,13 +306,26 @@ class DesktopFloatingNavCluster extends StatelessWidget {
       child: const SizedBox(
         width: AppSizes.floatingNavWidth,
         height: AppSizes.floatingNavHeight,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-          child: DesktopWorkspaceNavControls(
-            toggleKey: toggleKey,
-            backKey: backKey,
-            forwardKey: forwardKey,
-          ),
+        child: Stack(
+          children: [
+            // Background layer: the capsule's own padding drags the window,
+            // while the controls above are hit-tested first
+            // (`design-spec.md` §4, §7.1).
+            Positioned.fill(
+              child: DragToMoveArea(
+                key: FloatingNavScope.capsuleDragAreaKey,
+                child: SizedBox.expand(),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              child: DesktopWorkspaceNavControls(
+                toggleKey: toggleKey,
+                backKey: backKey,
+                forwardKey: forwardKey,
+              ),
+            ),
+          ],
         ),
       ),
     );

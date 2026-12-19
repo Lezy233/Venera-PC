@@ -6,11 +6,41 @@ import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/extensions.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
+import 'package:venera_next/components/floating_nav_scope.dart';
 import 'package:venera_next/components/workspace_page_scope.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'effects.dart';
 import 'gesture.dart';
 import 'scroll.dart';
+
+/// Stacks a page header's interactive row above a window-drag background.
+///
+/// The [DragToMoveArea] fills the whole band, so every blank area drags the
+/// window, while the row above is hit-tested first and keeps priority for
+/// buttons, clickable titles and text fields (`design-spec.md` §4, §7.1).
+///
+/// The row is laid out inside the width the folded floating nav capsule
+/// leaves, so title, page-owned leading buttons and actions all start after
+/// the yield and stay on the capsule's row. Hosts without a capsule (expanded
+/// sidebar, hover preview, top tab bar, immersive reading) yield nothing and
+/// keep their current leading edge.
+Widget _headerBand(BuildContext context, Widget row) {
+  return Stack(
+    fit: StackFit.expand,
+    children: [
+      const DragToMoveArea(
+        key: FloatingNavScope.headerDragAreaKey,
+        child: SizedBox.expand(),
+      ),
+      FloatingNavLeadingYield(
+        key: FloatingNavScope.headerInsetKey,
+        inset: FloatingNavScope.headerLeadingInsetOf(context),
+        child: row,
+      ),
+    ],
+  );
+}
 
 class Appbar extends StatefulWidget implements PreferredSizeWidget {
   const Appbar({
@@ -96,36 +126,46 @@ class _AppbarState extends State<Appbar> {
             context.colorScheme.surface.toOpacity(0.86),
       ),
       height: _kAppBarHeight + context.padding.top,
-      child: Row(
-        children: [
-          const SizedBox(width: 8),
-          // The desktop workspace shell already renders back/forward for its
-          // page area, so the page keeps the slot empty instead of a second
-          // back action. Compact and modal pages still get this one.
-          // See `design-spec.md` §7.1.
-          widget.leading ??
-              (shellProvidesPageBack(context)
-                  ? const SizedBox.shrink()
-                  : Tooltip(
-                      message: "Back".tl,
-                      child: IconButton(
-                        icon: const Icon(Icons.arrow_back),
-                        onPressed: () => Navigator.maybePop(context),
-                      ),
-                    )),
-          const SizedBox(width: 16),
-          Expanded(
-            child: DefaultTextStyle(
-              style: DefaultTextStyle.of(context).style.copyWith(fontSize: 20),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              child: widget.title,
+      child: _headerBand(
+        context,
+        Row(
+          children: [
+            const SizedBox(width: 8),
+            // The desktop workspace shell already renders back/forward for its
+            // page area, so the page keeps the slot empty instead of a second
+            // back action. Compact and modal pages still get this one.
+            // See `design-spec.md` §7.1.
+            widget.leading ??
+                (shellProvidesPageBack(context)
+                    ? const SizedBox.shrink()
+                    : Tooltip(
+                        message: "Back".tl,
+                        child: IconButton(
+                          icon: const Icon(Icons.arrow_back),
+                          onPressed: () => Navigator.maybePop(context),
+                        ),
+                      )),
+            const SizedBox(width: 16),
+            Expanded(
+              // The title shrink-wraps, so the rest of the band stays a blank
+              // window-drag area and a clickable title keeps its own hit box.
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: DefaultTextStyle(
+                  style: DefaultTextStyle.of(
+                    context,
+                  ).style.copyWith(fontSize: 20),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  child: widget.title,
+                ),
+              ),
             ),
-          ),
-          ...?widget.actions,
-          const SizedBox(width: 8),
-        ],
-      ).paddingTop(context.padding.top),
+            ...?widget.actions,
+            const SizedBox(width: 8),
+          ],
+        ).paddingTop(context.padding.top),
+      ),
     );
     if (widget.style == AppbarStyle.shadow) {
       return Material(
@@ -212,35 +252,45 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    var body = Row(
-      children: [
-        const SizedBox(width: 8),
-        // A page inside the desktop workspace shell keeps the slot empty: the
-        // shell's own back/forward is the one back action for the page area.
-        // See `design-spec.md` §7.1.
-        leading ??
-            (Navigator.of(context).canPop() && !shellProvidesPageBack(context)
-                ? Tooltip(
-                    message: "Back".tl,
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back),
-                      onPressed: () => Navigator.maybePop(context),
-                    ),
-                  )
-                : const SizedBox()),
-        const SizedBox(width: 16),
-        Expanded(
-          child: DefaultTextStyle(
-            style: DefaultTextStyle.of(context).style.copyWith(fontSize: 20),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            child: title,
+    var body = _headerBand(
+      context,
+      Row(
+        children: [
+          const SizedBox(width: 8),
+          // A page inside the desktop workspace shell keeps the slot empty: the
+          // shell's own back/forward is the one back action for the page area.
+          // See `design-spec.md` §7.1.
+          leading ??
+              (Navigator.of(context).canPop() && !shellProvidesPageBack(context)
+                  ? Tooltip(
+                      message: "Back".tl,
+                      child: IconButton(
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () => Navigator.maybePop(context),
+                      ),
+                    )
+                  : const SizedBox()),
+          const SizedBox(width: 16),
+          Expanded(
+            // The title shrink-wraps, so the rest of the band stays a blank
+            // window-drag area and a clickable title keeps its own hit box.
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: DefaultTextStyle(
+                style: DefaultTextStyle.of(
+                  context,
+                ).style.copyWith(fontSize: 20),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                child: title,
+              ),
+            ),
           ),
-        ),
-        ...?actions,
-        const SizedBox(width: 8),
-      ],
-    ).paddingTop(topPadding);
+          ...?actions,
+          const SizedBox(width: 8),
+        ],
+      ).paddingTop(topPadding),
+    );
 
     if (style == AppbarStyle.blur) {
       return SizedBox.expand(
@@ -922,47 +972,50 @@ class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
           ),
         ),
       ),
-      child: Row(
-        children: [
-          const SizedBox(width: 8),
-          // A page inside the desktop workspace shell keeps the slot empty:
-          // the shell owns page back/forward (`design-spec.md` §7.1).
-          if (!shellProvidesPageBack(context)) const BackButton(),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: TextField(
-                focusNode: focusNode,
-                controller: editingController,
-                decoration: InputDecoration(
-                  hintText: "Search".tl,
-                  border: InputBorder.none,
+      child: _headerBand(
+        context,
+        Row(
+          children: [
+            const SizedBox(width: 8),
+            // A page inside the desktop workspace shell keeps the slot empty:
+            // the shell owns page back/forward (`design-spec.md` §7.1).
+            if (!shellProvidesPageBack(context)) const BackButton(),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: TextField(
+                  focusNode: focusNode,
+                  controller: editingController,
+                  decoration: InputDecoration(
+                    hintText: "Search".tl,
+                    border: InputBorder.none,
+                  ),
+                  onSubmitted: (text) {
+                    controller.onSearch?.call(text);
+                  },
+                  onChanged: onChanged,
                 ),
-                onSubmitted: (text) {
-                  controller.onSearch?.call(text);
-                },
-                onChanged: onChanged,
               ),
             ),
-          ),
-          ListenableBuilder(
-            listenable: editingController,
-            builder: (context, child) {
-              return editingController.text.isEmpty
-                  ? const SizedBox()
-                  : IconButton(
-                      iconSize: 20,
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        editingController.clear();
-                        onChanged?.call("");
-                      },
-                    );
-            },
-          ),
-          ?action,
-          const SizedBox(width: 8),
-        ],
+            ListenableBuilder(
+              listenable: editingController,
+              builder: (context, child) {
+                return editingController.text.isEmpty
+                    ? const SizedBox()
+                    : IconButton(
+                        iconSize: 20,
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          editingController.clear();
+                          onChanged?.call("");
+                        },
+                      );
+              },
+            ),
+            ?action,
+            const SizedBox(width: 8),
+          ],
+        ),
       ),
     );
   }
@@ -1015,44 +1068,47 @@ class _SearchBarState extends State<AppSearchBar>
           ),
         ),
       ),
-      child: Row(
-        children: [
-          const SizedBox(width: 8),
-          // A page inside the desktop workspace shell keeps the slot empty:
-          // the shell owns page back/forward (`design-spec.md` §7.1).
-          if (!shellProvidesPageBack(context)) const BackButton(),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: TextField(
-                controller: _editingController,
-                decoration: InputDecoration(
-                  hintText: "Search".tl,
-                  border: InputBorder.none,
+      child: _headerBand(
+        context,
+        Row(
+          children: [
+            const SizedBox(width: 8),
+            // A page inside the desktop workspace shell keeps the slot empty:
+            // the shell owns page back/forward (`design-spec.md` §7.1).
+            if (!shellProvidesPageBack(context)) const BackButton(),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: TextField(
+                  controller: _editingController,
+                  decoration: InputDecoration(
+                    hintText: "Search".tl,
+                    border: InputBorder.none,
+                  ),
+                  onSubmitted: (text) {
+                    _controller.onSearch?.call(text);
+                  },
                 ),
-                onSubmitted: (text) {
-                  _controller.onSearch?.call(text);
-                },
               ),
             ),
-          ),
-          ListenableBuilder(
-            listenable: _editingController,
-            builder: (context, child) {
-              return _editingController.text.isEmpty
-                  ? const SizedBox()
-                  : IconButton(
-                      iconSize: 20,
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        _editingController.clear();
-                      },
-                    );
-            },
-          ),
-          if (widget.action != null) widget.action!,
-          const SizedBox(width: 8),
-        ],
+            ListenableBuilder(
+              listenable: _editingController,
+              builder: (context, child) {
+                return _editingController.text.isEmpty
+                    ? const SizedBox()
+                    : IconButton(
+                        iconSize: 20,
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _editingController.clear();
+                        },
+                      );
+              },
+            ),
+            if (widget.action != null) widget.action!,
+            const SizedBox(width: 8),
+          ],
+        ),
       ),
     );
   }

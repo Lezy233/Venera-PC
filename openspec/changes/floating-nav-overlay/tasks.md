@@ -9,9 +9,9 @@
 
 ## 2. 胶囊 overlay 与页面头部避让
 
-- [ ] 2.1 移除 `BookshelfWorkspace` 的 52px 顶部整体留白；胶囊固定在内容区左上 overlay，尺寸由 token 推导。
-- [ ] 2.2 `Appbar`/`SliverAppbar`（含搜索栏）在胶囊存在时 leading 侧避让 `floatingNavLeadingInset`，页面标题/右 actions 与胶囊同一行；原需要 leading 按钮的页面先避让再排按钮。
-- [ ] 2.3 页面头部空白带与胶囊空白区域可拖窗（`DragToMoveArea` 置于背景层），按钮与可点控件不被吞；更新 `details_wide_layout_test`、`workspace_floating_nav_test`、`shell_page_back_test` 等断言。
+- [x] 2.1 移除 `BookshelfWorkspace` 的 52px 顶部整体留白；胶囊固定在内容区左上 overlay，尺寸由 token 推导。— 备注：`AnimatedPadding(top: contentInset)` 与 `DesktopFloatingNavCluster.contentInset` 一并删除，内容区保持满高；胶囊仍为 `Positioned(left/top: AppSpacing.sm)`，宽 `AppSizes.floatingNavWidth`（128）、高 `floatingNavHeight`（36），`_showFloatingNav` 条件（侧标签栏折叠 + 无预览 + 非沉浸 + reveal==0）不变；内容改由 `FloatingNavScope` 发布胶囊可见性。
+- [x] 2.2 `Appbar`/`SliverAppbar`（含搜索栏）在胶囊存在时 leading 侧避让 `floatingNavLeadingInset`，页面标题/右 actions 与胶囊同一行；原需要 leading 按钮的页面先避让再排按钮。— 备注：新增 `lib/components/floating_nav_scope.dart`（`FloatingNavScope` 继承组件 + `FloatingNavLeadingYield`）；四个头部统一走 `_headerBand`，胶囊可见时 leading 让出 136、不可见为 0，标题/页面自有 leading（如收藏页文件夹按钮）/actions 都排在避让之后且同一水平行；避让宽度按行最小内容宽度收敛，窄面板（如 292 宽收藏文件夹栏）不会被胶囊挤溢出；页面自身返回键去重仍只依赖 `shellProvidesPageBack`，未改。
+- [x] 2.3 页面头部空白带与胶囊空白区域可拖窗（`DragToMoveArea` 置于背景层），按钮与可点控件不被吞；更新 `details_wide_layout_test`、`workspace_floating_nav_test`、`shell_page_back_test` 等断言。— 备注：头部与胶囊均为 `Stack` 背景层 `DragToMoveArea` + 前景交互行（前景先命中，按钮/可点标题/输入控件不被吞）；标题槽改 `Align` shrink-wrap 使标题右侧空白带可拖窗；测试断言改为 overlay 几何（内容 top=0）、避让 136/0、拖窗层与控件优先命中，见 `test/app_shell/workspace_floating_nav_test.dart`、`test/components/shell_page_back_test.dart`、`test/features/comic_details/details_wide_layout_test.dart`。
 
 ## 3. 阅读器共行与返回去重
 
