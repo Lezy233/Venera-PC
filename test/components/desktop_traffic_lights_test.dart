@@ -3,6 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/components/desktop_traffic_lights.dart';
 
+/// The native macOS bridge owns one job: showing and hiding the standard
+/// window buttons with the sidebar surface (`design-spec.md` §4, §7.1). The
+/// buttons keep AppKit's own placement — the sidebar panel drops its top inset
+/// in the side tab bar form so the Flutter header row centers on the native
+/// traffic lights' default center line instead of moving them.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -71,6 +76,27 @@ void main() {
     expect(calls.map((c) => c.arguments), [true, false]);
   });
 
+  test('visibility is the only thing the bridge sends', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(DesktopTrafficLights.channel, (call) async {
+          calls.add(call);
+          return null;
+        });
+
+    DesktopTrafficLights()
+      ..sync(true)
+      ..sync(false)
+      ..sync(true);
+    await Future<void>.delayed(Duration.zero);
+
+    // No placement method exists any more: the native buttons stay where
+    // AppKit put them (`design-spec.md` §4, §7.1).
+    expect(calls.map((c) => c.method).toSet(), {DesktopTrafficLights.method});
+    expect(DesktopTrafficLights.method, 'setTrafficLightsVisible');
+  });
+
   test('channel and callback failures degrade silently', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -87,91 +113,6 @@ void main() {
           throw StateError('boom');
         },
       ).sync(true),
-      returnsNormally,
-    );
-  });
-
-  test(
-    'macOS sends deduplicated vertical centers and restores with null',
-    () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-      final calls = <double?>[];
-      final lights = DesktopTrafficLights(
-        alignNative: (center) async {
-          calls.add(center);
-        },
-      );
-
-      // Nothing was moved yet, so a restore has nothing to undo.
-      lights.align(null);
-      lights.align(26);
-      lights.align(26);
-      lights.align(null);
-      lights.align(null);
-      lights.align(26);
-      await Future<void>.delayed(Duration.zero);
-
-      expect(calls, [26, null, 26]);
-    },
-  );
-
-  test('non-macOS platforms never send a vertical center', () async {
-    for (final platform in const [
-      TargetPlatform.linux,
-      TargetPlatform.windows,
-    ]) {
-      debugDefaultTargetPlatformOverride = platform;
-      final calls = <double?>[];
-      DesktopTrafficLights(
-        alignNative: (center) async {
-          calls.add(center);
-        },
-      ).align(26);
-      await Future<void>.delayed(Duration.zero);
-      expect(calls, isEmpty, reason: 'platform $platform');
-    }
-  });
-
-  test('default channel invokes setTrafficLightsVerticalCenter', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    final calls = <MethodCall>[];
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(DesktopTrafficLights.channel, (call) async {
-          calls.add(call);
-          return null;
-        });
-
-    final lights = DesktopTrafficLights();
-    lights.align(26);
-    lights.align(null);
-    await Future<void>.delayed(Duration.zero);
-
-    expect(calls.map((c) => c.method), [
-      DesktopTrafficLights.alignMethod,
-      DesktopTrafficLights.alignMethod,
-    ]);
-    expect(calls.map((c) => c.arguments), [
-      {DesktopTrafficLights.alignCenterKey: 26.0},
-      {DesktopTrafficLights.alignCenterKey: null},
-    ]);
-  });
-
-  test('vertical center channel failures degrade silently', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(DesktopTrafficLights.channel, (call) async {
-          throw PlatformException(code: 'bridge_down');
-        });
-
-    DesktopTrafficLights().align(26);
-    await Future<void>.delayed(Duration.zero);
-
-    expect(
-      () => DesktopTrafficLights(
-        alignNative: (center) {
-          throw StateError('boom');
-        },
-      ).align(26),
       returnsNormally,
     );
   });

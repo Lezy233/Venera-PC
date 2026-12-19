@@ -338,20 +338,16 @@ void main() {
   );
 
   testWidgets(
-    'macOS sidebar header asks the native traffic lights onto its control row '
-    'and restores them when it leaves',
+    'macOS sidebar header centers its controls on the native traffic lights '
+    'default line and never moves the native buttons',
     (tester) async {
       expect(debugDefaultTargetPlatformOverride, TargetPlatform.macOS);
-      final alignCalls = <Object?>[];
+      final nativeCalls = <MethodCall>[];
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(DesktopTrafficLights.channel, (
         call,
       ) async {
-        if (call.method == DesktopTrafficLights.alignMethod) {
-          alignCalls.add(
-            (call.arguments as Map)[DesktopTrafficLights.alignCenterKey],
-          );
-        }
+        nativeCalls.add(call);
         return null;
       });
       addTearDown(
@@ -372,11 +368,17 @@ void main() {
             home: Scaffold(
               body: Align(
                 alignment: Alignment.topLeft,
-                // The sidebar header sits inside the floating panel's inset.
+                // The macOS side tab bar form drops the floating panel's top
+                // inset, so the header sits flush at the window content's top.
                 child: SizedBox(
                   width: AppSizes.bookshelfWidth,
                   child: Padding(
-                    padding: EdgeInsets.all(AppSpacing.sm),
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.sm,
+                      0,
+                      AppSpacing.sm,
+                      AppSpacing.sm,
+                    ),
                     child: DesktopSidebarHeader(),
                   ),
                 ),
@@ -387,11 +389,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // `design-spec.md` §4, §7.1: the 36-high header row sits at the window
+      // top, so its controls center at 18 — the native buttons' own default
+      // center line. Nothing needs to move them.
+      expect(AppSizes.titleBarHeight, 36);
+      expect(DesktopSidebarHeader.controlCenterY, 18);
+      expect(DesktopSidebarHeader.controlCenterY, AppSizes.titleBarHeight / 2);
       expect(
-        DesktopSidebarHeader.trafficLightsCenterY,
-        AppSpacing.sm + AppSizes.titleBarHeight / 2,
+        tester
+            .getRect(find.byKey(const ValueKey('desktop-sidebar-header')))
+            .top,
+        0,
       );
-      expect(alignCalls, [DesktopSidebarHeader.trafficLightsCenterY]);
+      expect(nativeCalls, isEmpty);
 
       final toggle = find.byKey(const ValueKey('sidebar-header-toggle'));
       final back = find.byKey(const ValueKey('sidebar-header-back'));
@@ -401,17 +411,18 @@ void main() {
         expect(tester.getSize(control), const Size(40, 36));
       }
       final center = tester.getCenter(toggle).dy;
-      expect(center, DesktopSidebarHeader.trafficLightsCenterY);
+      expect(center, DesktopSidebarHeader.controlCenterY);
       expect(tester.getCenter(back).dy, center);
       expect(tester.getCenter(forward).dy, center);
       expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
       expect(find.byTooltip('Back'), findsOneWidget);
       expect(find.byTooltip('Go forward'), findsOneWidget);
 
-      // The traffic lights return to their native placement with the header.
+      // The header leaves without touching the native buttons either: the
+      // visibility bridge belongs to the workspace, not to this header.
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
-      expect(alignCalls, [DesktopSidebarHeader.trafficLightsCenterY, null]);
+      expect(nativeCalls, isEmpty);
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),

@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
+import 'package:venera_next/components/floating_nav_scope.dart';
 import 'package:venera_next/components/workspace_page_scope.dart';
 import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/settings_save_state.dart';
@@ -300,7 +301,15 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
                     left: bodyLeft,
                     right: 0,
                     bottom: 0,
-                    child: buildBody(),
+                    // The content starts after the expanded folder bar or the
+                    // narrow overlay selector, so its own header lies past the
+                    // folded floating capsule and yields nothing; folding the
+                    // bar back to the leading edge restores the full yield
+                    // (`design-spec.md` §4).
+                    child: FloatingNavHorizontalOffset(
+                      offset: bodyLeft,
+                      child: buildBody(),
+                    ),
                   ),
                   if (twoPanel)
                     Positioned(

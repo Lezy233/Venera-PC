@@ -10,7 +10,6 @@ import 'package:venera_next/routing/app_navigation.dart';
 
 import 'bookshelf_preview.dart';
 import 'desktop_chrome.dart';
-import 'desktop_traffic_lights.dart';
 import 'floating_nav_scope.dart';
 
 /// Geometry every sidebar switch / back / forward control shares: one
@@ -237,40 +236,18 @@ class DesktopFloatingNavCluster extends StatelessWidget {
 ///
 /// It mirrors the title bar's sidebar switch and history controls while
 /// keeping the window drag regions. On macOS the leading [DragToMoveArea]
-/// keeps the native traffic lights' width reserved; the native visibility
-/// bridge hooks in separately, and this header asks the same bridge to move
-/// the traffic lights onto the control row's vertical center while it is on
-/// screen (`design-spec.md` §4, §7.1).
-class DesktopSidebarHeader extends StatefulWidget {
+/// keeps the native traffic lights' width reserved. The floating sidebar panel
+/// keeps no top inset in this form, so this row's own [controlCenterY] center
+/// line already matches the native buttons' default one and the native bridge
+/// only shows and hides them (`design-spec.md` §4, §7.1).
+class DesktopSidebarHeader extends StatelessWidget {
   const DesktopSidebarHeader({super.key});
 
-  /// Vertical center of the macOS traffic lights while this header owns the
-  /// navigation controls: the header sits inside the floating sidebar panel's
-  /// [AppSpacing.sm] inset, so the [AppSizes.titleBarHeight] row centers one
-  /// half-row below that inset. See `design-spec.md` §4, §7.1.
-  static const double trafficLightsCenterY =
-      AppSpacing.sm + AppSizes.titleBarHeight / 2;
-
-  @override
-  State<DesktopSidebarHeader> createState() => _DesktopSidebarHeaderState();
-}
-
-class _DesktopSidebarHeaderState extends State<DesktopSidebarHeader> {
-  final DesktopTrafficLights _trafficLights = DesktopTrafficLights();
-
-  @override
-  void initState() {
-    super.initState();
-    _trafficLights.align(DesktopSidebarHeader.trafficLightsCenterY);
-  }
-
-  @override
-  void dispose() {
-    // Never leave the native buttons at the header's offset once the header
-    // leaves the screen (sidebar folded, preview dismissed, top bar restored).
-    _trafficLights.align(null);
-    super.dispose();
-  }
+  /// Vertical center of the header's navigation controls, counted from the top
+  /// of the window content: the [AppSizes.titleBarHeight] row sits flush at
+  /// the sidebar panel's top on macOS, so its center equals the native traffic
+  /// lights' default center line (`design-spec.md` §4, §7.1).
+  static const double controlCenterY = AppSizes.titleBarHeight / 2;
 
   @override
   Widget build(BuildContext context) {

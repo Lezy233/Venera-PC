@@ -59,7 +59,7 @@ void main() {
     WidgetTester tester, {
     String position = 'top',
     bool bookshelfExpanded = true,
-    List<Object?>? trafficLightAlignCalls,
+    List<MethodCall>? nativeCalls,
   }) async {
     final root = Directory.systemTemp.createTempSync('side-platform-header-');
     final oldPath = App.dataPath, oldCache = App.cachePath;
@@ -90,15 +90,11 @@ void main() {
       const MethodChannel('window_manager'),
       (_) async => false,
     );
-    if (trafficLightAlignCalls != null) {
+    if (nativeCalls != null) {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         DesktopTrafficLights.channel,
         (call) async {
-          if (call.method == DesktopTrafficLights.alignMethod) {
-            trafficLightAlignCalls.add(
-              (call.arguments as Map)[DesktopTrafficLights.alignCenterKey],
-            );
-          }
+          nativeCalls.add(call);
           return null;
         },
       );
@@ -210,6 +206,33 @@ void main() {
           tester.getSize(find.byKey(_headerKey)).height,
           AppSizes.titleBarHeight,
         );
+        // macOS drops the sidebar panel's top inset so the header row centers
+        // on the native traffic lights' default center line; Linux keeps the
+        // panel inset and its centering (`design-spec.md` §4, §7.1).
+        final workspaceTop = tester
+            .getTopLeft(find.byType(BookshelfWorkspace))
+            .dy;
+        final headerTop = tester.getRect(find.byKey(_headerKey)).top;
+        final controlCenter = tester.getCenter(headerControl(_toggleKey)).dy;
+        if (platform == TargetPlatform.macOS) {
+          // No title bar and no virtual frame: the header starts at the window
+          // content's top and its controls center at 18.
+          expect(workspaceTop, 0);
+          expect(headerTop, 0);
+          expect(controlCenter, 18);
+          expect(controlCenter, DesktopSidebarHeader.controlCenterY);
+          expect(
+            controlCenter,
+            AppSizes.titleBarHeight / 2,
+            reason: 'the native traffic lights keep their default center line',
+          );
+        } else {
+          expect(headerTop - workspaceTop, AppSpacing.sm);
+          expect(
+            controlCenter - workspaceTop,
+            AppSpacing.sm + AppSizes.titleBarHeight / 2,
+          );
+        }
         expect(headerControl(_toggleKey), findsOneWidget);
         expect(headerControl(_backKey), findsOneWidget);
         expect(headerControl(_forwardKey), findsOneWidget);
@@ -397,22 +420,23 @@ void main() {
   );
 
   testWidgets(
-    'macOS sidebar header aligns the native traffic lights with its controls '
-    'and restores them whenever the header leaves',
+    'macOS sidebar header centers its controls on the native traffic lights '
+    'default line without moving them',
     (tester) async {
       expect(debugDefaultTargetPlatformOverride, TargetPlatform.macOS);
-      final alignCalls = <Object?>[];
+      final nativeCalls = <MethodCall>[];
       await pumpSideWorkspace(
         tester,
         position: 'side',
-        trafficLightAlignCalls: alignCalls,
+        nativeCalls: nativeCalls,
       );
 
-      // The sidebar panel is inset by `AppSpacing.sm`, so the header row
-      // centers one half-row below that inset; the native buttons are asked
-      // onto exactly that line (`design-spec.md` §4, §7.1).
+      // `design-spec.md` §4, §7.1: the sidebar panel drops its top inset in
+      // this form, so the 36-high header row starts at the window top and its
+      // controls center at 18 — the native buttons' own default center line.
+      // The bridge never moves the buttons.
       final headerRect = tester.getRect(find.byKey(_headerKey));
-      expect(headerRect.top, AppSpacing.sm);
+      expect(headerRect.top, 0);
       expect(headerRect.height, AppSizes.titleBarHeight);
       final toggle = headerControl(_toggleKey);
       final back = headerControl(_backKey);
@@ -425,20 +449,25 @@ void main() {
         );
       }
       final center = tester.getCenter(toggle).dy;
-      expect(center, DesktopSidebarHeader.trafficLightsCenterY);
+      expect(center, 18);
+      expect(center, DesktopSidebarHeader.controlCenterY);
       expect(tester.getCenter(back).dy, center);
       expect(tester.getCenter(forward).dy, center);
-      expect(alignCalls, [center]);
+      // Only visibility crosses the native channel; no placement method does.
+      expect(nativeCalls.map((call) => call.method).toSet(), {
+        DesktopTrafficLights.method,
+      });
 
-      // Collapsing the sidebar hands the controls to the floating capsule, so
-      // the native buttons return to their own placement.
+      // Collapsing the sidebar hands the controls to the floating capsule and
+      // hides the native buttons; nothing is repositioned.
       await tester.tap(headerControl(_toggleKey));
       await settleWorkspace(tester);
       expect(find.byKey(_headerKey), findsNothing);
       expect(find.byKey(_floatingClusterKey), findsOneWidget);
-      expect(alignCalls.last, isNull);
+      expect(nativeCalls.last.method, DesktopTrafficLights.method);
+      expect(nativeCalls.last.arguments, false);
 
-      // The hover preview mounts the header again and aligns them again.
+      // The hover preview mounts the header again with the same flush top.
       final hotZone = find.byKey(const ValueKey('bookshelf-edge-hot-zone'));
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
@@ -449,20 +478,29 @@ void main() {
       await tester.pump();
       await tester.pump(AppMotion.fast);
       expect(find.byKey(_previewKey), findsOneWidget);
-      expect(alignCalls.last, center);
+      final previewHeader = find.descendant(
+        of: find.byKey(_previewKey),
+        matching: find.byKey(_headerKey),
+      );
+      expect(tester.getRect(previewHeader).top, 0);
+      expect(nativeCalls.last.arguments, true);
 
-      // Dismissing the preview restores the native buttons once more.
+      // Dismissing the preview hides the native buttons again.
       await mouse.moveTo(const Offset(1200, 700));
       await tester.pump();
       await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
       expect(find.byKey(_previewKey), findsNothing);
-      expect(alignCalls.last, isNull);
+      expect(nativeCalls.last.arguments, false);
 
-      // The merged top bar form has no sidebar header, so nothing is sent.
-      final beforeTop = alignCalls.length;
+      // The merged top bar form has no sidebar header: the buttons come back
+      // on and are still never repositioned.
       await setPosition(tester, 'top');
       expect(find.byKey(_headerKey), findsNothing);
-      expect(alignCalls.length, beforeTop);
+      expect(nativeCalls.last.method, DesktopTrafficLights.method);
+      expect(nativeCalls.last.arguments, true);
+      expect(nativeCalls.map((call) => call.method).toSet(), {
+        DesktopTrafficLights.method,
+      });
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),

@@ -598,6 +598,48 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a pane that starts past the capsule yields only its overlap', (
+    tester,
+  ) async {
+    // The capsule covers `[0, 136]` of the content's leading edge, so a pane
+    // further right yields the rest of that band and nothing more
+    // (`design-spec.md` §4).
+    for (final (offset, inset) in <(double, double)>[
+      (0, AppSizes.floatingNavLeadingInset),
+      (
+        AppSizes.floatingNavLeadingInset / 2,
+        AppSizes.floatingNavLeadingInset / 2,
+      ),
+      (AppSizes.settingsSidebarWidth, 0),
+    ]) {
+      await pumpWorkspace(
+        tester,
+        content: Stack(
+          fit: StackFit.expand,
+          children: [
+            const SizedBox.expand(key: _contentKey),
+            Positioned(
+              left: offset,
+              top: 0,
+              bottom: 0,
+              right: 0,
+              child: FloatingNavHorizontalOffset(
+                offset: offset,
+                child: const _InsetProbe(),
+              ),
+            ),
+          ],
+        ),
+      );
+      expect(
+        tester.getSize(find.byKey(_probeKey)).width,
+        inset,
+        reason: 'offset $offset',
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('the folded capsule publishes a panel top inset that clears it '
       'again when the sidebar expands', (tester) async {
     await pumpWorkspace(

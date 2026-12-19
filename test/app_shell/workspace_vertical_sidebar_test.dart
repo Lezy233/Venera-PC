@@ -12,6 +12,7 @@ import 'package:venera_next/components/bookshelf_preview.dart';
 import 'package:venera_next/components/bookshelf_workspace.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/components/desktop_top_bar.dart';
+import 'package:venera_next/components/floating_nav_scope.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/favorites/favorites_manager.dart';
@@ -511,6 +512,70 @@ void main() {
           matching: find.byKey(const ValueKey('favorites-sidebar-tree')),
         ),
         findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'the folded capsule leaves the favorites content header alone while the '
+    'folder bar is expanded',
+    (tester) async {
+      await pumpWorkspace(tester, bookshelfExpanded: false);
+      appdata.settings['workspaceTabBarPosition'] = 'side';
+      await settleWorkspace(tester);
+
+      // Folded bookshelf in the side tab bar form: the switch and history
+      // controls sit in the capsule over the content's top-left corner.
+      expect(find.byKey(DesktopFloatingNavCluster.clusterKey), findsOneWidget);
+
+      // Open a real folder so the content header is the folder page's own.
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('favorites-sidebar-tree')),
+          matching: find.text('A'),
+        ),
+      );
+      await settleWorkspace(tester);
+      expect(find.byType(LocalFavoritesPage), findsOneWidget);
+
+      double bodyLeft() =>
+          tester.getTopLeft(find.byKey(const ValueKey('favorites-body'))).dx;
+      double contentYield() => tester
+          .renderObject<RenderFloatingNavLeadingYield>(
+            find.descendant(
+              of: find.byType(LocalFavoritesPage),
+              matching: find.byType(FloatingNavLeadingYield),
+            ),
+          )
+          .yieldedWidth;
+      final headerSwitch = find.byKey(
+        const ValueKey('favorites-folder-bar-switch'),
+      );
+      // Linux wraps the shell in a virtual window frame, so the content's
+      // leading edge sits a few pixels inside the window; measure from it.
+      final contentLeft = tester.getTopLeft(find.byType(BookshelfWorkspace)).dx;
+      double bodyOffset() => bodyLeft() - contentLeft;
+
+      // The content pane starts after the expanded folder bar, which is past
+      // the capsule's trailing edge, so its header yields nothing instead of
+      // leaving an extra blank band (`design-spec.md` §4).
+      expect(
+        bodyOffset(),
+        greaterThanOrEqualTo(AppSizes.floatingNavLeadingInset),
+      );
+      expect(contentYield(), 0);
+      expect(tester.getRect(headerSwitch).left, bodyLeft() + AppSpacing.sm);
+
+      // Folding the bar puts the content back on the leading edge, where the
+      // header yields the capsule's whole inset again.
+      await tester.tap(headerSwitch);
+      await settleWorkspace(tester);
+      expect(bodyOffset(), 0);
+      expect(contentYield(), AppSizes.floatingNavLeadingInset);
+      expect(
+        tester.getRect(headerSwitch).left,
+        contentLeft + AppSpacing.sm + AppSizes.floatingNavLeadingInset,
       );
       expect(tester.takeException(), isNull);
     },

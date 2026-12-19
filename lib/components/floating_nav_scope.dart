@@ -8,9 +8,10 @@ import 'package:venera_next/design_system/tokens.dart';
 /// content area (`design-spec.md` §4, §7.1).
 ///
 /// `BookshelfWorkspace` wraps the workspace content with this scope, and a page
-/// header reads it to yield [AppSizes.floatingNavLeadingInset] on its leading
-/// side while the capsule is on screen. The capsule no longer reserves a top
-/// band of its own, so the header and the capsule share one horizontal row.
+/// header reads it to yield the part of [AppSizes.floatingNavLeadingInset] the
+/// capsule actually covers on its leading side while the capsule is on screen.
+/// The capsule no longer reserves a top band of its own, so the header and the
+/// capsule share one horizontal row.
 ///
 /// The signal is deliberately independent of `shellProvidesPageBack`: the
 /// shell may own page back while the capsule is hidden (expanded sidebar,
@@ -48,10 +49,22 @@ class FloatingNavScope extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<FloatingNavScope>()?.visible ??
       false;
 
-  /// Leading width a page header yields: [AppSizes.floatingNavLeadingInset]
-  /// while the capsule is visible, `0` otherwise.
-  static double headerLeadingInsetOf(BuildContext context) =>
-      visibleOf(context) ? AppSizes.floatingNavLeadingInset : 0;
+  /// Leading width a page header yields: how much of the capsule's
+  /// `[0, AppSizes.floatingNavLeadingInset]` band the header's own leading edge
+  /// still overlaps, and `0` once the capsule is gone.
+  ///
+  /// The yield is computed from the horizontal overlap, so a header that
+  /// already starts past the capsule's trailing edge — the settings content
+  /// pane after its category column, the favorites content after an expanded
+  /// folder bar or the narrow folder selector — yields nothing instead of
+  /// leaving a blank gap. A header that does not publish an offset (see
+  /// [FloatingNavHorizontalOffset]) starts at the content's leading edge and
+  /// yields the whole inset.
+  static double headerLeadingInsetOf(BuildContext context) {
+    if (!visibleOf(context)) return 0;
+    final offset = FloatingNavHorizontalOffset.of(context);
+    return math.max(0.0, AppSizes.floatingNavLeadingInset - offset);
+  }
 
   /// Top inset a nested panel yields while the capsule overlays the content:
   /// the capsule's own band plus one [AppSpacing.sm] margin above and below.
@@ -66,6 +79,39 @@ class FloatingNavScope extends InheritedWidget {
   @override
   bool updateShouldNotify(FloatingNavScope oldWidget) =>
       oldWidget.visible != visible;
+}
+
+/// Publishes how far a page header's own leading edge sits from the content
+/// area's leading edge, so the folded capsule's yield follows the actual
+/// horizontal overlap (`design-spec.md` §4).
+///
+/// The capsule covers `[0, floatingNavLeadingInset]` of the content's leading
+/// edge, so a header inside a pane that already starts past that band — the
+/// settings content pane behind the category column, the favorites content
+/// behind an expanded folder bar — must yield nothing. Hosts without this
+/// scope read an offset of `0`, which keeps the full-inset yield everywhere
+/// else.
+class FloatingNavHorizontalOffset extends InheritedWidget {
+  const FloatingNavHorizontalOffset({
+    super.key,
+    required this.offset,
+    required super.child,
+  });
+
+  /// Distance from the content area's leading edge to the pane this scope
+  /// wraps, in logical pixels.
+  final double offset;
+
+  /// The offset announced by the nearest ancestor; `0` outside any scope.
+  static double of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<FloatingNavHorizontalOffset>()
+          ?.offset ??
+      0;
+
+  @override
+  bool updateShouldNotify(FloatingNavHorizontalOffset oldWidget) =>
+      oldWidget.offset != offset;
 }
 
 /// Leading yield a page header gives the folded floating nav capsule

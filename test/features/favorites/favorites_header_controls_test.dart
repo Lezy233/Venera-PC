@@ -460,4 +460,56 @@ void main() {
     expect(tester.getRect(close).top, atRest);
     expect(tester.takeException(), isNull);
   });
+
+  // The content pane sits after the expanded folder bar, so its own header
+  // lies past the capsule's trailing edge and yields nothing; folding the bar
+  // back to the leading edge restores the whole inset (`design-spec.md` §4).
+  testWidgets(
+    'an expanded folder bar leaves the content header no capsule indent',
+    (tester) async {
+      await _prepare(tester, width: 1280);
+      await tester.pumpWidget(
+        FloatingNavScope(visible: true, child: _host(const FavoritesPage())),
+      );
+      await tester.pumpAndSettle();
+
+      double contentYield() => tester
+          .renderObject<RenderFloatingNavLeadingYield>(
+            find.descendant(
+              of: find.byType(LocalFavoritesPage),
+              matching: find.byType(FloatingNavLeadingYield),
+            ),
+          )
+          .yieldedWidth;
+      double bodyLeft() =>
+          tester.getTopLeft(find.byKey(const ValueKey('favorites-body'))).dx;
+      Rect headerSwitch() => tester.getRect(find.byKey(_kFolderBarSwitch));
+
+      // Expanded folder bar: the content starts well past the capsule.
+      expect(
+        bodyLeft(),
+        greaterThanOrEqualTo(AppSizes.floatingNavLeadingInset),
+      );
+      expect(contentYield(), 0);
+      expect(headerSwitch().left, bodyLeft() + AppSpacing.sm);
+
+      // Folding the bar puts the content back at the leading edge, so its
+      // header yields the whole capsule inset for its folder switch.
+      await tester.tap(find.byKey(_kFolderBarSwitch));
+      await _settle(tester);
+      expect(bodyLeft(), 0);
+      expect(contentYield(), AppSizes.floatingNavLeadingInset);
+      expect(
+        headerSwitch().left,
+        AppSpacing.sm + AppSizes.floatingNavLeadingInset,
+      );
+
+      // Without the capsule the header keeps its own leading edge.
+      await tester.pumpWidget(_host(const FavoritesPage()));
+      await tester.pumpAndSettle();
+      expect(contentYield(), 0);
+      expect(headerSwitch().left, bodyLeft() + AppSpacing.sm);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

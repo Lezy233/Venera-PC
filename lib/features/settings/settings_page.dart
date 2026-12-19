@@ -153,36 +153,43 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: AppMotion.normal,
-              transitionBuilder: (child, animation) {
-                return LayoutBuilder(
-                  builder: (context, constrains) {
-                    return AnimatedBuilder(
-                      animation: animation,
-                      builder: (context, _) {
-                        var width = constrains.maxWidth;
-                        var value = animation.isForwardOrCompleted
-                            ? 1 - animation.value
-                            : 1;
-                        var left = width * value;
-                        return Stack(
-                          children: [
-                            Positioned(
-                              top: 0,
-                              bottom: 0,
-                              left: left,
-                              width: width,
-                              child: child,
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-              child: buildRight(_effectivePage),
+            // The content pane starts after the category column and its 1px
+            // divider, so its own headers lie past the folded floating
+            // capsule's trailing edge and yield nothing on their leading side
+            // (`design-spec.md` §4). The category column keeps its own yield.
+            child: FloatingNavHorizontalOffset(
+              offset: AppSizes.settingsSidebarWidth + AppSizes.hairline,
+              child: AnimatedSwitcher(
+                duration: AppMotion.normal,
+                transitionBuilder: (child, animation) {
+                  return LayoutBuilder(
+                    builder: (context, constrains) {
+                      return AnimatedBuilder(
+                        animation: animation,
+                        builder: (context, _) {
+                          var width = constrains.maxWidth;
+                          var value = animation.isForwardOrCompleted
+                              ? 1 - animation.value
+                              : 1;
+                          var left = width * value;
+                          return Stack(
+                            children: [
+                              Positioned(
+                                top: 0,
+                                bottom: 0,
+                                left: left,
+                                width: width,
+                                child: child,
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
+                child: buildRight(_effectivePage),
+              ),
             ),
           ),
         ],

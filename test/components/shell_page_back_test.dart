@@ -280,6 +280,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a header inside a pane that already starts past the capsule '
+      'yields nothing and keeps the full inset elsewhere', (tester) async {
+    final host = _Host(providesPageBack: true, floatingNav: true);
+    addTearDown(host.dispose);
+
+    // The capsule covers `[0, 136]` of the content's leading edge, so a header
+    // whose pane starts past that band overlaps none of it
+    // (`design-spec.md` §4).
+    Future<void> pumpAtOffset(double offset) async {
+      await tester.pumpWidget(
+        host.wrap(
+          Scaffold(
+            body: Row(
+              children: [
+                const SizedBox(width: 280),
+                Expanded(
+                  child: FloatingNavHorizontalOffset(
+                    offset: offset,
+                    child: const CustomScrollView(
+                      slivers: [SliverAppbar(title: Text('Detail'))],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    await pumpAtOffset(AppSizes.floatingNavLeadingInset);
+    expect(yieldedWidth(tester), 0);
+    final title = tester.getRect(find.text('Detail'));
+    // The row keeps its own leading edge: no extra blank band before it.
+    expect(title.left, 280 + 8 + 16);
+
+    // A pane that only partly overlaps the capsule yields just the rest.
+    await pumpAtOffset(AppSizes.floatingNavLeadingInset / 2);
+    expect(yieldedWidth(tester), AppSizes.floatingNavLeadingInset / 2);
+
+    // A pane at the content's leading edge still yields the whole inset.
+    await pumpAtOffset(0);
+    expect(yieldedWidth(tester), AppSizes.floatingNavLeadingInset);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a header drags the window from its blank band without '
       'swallowing its controls', (tester) async {
     final host = _Host(providesPageBack: true, floatingNav: true);
