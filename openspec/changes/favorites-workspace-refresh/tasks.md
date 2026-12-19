@@ -4,7 +4,8 @@
 
 ## 1. 排序方式持久化修复
 
-- [ ] 1.1 复现「单文件夹改排序→切其他文件夹→切回仍显示/生效手动」：补回归测试（改排序、切换文件夹、重新进入/重启保持所选方式），定位 `_setSortMode`/`_storedSortMode`/`didUpdateWidget`/持久化链路根因并修复；保护保存失败回退与既有手动排序行为。
+- [x] 1.1 复现「单文件夹改排序→切其他文件夹→切回仍显示/生效手动」：补回归测试（改排序、切换文件夹、重新进入/重启保持所选方式），定位 `_setSortMode`/`_storedSortMode`/`didUpdateWidget`/持久化链路根因并修复；保护保存失败回退与既有手动排序行为。
+  - 备注：排序写盘链路本身无丢失（SQLite `favorite_order_scopes` + 旧 `local_favorites_sort_modes` 均正确）。根因是 `LocalFavoritesPage` 把 `sort` 放进 `WorkspaceViewState` 的页面级视图快照（`captureWorkspaceView`/`restoreWorkspaceView`，key 为 `local-favorites`，按页面而非按文件夹）；`WorkspacePageBinding._captures` 又以视图 key 共享，切文件夹重建页面后旧页面 `detach` 会取走新页面的 capture，快照从此停在旧值，切回时 `restoreWorkspaceView` 用旧快照（「手动」）覆盖 `_storedSortMode()` 读回的正确值，同时另一个文件夹也会继承上一文件夹的排序。修复：排序不再进入页面级视图快照（捕获移除 `sort`，恢复忽略旧的 `sort` 字段），一律由 `_storedSortMode()` 按文件夹读取；`_setSortMode` 失败提示与回退、旧隐式字段读取保持不变。回归测试 `test/features/favorites/favorites_sort_persistence_test.dart`（切换/重建+重启旧快照/旧字段兼容/保存失败回退）。
 
 ## 2. 收藏页专属开关与左侧文件夹栏常驻
 

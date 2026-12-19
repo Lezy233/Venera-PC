@@ -105,7 +105,10 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
     'readFilter': readFilterSelect,
     'authors': authorFilters.toList(),
     'tags': tagFilters.toList(),
-    'sort': sortMode,
+    // The sort mode is stored per folder (`favorite_order_scopes` plus the
+    // legacy `local_favorites_sort_modes`), never in this page-wide view: a
+    // restored snapshot belongs to whichever folder was open when it was
+    // captured and must not replace the folder's own persisted mode.
     'selection': [
       for (final item in selectedComics.keys.whereType<FavoriteItem>())
         {'id': item.id, 'sourceKey': item.sourceKey, 'type': item.type.value},
@@ -135,9 +138,8 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
     if (saved['tags'] is List) {
       tagFilters = (saved['tags'] as List).whereType<String>().toSet();
     }
-    if (saved['sort'] is String && _sortModes.contains(saved['sort'])) {
-      sortMode = saved['sort'] as String;
-    }
+    // Older snapshots may still carry `sort`; it is deliberately ignored so a
+    // page-wide snapshot can never override the folder's stored sort mode.
     final selected = saved['selection'];
     if (selected is List) {
       final identities = {
