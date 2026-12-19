@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import tempfile
 import unittest
 import zipfile
@@ -17,6 +19,15 @@ class CheckReleaseArtifactsTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
 
+    def run_main(self, args):
+        # Expected-failure cases still emit GitHub workflow commands; keep them
+        # inside the test so the Actions runner does not read them as annotations.
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            return artifacts.main(args)
+
     def make_app(self):
         bundle = self.root / "VeneraPC.app"
         (bundle / "Contents/MacOS").mkdir(parents=True)
@@ -33,14 +44,14 @@ class CheckReleaseArtifactsTest(unittest.TestCase):
         bundle = self.make_app()
 
         self.assertEqual(artifacts.scan_directory(bundle), [])
-        self.assertEqual(artifacts.main(["--app", str(bundle)]), 0)
+        self.assertEqual(self.run_main(["--app", str(bundle)]), 0)
 
     def test_empty_directory_passes(self):
         empty = self.root / "empty"
         empty.mkdir()
 
         self.assertEqual(artifacts.scan_directory(empty), [])
-        self.assertEqual(artifacts.main(["--dir", str(empty)]), 0)
+        self.assertEqual(self.run_main(["--dir", str(empty)]), 0)
 
     def test_injected_user_data_file_fails(self):
         bundle = self.make_app()
@@ -48,7 +59,7 @@ class CheckReleaseArtifactsTest(unittest.TestCase):
         planted.write_text("{}", encoding="utf-8")
 
         self.assertEqual(artifacts.scan_directory(bundle), [str(planted)])
-        self.assertEqual(artifacts.main(["--app", str(bundle)]), 1)
+        self.assertEqual(self.run_main(["--app", str(bundle)]), 1)
 
     def test_every_forbidden_file_name_is_rejected(self):
         for name in sorted(artifacts.FORBIDDEN_FILES):
@@ -57,7 +68,7 @@ class CheckReleaseArtifactsTest(unittest.TestCase):
                 bundle.mkdir()
                 (bundle / name).write_text("{}", encoding="utf-8")
 
-                self.assertEqual(artifacts.main(["--app", str(bundle)]), 1)
+                self.assertEqual(self.run_main(["--app", str(bundle)]), 1)
 
     def test_every_forbidden_directory_name_is_rejected(self):
         for name in sorted(artifacts.FORBIDDEN_DIRECTORIES):
@@ -68,7 +79,7 @@ class CheckReleaseArtifactsTest(unittest.TestCase):
                     "x", encoding="utf-8"
                 )
 
-                self.assertEqual(artifacts.main(["--app", str(bundle)]), 1)
+                self.assertEqual(self.run_main(["--app", str(bundle)]), 1)
 
     def test_real_user_data_snapshot_is_rejected(self):
         bundle = self.root / "VeneraPC.app"
@@ -96,7 +107,7 @@ class CheckReleaseArtifactsTest(unittest.TestCase):
             "window_placement",
         )}
         self.assertEqual(set(violations), expected)
-        self.assertEqual(artifacts.main(["--app", str(bundle)]), 1)
+        self.assertEqual(self.run_main(["--app", str(bundle)]), 1)
 
     def test_clean_app_resource_directory_passes(self):
         bundle = self.root / "VeneraPC.app"
@@ -113,7 +124,7 @@ class CheckReleaseArtifactsTest(unittest.TestCase):
         (bundle / "Contents/MacOS/VeneraPC").write_bytes(b"binary")
 
         self.assertEqual(artifacts.scan_directory(bundle), [])
-        self.assertEqual(artifacts.main(["--app", str(bundle)]), 0)
+        self.assertEqual(self.run_main(["--app", str(bundle)]), 0)
 
     def test_injected_sources_directory_fails(self):
         bundle = self.make_app()
@@ -122,7 +133,7 @@ class CheckReleaseArtifactsTest(unittest.TestCase):
         (sources / "source.js").write_text("//", encoding="utf-8")
 
         self.assertEqual(artifacts.scan_directory(bundle), [str(sources)])
-        self.assertEqual(artifacts.main(["--app", str(bundle)]), 1)
+        self.assertEqual(self.run_main(["--app", str(bundle)]), 1)
 
     def test_clean_zip_passes(self):
         archive_path = self.root / "VeneraPC-windows.zip"
@@ -133,7 +144,7 @@ class CheckReleaseArtifactsTest(unittest.TestCase):
             )
 
         self.assertEqual(artifacts.scan_zip(archive_path), [])
-        self.assertEqual(artifacts.main(["--zip", str(archive_path)]), 0)
+        self.assertEqual(self.run_main(["--zip", str(archive_path)]), 0)
 
     def test_zip_with_user_data_fails(self):
         archive_path = self.root / "VeneraPC-windows.zip"
@@ -144,14 +155,14 @@ class CheckReleaseArtifactsTest(unittest.TestCase):
         violations = artifacts.scan_zip(archive_path)
         self.assertEqual(len(violations), 1)
         self.assertIn("appdata.json", violations[0])
-        self.assertEqual(artifacts.main(["--zip", str(archive_path)]), 1)
+        self.assertEqual(self.run_main(["--zip", str(archive_path)]), 1)
 
     def test_zip_with_sources_directory_fails_without_directory_entry(self):
         archive_path = self.root / "VeneraPC-windows.zip"
         with zipfile.ZipFile(archive_path, "w") as archive:
             archive.writestr("VeneraPC/sources/example.js", b"//")
 
-        self.assertEqual(artifacts.main(["--zip", str(archive_path)]), 1)
+        self.assertEqual(self.run_main(["--zip", str(archive_path)]), 1)
 
     def test_zip_with_new_user_data_names_fails(self):
         archive_path = self.root / "VeneraPC-windows.zip"
@@ -160,11 +171,11 @@ class CheckReleaseArtifactsTest(unittest.TestCase):
             archive.writestr("VeneraPC/logs.txt", b"log")
             archive.writestr("VeneraPC/comic_source/example.js", b"//")
 
-        self.assertEqual(artifacts.main(["--zip", str(archive_path)]), 1)
+        self.assertEqual(self.run_main(["--zip", str(archive_path)]), 1)
 
     def test_missing_artifact_fails(self):
         self.assertEqual(
-            artifacts.main(["--app", str(self.root / "missing.app")]), 1
+            self.run_main(["--app", str(self.root / "missing.app")]), 1
         )
 
 
