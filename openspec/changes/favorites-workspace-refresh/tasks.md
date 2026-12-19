@@ -16,7 +16,8 @@
 
 ## 3. 右侧栏统一与页头入口
 
-- [ ] 3.1 右侧栏合并「显示（封面/列表、列数）+ 排序 + 筛选（阅读状态/创作者/标签）」；页头移除独立显示模式按钮及宽屏筛选弹窗入口，只留单一「视图与筛选」开关（激活指示）、Sync 与更多；窄屏 sheet/dialog 覆盖全部项；补/改测试。
+- [x] 3.1 右侧栏合并「显示（封面/列表、列数）+ 排序 + 筛选（阅读状态/创作者/标签）」；页头移除独立显示模式按钮及宽屏筛选弹窗入口，只留单一「视图与筛选」开关（激活指示）、Sync 与更多；窄屏 sheet/dialog 覆盖全部项；补/改测试。
+  - 备注：新增 `FavoriteDisplaySettings`（`lib/components/favorite_display.dart`）= 显示模式（列表/画廊）+ 画廊列数（自动/2–6，仅画廊态）两行，沿用 `FavoritePreferences.displayMode`/`galleryColumns` 的 `saveSetting` + `appdata.updateSettings` + `GlobalPreferenceStore` 保存路径与 `SettingsSaveState` 保存中/失败重试反馈，行样式复用右栏既有 `ListTile` + `Select`（超椭圆圆角）。`_buildFilterPanel` 自上而下改为 显示 → 排序 → 阅读状态 → 创作者 → 标签，拖宽/开合持久与既有筛选排序行为不变；窄屏 dialog 与移动端 sheet 共用的 `_FavoriteFilterEditor` 顶部插入同一显示分组（显示即时保存，排序/筛选仍走 Confirm/既有路径）。页头：`LocalFavoritesPage` 移除 `FavoriteDisplayButton`；`NetworkFavoritePage`（普通页与文件夹页）改用新增 `FavoritesDisplaySwitch`（`favorites_header_controls.dart`，同一「视图与筛选」开关，打开只含显示分组的 dialog/sheet，显示非默认时亮 `accent`）；未选文件夹页保持禁用开关；多选/搜索动作栏未动。`FavoriteDisplayButton` 保留给搜索结果页与聚合搜索页（回归通过）。新增文案 `Columns`（zh_CN 列 / zh_TW 欄）。测试：新增 `test/features/favorites/favorites_view_settings_test.dart` 8 例（宽屏右栏五组顺序且显示/列数/排序/筛选生效并落盘、窄屏 dialog 同组项可改、移动端 bottom sheet 同组项即时生效、宽屏无独立显示按钮且不开筛选弹窗 + 右栏可拖宽/开合持久、激活指示仅随非默认排序/筛选、未选文件夹页边界、网络收藏两处页头单一开关）；`test/features/favorites` 703 通过、`test/app_shell` 205 通过、`test/components` 381 通过、搜索/设置显示按钮回归 13 通过；analyze 0 项。备注：桌面宿主窄窗默认走 dialog，移动端 sheet 分支由新增 `@visibleForTesting` 的 `showFilterSheetForTesting` 在测试中直接驱动。
 
 ## 4. 验证
 

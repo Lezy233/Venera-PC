@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:venera_next/components/favorite_display.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/favorites/favorites_constants.dart';
+import 'package:venera_next/foundation/appdata.dart';
+import 'package:venera_next/foundation/application_preferences.dart';
 import 'package:venera_next/foundation/context.dart';
+import 'package:venera_next/foundation/global_preference_store.dart';
 import 'package:venera_next/foundation/translations.dart';
 
 /// Favorites page header switch that owns the folder bar
@@ -87,4 +91,50 @@ class FavoritesViewFilterSwitch extends StatelessWidget {
       onPressed: onPressed,
     );
   }
+}
+
+/// The same single view & filter entry for favorites pages that own no right
+/// panel and no sort or filter state (network favorites): it opens the display
+/// section the panel shows and lights up while the display is not the default.
+class FavoritesDisplaySwitch extends StatefulWidget {
+  const FavoritesDisplaySwitch({super.key});
+
+  @override
+  State<FavoritesDisplaySwitch> createState() => _FavoritesDisplaySwitchState();
+}
+
+class _FavoritesDisplaySwitchState extends State<FavoritesDisplaySwitch> {
+  @override
+  void initState() {
+    appdata.settings.addListener(_onSettingsChanged);
+    super.initState();
+  }
+
+  @override
+  void dispose() {
+    appdata.settings.removeListener(_onSettingsChanged);
+    super.dispose();
+  }
+
+  void _onSettingsChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  bool get _active {
+    final store = GlobalPreferenceStore(appdata.settings);
+    return store.read(FavoritePreferences.displayMode) !=
+            FavoritePreferences.displayMode.defaultValue ||
+        store.read(FavoritePreferences.galleryColumns) !=
+            FavoritePreferences.galleryColumns.defaultValue;
+  }
+
+  @override
+  Widget build(BuildContext context) => FavoritesViewFilterSwitch(
+    wide: false,
+    active: _active,
+    panelOpen: false,
+    onPressed: () => showFavoriteDisplaySettings(context),
+  );
 }

@@ -12,7 +12,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/button.dart';
@@ -692,6 +692,13 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
           Expanded(
             child: Column(
               children: [
+                // Display (mode and columns), sort and filters share the one
+                // panel (`design-spec.md` §7.5); the header only toggles it.
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: FavoriteDisplaySettings(),
+                ),
+                const Divider(height: 1),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: _FilterSelectRow(
@@ -832,6 +839,11 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
     );
   }
 
+  /// Test seam: narrow layouts open the dialog on desktop, so the mobile sheet
+  /// branch is otherwise unreachable from a desktop test host.
+  @visibleForTesting
+  void showFilterSheetForTesting() => _showFilterSheet();
+
   void _showFilterSheet() {
     final folder = widget.folder;
     final request = ++_filterRequest;
@@ -851,6 +863,7 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 child: _FavoriteFilterEditor(
+                  display: const FavoriteDisplaySettings(),
                   allowShelves: !isAllFolder,
                   readFilter: readFilterSelect,
                   sortMode: sortMode,
@@ -1304,11 +1317,12 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
                     ),
                   ),
                 ),
-              const FavoriteDisplayButton(),
               // The single view & filter entry (`design-spec.md` §7.5): it
               // toggles the right panel where that panel exists and opens the
-              // sheet/dialog otherwise. Narrow layouts no longer have the
-              // top-bar search box, so keep the inline search action there.
+              // sheet/dialog otherwise; display mode and columns live in that
+              // panel, so the header keeps no separate display button. Narrow
+              // layouts no longer have the top-bar search box, so keep the
+              // inline search action there.
               FavoritesViewFilterSwitch(
                 key: const ValueKey('favorites-view-filter-switch'),
                 wide: filterPanelAvailable,
@@ -2297,6 +2311,7 @@ class _LocalFavoritesFilterDialogState
               TabViewBody(
                 children: [
                   _FavoriteFilterEditor(
+                    display: const FavoriteDisplaySettings(),
                     allowShelves: widget.folder != localAllFolderLabel,
                     readFilter: readFilter,
                     sortMode: sortMode,
@@ -2422,10 +2437,16 @@ class _FavoriteFilterEditor extends StatelessWidget {
     required this.onAuthorToggle,
     required this.onTagToggle,
     this.platformNames,
+    this.display,
     this.allowShelves = false,
   });
 
   final Widget? platformNames;
+
+  /// The display section (mode and columns), kept above sort and filters so
+  /// the sheet and dialog list the same groups in the panel's order.
+  final Widget? display;
+
   final bool allowShelves;
   final String readFilter;
   final String sortMode;
@@ -2448,6 +2469,7 @@ class _FavoriteFilterEditor extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        ?display,
         _FilterSelectRow(
           title: "Sort",
           current: favoriteSortModeLabels[sortMode] ?? 'Manual',
