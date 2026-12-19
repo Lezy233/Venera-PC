@@ -16,4 +16,4 @@
 
 ## 3. 验证
 
-- [ ] 3.1 analyze 0 项、format 干净、全量 `tool/test.sh` 0 失败；归档前核对全部任务勾选。
+- [x] 3.1 analyze 0 项、format 干净、全量 `tool/test.sh` 0 失败；归档前核对全部任务勾选。备注（2026-12-20）：全量 6113 通过 / 150 跳过 / 0 失败；旧 author_shelf_* 测试已按新规格改写，all_folder_author_groups_test 4 例绿。

@@ -19,4 +19,4 @@
 
 ## 4. 验证
 
-- [ ] 4.1 `fvm flutter analyze --no-pub --fatal-infos --fatal-warnings` 0；`fvm dart format` 改动文件；全量 `tool/test.sh` 0 失败；本 change 归档前核对全部任务勾选。
+- [x] 4.1 `fvm flutter analyze --no-pub --fatal-infos --fatal-warnings` 0；`fvm dart format` 改动文件；全量 `tool/test.sh` 0 失败；本 change 归档前核对全部任务勾选。备注（2026-12-20）：analyze 0、format 38 文件 0 changed、全量 6113 通过 / 150 跳过 / 0 失败（T6:I 后复跑）；macOS 红绿灯实机效果待 owner 复验。

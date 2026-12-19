@@ -278,3 +278,5 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | E-13 | `lib/features/favorites/comic_reorder_page.dart`（`flutter_reorderable_grid_view` 的 `dragChildBoxDecoration`） | 拖动代理仍可用 `BoxDecoration` 圆弧圆角 | 第三方包该参数类型锁定为 `BoxDecoration?`，无法传 `ShapeDecoration`；仅拖拽代理出现，其余卡片已超椭圆 | 2026-12-19 |
 | E-14 | `lib/features/reader/brightness.dart`（compact 分支）、`lib/components/*`/`lib/features/**` 的 `InputDecoration` 边框 | 阅读器亮度 compact 面板仍用 `SwitchListTile`；文本输入框 `OutlineInputBorder` 保留圆弧；单边/无圆角 `BoxDecoration` 分割线保留 | compact 面板不在设置控件列语义内；Flutter `InputBorder` 无超椭圆变体；单边线无圆角不产生圆弧 | 2026-12-19 |
 | E-15 | `lib/features/settings/keyboard_shortcuts.dart` | 快捷键行高约 56px（40 紧凑按钮 + 16 上下内边距）；多键位（3+）或极窄时键位胶囊换行 | 保持图标按钮可点尺寸与多键位可读性的折中；单键位即单行 | 2026-12-19 |
+| E-16 | `lib/features/favorites/author_shelf_model.dart` / `favorites_repository.dart` | 旧作者栏三态与每作者顺序相关表/API 保留未删，但 UI 不再读写 | 数据兼容与避免删表迁移；新建作者视图仅用 `authorShelves()` 分组，旧表作为历史只读字段保留 | 2026-12-19 |
+| E-17 | `lib/components/floating_nav_scope.dart` `FloatingNavLeadingYield` | 窄容器（如约 292 宽收藏文件夹栏）头部按可用宽度收敛避让量，小于 `floatingNavLeadingInset`(136) | 避免窄面板头部溢出；宽页头仍让满 136 | 2026-12-20 |
