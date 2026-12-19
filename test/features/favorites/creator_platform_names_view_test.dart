@@ -261,7 +261,7 @@ void main() {
     (tester) async {
       appdata.implicitData['local_favorites_author_filter'] = <String>[];
       await mount(tester, width: 375);
-      await tester.tap(find.byTooltip('Filter').first);
+      await tester.tap(find.byTooltip('View and filter').first);
       await frames(tester);
       expect(find.text('Creator platform names'), findsNothing);
       await tester.tap(find.text('Creator').last);

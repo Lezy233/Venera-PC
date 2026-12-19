@@ -7,77 +7,23 @@ import 'package:venera_next/components/bookshelf_preview.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/components/desktop_top_bar.dart';
 import 'package:venera_next/components/desktop_traffic_lights.dart';
-import 'package:venera_next/components/overlay_host.dart';
 import 'package:venera_next/design_system/tokens.dart';
 
 void main() {
-  testWidgets('layout controls render above the app Overlay', (tester) async {
-    final chrome = DesktopChromeController()
-      ..setFavoritesActive(true)
-      ..setLeftSidebar(available: true, expanded: true, toggle: () {})
-      ..setRightSidebar(available: true, expanded: false, toggle: () {});
-    addTearDown(chrome.dispose);
-
-    await tester.pumpWidget(
-      DesktopChromeScope(
-        controller: chrome,
-        child: MaterialApp(
-          // The custom title bar hosts its own Overlay so tooltips can render
-          // outside MaterialApp's Navigator overlay.
-          builder: (context, child) => Column(
-            children: [
-              const SizedBox(
-                height: 36,
-                child: OverlayHost(child: DesktopLayoutControls()),
-              ),
-              Expanded(child: child!),
-            ],
-          ),
-          home: const Scaffold(body: SizedBox.expand()),
-        ),
-      ),
-    );
-
-    expect(tester.takeException(), isNull);
-    expect(find.byType(Image), findsNWidgets(2));
-  });
-
-  testWidgets('sidebar toggles stay visible but disabled without favorites', (
-    tester,
-  ) async {
-    final chrome = DesktopChromeController();
-    addTearDown(chrome.dispose);
-
-    await tester.pumpWidget(
-      DesktopChromeScope(
-        controller: chrome,
-        child: const MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              height: 36,
-              child: OverlayHost(child: DesktopLayoutControls()),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    expect(find.byType(Image), findsNWidgets(2));
-    expect(find.byTooltip('Only available on Favorites'), findsNWidgets(2));
-    final buttons = tester.widgetList<IconButton>(find.byType(IconButton));
-    expect(buttons, hasLength(2));
-    expect(buttons.every((button) => button.onPressed == null), isTrue);
-  });
-
   testWidgets(
-    'registered favorites sidebars stay disabled under a pushed page',
+    'shell nav controls keep only the bookshelf switch and history even when '
+    'favorites registers both sidebars',
     (tester) async {
-      // The favorites page remains mounted below a pushed detail page, so its
-      // sidebar registration is still present, but the shell context is not.
+      var lefts = 0, rights = 0;
       final chrome = DesktopChromeController()
-        ..setFavoritesActive(false)
-        ..setLeftSidebar(available: true, expanded: true, toggle: () {})
-        ..setRightSidebar(available: true, expanded: false, toggle: () {});
+        ..setFavoritesActive(true)
+        ..setLeftSidebar(available: true, expanded: true, toggle: () => lefts++)
+        ..setRightSidebar(
+          available: true,
+          expanded: false,
+          toggle: () => rights++,
+        )
+        ..setBookshelf(toggle: () {}, expanded: true);
       addTearDown(chrome.dispose);
 
       await tester.pumpWidget(
@@ -85,19 +31,34 @@ void main() {
           controller: chrome,
           child: const MaterialApp(
             home: Scaffold(
-              body: SizedBox(
-                height: 36,
-                child: OverlayHost(child: DesktopLayoutControls()),
+              body: Center(
+                child: SizedBox(
+                  height: AppSizes.floatingNavHeight,
+                  child: DesktopWorkspaceNavControls(),
+                ),
               ),
             ),
           ),
         ),
       );
 
-      expect(find.byTooltip('Only available on Favorites'), findsNWidgets(2));
-      final buttons = tester.widgetList<IconButton>(find.byType(IconButton));
-      expect(buttons, hasLength(2));
-      expect(buttons.every((button) => button.onPressed == null), isTrue);
+      // design-spec.md §7.5: the favorites-only sidebar switches live in the
+      // favorites page header, so the shell nav controls never render them.
+      expect(find.byTooltip('Toggle left sidebar'), findsNothing);
+      expect(find.byTooltip('Toggle right sidebar'), findsNothing);
+      expect(find.byTooltip('Only available on Favorites'), findsNothing);
+      expect(find.byTooltip('No sidebar on this page'), findsNothing);
+      expect(find.byType(Image), findsNothing);
+      expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.byTooltip('Go forward'), findsOneWidget);
+
+      // The chrome callbacks stay registered for the View menu and the
+      // Ctrl+B / Ctrl+Shift+B shortcuts.
+      chrome.toggleLeftSidebar();
+      chrome.toggleRightSidebar();
+      expect([lefts, rights], [1, 1]);
+      expect(tester.takeException(), isNull);
     },
   );
 

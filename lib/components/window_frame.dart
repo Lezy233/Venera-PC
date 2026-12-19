@@ -475,8 +475,6 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
                                 ),
                               ),
                             ],
-                            if (chrome?.favoritesActive == true)
-                              const DesktopLayoutControls(),
                             if (chrome?.workspaceTabsBuilder != null)
                               Expanded(
                                 child: chrome!.workspaceTabsBuilder!(context),

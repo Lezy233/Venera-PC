@@ -624,6 +624,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
                   child: Material(
                     color: scheme.shellSurface,
                     child: Container(
+                      key: const ValueKey('workspace-toolbar'),
                       constraints: BoxConstraints(
                         minHeight: AppSizes.workspaceToolbarHeight * scale,
                       ),
@@ -680,8 +681,6 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
                               child: DesktopSearchBox(),
                             ),
                           ),
-                          if (chrome?.favoritesActive == true)
-                            const DesktopLayoutControls(),
                         ],
                       ),
                     ),

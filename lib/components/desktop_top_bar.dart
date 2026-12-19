@@ -25,59 +25,6 @@ final ButtonStyle _navControlStyle = IconButton.styleFrom(
   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
 );
 
-class DesktopLayoutControls extends StatelessWidget {
-  const DesktopLayoutControls({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final chrome = DesktopChromeScope.maybeOf(context);
-    if (chrome == null) return const SizedBox.shrink();
-    return ListenableBuilder(
-      listenable: chrome,
-      builder: (context, _) {
-        final favorites = chrome.favoritesActive;
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _SidebarToggleButton(
-              tooltip: _sidebarTooltip(
-                favorites: favorites,
-                available: chrome.leftAvailable,
-                toggle: 'Toggle left sidebar',
-              ),
-              enabled: favorites && chrome.leftAvailable,
-              expanded: chrome.leftExpanded,
-              onTap: chrome.toggleLeftSidebar,
-              mirrored: false,
-            ),
-            _SidebarToggleButton(
-              tooltip: _sidebarTooltip(
-                favorites: favorites,
-                available: chrome.rightAvailable,
-                toggle: 'Toggle right sidebar',
-              ),
-              enabled: favorites && chrome.rightAvailable,
-              expanded: chrome.rightExpanded,
-              onTap: chrome.toggleRightSidebar,
-              mirrored: true,
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  String _sidebarTooltip({
-    required bool favorites,
-    required bool available,
-    required String toggle,
-  }) {
-    if (!favorites) return 'Only available on Favorites'.tl;
-    if (!available) return 'No sidebar on this page'.tl;
-    return toggle.tl;
-  }
-}
-
 class DesktopBookshelfToggle extends StatefulWidget {
   const DesktopBookshelfToggle({super.key});
 
@@ -163,53 +110,6 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
           onPressed: chrome.toggleBookshelf,
         ),
       ),
-    );
-  }
-}
-
-class _SidebarToggleButton extends StatelessWidget {
-  const _SidebarToggleButton({
-    required this.tooltip,
-    required this.enabled,
-    required this.expanded,
-    required this.onTap,
-    required this.mirrored,
-  });
-
-  final String tooltip;
-  final bool enabled;
-  final bool expanded;
-  final VoidCallback onTap;
-  final bool mirrored;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = !enabled
-        ? scheme.disabledForeground
-        : expanded
-        ? scheme.accent
-        : scheme.shellForegroundMuted;
-    final icon = Image.asset(
-      mirrored
-          ? 'assets/vscode_layout_sidebar_right.png'
-          : 'assets/vscode_layout_sidebar_left.png',
-      width: AppSizes.shellIconSize,
-      height: AppSizes.shellIconSize,
-      color: color,
-      colorBlendMode: BlendMode.srcIn,
-      filterQuality: FilterQuality.high,
-    );
-    return IconButton(
-      tooltip: tooltip,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-      constraints: const BoxConstraints.tightFor(
-        width: AppSizes.shellControlSize,
-        height: AppSizes.shellControlSize,
-      ),
-      iconSize: AppSizes.shellIconSize,
-      onPressed: enabled ? onTap : null,
-      icon: icon,
     );
   }
 }

@@ -17,6 +17,7 @@ import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
 import 'package:venera_next/features/favorites/favorites_constants.dart';
+import 'package:venera_next/features/favorites/favorites_header_controls.dart';
 import 'package:venera_next/features/favorites/local_favorites_page.dart';
 import 'package:venera_next/features/favorites/local_favorite_series_page.dart';
 import 'package:venera_next/features/favorites/network_favorites_page.dart';
@@ -107,6 +108,12 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
     setState(() => _sideSelectorOpen = false);
   }
 
+  /// Narrow layouts only: the side tab bar keeps its in-page overlay while the
+  /// top tab bar pushes the modal selector. Wide layouts keep the folder bar
+  /// inside the page instead (`design-spec.md` §7.5).
+  void _openFolderSelector() =>
+      _sideTabBar ? _openSideSelector() : showFolderSelector();
+
   @override
   Future<void> retrySettingsSave() async {
     final retried = super.retrySettingsSave();
@@ -150,7 +157,7 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
   bool _resizingLeftBar = false;
 
   DesktopChromeController? _chrome;
-  late final VoidCallback _toggleLeftCallback = _toggleLeftBar;
+  late final VoidCallback _toggleLeftCallback = _toggleFolderBar;
 
   void setFolder(bool isNetwork, String? folder) {
     if (!acceptsSettingsChanges) return;
@@ -239,9 +246,14 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _syncChrome();
     });
-    final twoPanel =
-        !_sideTabBar && context.width > favoritesTwoPanelChangeWidth;
-    final sideSelectorWidth = _sideTabBar && _sideSelectorOpen
+    // `design-spec.md` §7.5: wide layouts keep the folder bar as a
+    // page-internal panel in both tab-bar positions; only narrow windows fall
+    // back to the overlay selector.
+    final twoPanel = context.width > favoritesTwoPanelChangeWidth;
+    // The narrow sidebar form slides the page tree out and opens the overlay
+    // selector instead, so it is the only layout that drops the tree.
+    final keepTree = twoPanel || !_sideTabBar;
+    final sideSelectorWidth = !twoPanel && _sideTabBar && _sideSelectorOpen
         ? min(300.0, context.width - 16)
         : 0.0;
     final leftBarOffset = !twoPanel
@@ -260,7 +272,7 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
               ),
               child: Stack(
                 children: [
-                  if (!_sideTabBar)
+                  if (keepTree)
                     AnimatedPositioned(
                       key: const ValueKey('favorites-sidebar-tree'),
                       left: leftBarOffset,
@@ -305,7 +317,7 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
                         onDragEnd: _finishLeftBarResize,
                       ),
                     ),
-                  if (_sideTabBar && _sideSelectorOpen)
+                  if (!twoPanel && _sideTabBar && _sideSelectorOpen)
                     Positioned(
                       key: const ValueKey('favorites-side-selector'),
                       left: 0,
@@ -343,6 +355,17 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
       ),
     );
     return withSettingsSaveFeedback(body);
+  }
+
+  /// Shell menus and shortcuts reach the folder bar through
+  /// [DesktopChromeController.toggleLeftSidebar]: wide layouts fold the
+  /// page-internal bar, narrow windows open the overlay selector instead.
+  void _toggleFolderBar() {
+    if (context.width > favoritesTwoPanelChangeWidth) {
+      _toggleLeftBar();
+    } else {
+      _openFolderSelector();
+    }
   }
 
   void _toggleLeftBar() {
@@ -493,25 +516,29 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
       return CustomScrollView(
         slivers: [
           SliverAppbar(
-            leading: Tooltip(
-              message: "Folders".tl,
-              child:
-                  context.width <= favoritesTwoPanelChangeWidth || _sideTabBar
-                  ? IconButton(
-                      icon: const Icon(Icons.menu),
-                      color: context.colorScheme.primary,
-                      onPressed: _sideTabBar
-                          ? _openSideSelector
-                          : showFolderSelector,
-                    )
-                  : null,
+            leading: FavoritesFolderBarSwitch(
+              key: const ValueKey('favorites-folder-bar-switch'),
+              expanded: !leftBarCollapsed,
+              onToggle: _toggleLeftBar,
+              onOpenSelector: _openFolderSelector,
             ),
             title: GestureDetector(
-              onTap: context.width < favoritesTwoPanelChangeWidth || _sideTabBar
-                  ? (_sideTabBar ? _openSideSelector : showFolderSelector)
+              onTap: context.width <= favoritesTwoPanelChangeWidth
+                  ? _openFolderSelector
                   : null,
               child: Text("Unselected".tl),
             ),
+            actions: [
+              // Without a folder there is no view/filter panel to toggle.
+              const FavoritesViewFilterSwitch(
+                key: ValueKey('favorites-view-filter-switch'),
+                wide: false,
+                active: false,
+                panelOpen: false,
+                tooltip: 'No sidebar on this page',
+                onPressed: null,
+              ),
+            ],
           ),
         ],
       );
@@ -520,8 +547,9 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
       return LocalFavoritesPage(
         folder: folder!,
         key: PageStorageKey("local_$folder"),
-        showFolders: _sideTabBar ? _openSideSelector : showFolderSelector,
-        forceShowFolders: _sideTabBar,
+        showFolders: _openFolderSelector,
+        folderBarExpanded: !leftBarCollapsed,
+        toggleFolderBar: _toggleLeftBar,
         onFolderSelected: setFolder,
         updateFolderList: () {
           folderList?.updateFolders();
@@ -536,8 +564,7 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
         return NetworkFavoritePage(
           favoriteData,
           key: PageStorageKey("network_$folder"),
-          showFolders: _sideTabBar ? _openSideSelector : showFolderSelector,
-          forceShowFolders: _sideTabBar,
+          showFolders: _openFolderSelector,
         );
       }
     }

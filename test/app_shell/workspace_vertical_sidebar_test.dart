@@ -213,69 +213,47 @@ void main() {
   );
 
   testWidgets(
-    'favorites page shows the narrow group selector in side mode and returns to content',
+    'side mode keeps the favorites folder bar inside the page and falls back to the overlay selector when narrow',
     (tester) async {
-      await pumpWorkspace(tester);
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is FavoritesFolderSidebar && !w.withAppbar,
-        ),
-        findsOneWidget,
+      final tree = find.byWidgetPredicate(
+        (w) => w is FavoritesFolderSidebar && !w.withAppbar,
       );
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is FavoritesFolderSidebar && w.withAppbar,
-        ),
-        findsNothing,
-      );
-
-      appdata.settings['workspaceTabBarPosition'] = 'side';
-      await settleWorkspace(tester);
       final chooser = find.byWidgetPredicate(
         (w) => w is FavoritesFolderSidebar && w.withAppbar,
       );
-      expect(chooser, findsOneWidget);
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is FavoritesFolderSidebar && !w.withAppbar,
-        ),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: chooser, matching: find.text('Local')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: chooser, matching: find.text('Series')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: chooser, matching: find.text('Network')),
-        findsOneWidget,
-      );
+      await pumpWorkspace(tester);
+      expect(tree, findsOneWidget);
+      expect(chooser, findsNothing);
+
+      appdata.settings['workspaceTabBarPosition'] = 'side';
+      await settleWorkspace(tester);
+      // design-spec.md §7.5: the wide side-tab-bar layout keeps the folder bar
+      // inside the page instead of an overlay selector.
+      expect(tree, findsOneWidget);
+      expect(chooser, findsNothing);
+      for (final group in ['Local', 'Series', 'Network']) {
+        expect(
+          find.descendant(of: tree, matching: find.text(group)),
+          findsOneWidget,
+        );
+      }
       // Collapsing a group works and is remembered by the shared state.
-      await tester.tap(
-        find.descendant(of: chooser, matching: find.text('Local')),
-      );
+      await tester.tap(find.descendant(of: tree, matching: find.text('Local')));
       await tester.pump();
       expect(
         tester
-            .widget<FavoritesFolderSidebar>(chooser)
+            .widget<FavoritesFolderSidebar>(tree)
             .sections!
             .expanded(FavoriteSidebarSection.local),
         isFalse,
       );
-      expect(
-        find.descendant(of: chooser, matching: find.text('A')),
-        findsNothing,
-      );
-      await tester.tap(
-        find.descendant(of: chooser, matching: find.text('Local')),
-      );
+      expect(find.descendant(of: tree, matching: find.text('A')), findsNothing);
+      await tester.tap(find.descendant(of: tree, matching: find.text('Local')));
       await tester.pump();
-      // Selecting a folder updates content and closes the selector.
-      await tester.tap(find.descendant(of: chooser, matching: find.text('B')));
+      // Selecting a folder updates the content and keeps the bar in place.
+      await tester.tap(find.descendant(of: tree, matching: find.text('B')));
       await settleWorkspace(tester);
+      expect(tree, findsOneWidget);
       expect(chooser, findsNothing);
       expect(find.byType(LocalFavoritesPage), findsOneWidget);
       expect(
@@ -284,29 +262,31 @@ void main() {
             .folder,
         'B',
       );
-      expect(find.byTooltip('Folders'), findsOneWidget);
 
-      // The Folders entry reopens the selector; CloseButton returns to content.
-      await tester.tap(find.byTooltip('Folders'));
-      await settleWorkspace(tester);
+      // Narrow windows keep the overlay selector; the page-header switch
+      // closes and reopens it.
+      tester.view.physicalSize = const Size(600, 900);
+      await tester.pumpAndSettle();
       expect(chooser, findsOneWidget);
+      expect(tree, findsNothing);
       await tester.tap(
         find.descendant(of: chooser, matching: find.byType(CloseButton)),
       );
-      await settleWorkspace(tester);
+      await tester.pumpAndSettle();
       expect(chooser, findsNothing);
       expect(find.byType(LocalFavoritesPage), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('favorites-folder-bar-switch')),
+      );
+      await tester.pumpAndSettle();
+      expect(chooser, findsOneWidget);
 
       // Switching back to top restores the persistent tree with shared state.
+      tester.view.physicalSize = const Size(1400, 900);
       appdata.settings['workspaceTabBarPosition'] = 'top';
       await settleWorkspace(tester);
       expect(chooser, findsNothing);
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is FavoritesFolderSidebar && !w.withAppbar,
-        ),
-        findsOneWidget,
-      );
+      expect(tree, findsOneWidget);
       expect(
         tester
             .widget<LocalFavoritesPage>(find.byType(LocalFavoritesPage))
@@ -315,6 +295,103 @@ void main() {
       );
     },
   );
+
+  testWidgets('the shell never renders the favorites-only sidebar switches', (
+    tester,
+  ) async {
+    await pumpWorkspace(tester);
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('favorites-sidebar-tree')),
+        matching: find.text('A'),
+      ),
+    );
+    await settleWorkspace(tester);
+    final page = find.byType(LocalFavoritesPage);
+    expect(page, findsOneWidget);
+
+    // Both switches live in the favorites page header (`design-spec.md`
+    // §7.5), where the favorites shell renders no switch of its own.
+    expect(
+      find.descendant(
+        of: page,
+        matching: find.byKey(const ValueKey('favorites-folder-bar-switch')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: page,
+        matching: find.byKey(const ValueKey('favorites-view-filter-switch')),
+      ),
+      findsOneWidget,
+    );
+
+    void expectNoFavoritesSwitchIn(Finder container) {
+      expect(
+        find.descendant(
+          of: container,
+          matching: find.byTooltip('Toggle left sidebar'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: container,
+          matching: find.byTooltip('Toggle right sidebar'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: container,
+          matching: find.byTooltip('Only available on Favorites'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: container,
+          matching: find.byTooltip('No sidebar on this page'),
+        ),
+        findsNothing,
+      );
+    }
+
+    for (final position in ['top', 'side']) {
+      appdata.settings['workspaceTabBarPosition'] = position;
+      await settleWorkspace(tester);
+      expectNoFavoritesSwitchIn(
+        find.byKey(const ValueKey('window-frame-top-bar')),
+      );
+      expectNoFavoritesSwitchIn(
+        find.byKey(const ValueKey('workspace-toolbar')),
+      );
+    }
+
+    // The folded side-tab-bar capsule keeps only the bookshelf switch and
+    // the history controls.
+    final chrome = DesktopChromeScope.maybeRead(
+      tester.element(find.byType(DesktopWorkspace)),
+    )!;
+    chrome.toggleBookshelf();
+    await settleWorkspace(tester);
+    final capsule = find.byKey(DesktopFloatingNavCluster.clusterKey);
+    expect(capsule, findsOneWidget);
+    expectNoFavoritesSwitchIn(capsule);
+    expect(
+      find.descendant(
+        of: capsule,
+        matching: find.byTooltip('Toggle bookshelf'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('favorites-folder-bar-switch')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'Windows side mode keeps title bar controls in place and blank area drags or creates tabs',
@@ -427,8 +504,12 @@ void main() {
         bodyLeft,
       );
       expect(appdata.implicitData['bookshelfExpanded'], isFalse);
+      // No favorites tree appears in the panel: the page owns that bar.
       expect(
-        find.byKey(const ValueKey('favorites-sidebar-tree')),
+        find.descendant(
+          of: preview,
+          matching: find.byKey(const ValueKey('favorites-sidebar-tree')),
+        ),
         findsNothing,
       );
       expect(tester.takeException(), isNull);

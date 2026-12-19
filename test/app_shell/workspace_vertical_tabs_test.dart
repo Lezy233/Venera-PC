@@ -1101,19 +1101,24 @@ void main() {
     await setPosition(tester, 'side');
 
     expect(find.byType(VerticalTabList), findsOneWidget);
-    expect(find.byKey(const ValueKey('favorites-sidebar-tree')), findsNothing);
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is FavoritesFolderSidebar && !widget.withAppbar,
-      ),
-      findsNothing,
-    );
+    // The folder bar belongs to the favorites page in both tab-bar positions
+    // (`design-spec.md` §7.5); the workspace sidebar keeps only the tabs.
     expect(
       find.descendant(
         of: find.byType(VerticalTabList),
         matching: find.byType(FavoritesFolderSidebar),
       ),
       findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('favorites-sidebar-tree')),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is FavoritesFolderSidebar && !widget.withAppbar,
+      ),
+      findsOneWidget,
     );
     // The horizontal sidebar entries are replaced by the fixed entries.
     expect(
@@ -1125,7 +1130,7 @@ void main() {
   });
 
   testWidgets(
-    'the favorites tab shows the in-page group selector with remembered state',
+    'the favorites tab keeps the in-page folder bar with remembered state',
     (tester) async {
       // Start without a selected folder: the first selection then mounts the
       // folder page instead of replacing an already mounted one.
@@ -1133,45 +1138,40 @@ void main() {
       await host.mount(tester);
       await setPosition(tester, 'side');
 
+      final tree = find.byWidgetPredicate(
+        (widget) => widget is FavoritesFolderSidebar && !widget.withAppbar,
+      );
       final chooser = find.byWidgetPredicate(
         (widget) => widget is FavoritesFolderSidebar && widget.withAppbar,
       );
-      expect(chooser, findsOneWidget);
+      expect(tree, findsOneWidget);
+      expect(chooser, findsNothing);
       for (final group in ['Local', 'Series', 'Network']) {
         expect(
-          find.descendant(of: chooser, matching: find.text(group)),
+          find.descendant(of: tree, matching: find.text(group)),
           findsOneWidget,
         );
       }
 
       // Collapsing a group is remembered by the shared section state.
-      await tester.tap(
-        find.descendant(of: chooser, matching: find.text('Local')),
-      );
+      await tester.tap(find.descendant(of: tree, matching: find.text('Local')));
       await tester.pump();
       expect(
         tester
-            .widget<FavoritesFolderSidebar>(chooser)
+            .widget<FavoritesFolderSidebar>(tree)
             .sections!
             .expanded(FavoriteSidebarSection.local),
         isFalse,
       );
-      expect(
-        find.descendant(of: chooser, matching: find.text('A')),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: chooser, matching: find.text('B')),
-        findsNothing,
-      );
-      await tester.tap(
-        find.descendant(of: chooser, matching: find.text('Local')),
-      );
+      expect(find.descendant(of: tree, matching: find.text('A')), findsNothing);
+      expect(find.descendant(of: tree, matching: find.text('B')), findsNothing);
+      await tester.tap(find.descendant(of: tree, matching: find.text('Local')));
       await tester.pump();
 
-      // Selecting a folder updates the content and closes the selector.
-      await tester.tap(find.descendant(of: chooser, matching: find.text('B')));
+      // Selecting a folder updates the content and keeps the bar expanded.
+      await tester.tap(find.descendant(of: tree, matching: find.text('B')));
       await settle(tester);
+      expect(tree, findsOneWidget);
       expect(chooser, findsNothing);
       expect(
         tester
@@ -1180,23 +1180,28 @@ void main() {
         'B',
       );
 
-      // The Folders entry reopens it; CloseButton returns to the content.
-      await tester.tap(find.byTooltip('Folders'));
-      await settle(tester);
+      // Narrow windows keep the overlay selector; the page-header switch
+      // closes and reopens it.
+      tester.view.physicalSize = const Size(600, 900);
+      await tester.pumpAndSettle();
       expect(chooser, findsOneWidget);
+      expect(tree, findsNothing);
       await tester.tap(
         find.descendant(of: chooser, matching: find.byType(CloseButton)),
       );
-      await settle(tester);
+      await tester.pumpAndSettle();
       expect(chooser, findsNothing);
+      await tester.tap(
+        find.byKey(const ValueKey('favorites-folder-bar-switch')),
+      );
+      await tester.pumpAndSettle();
+      expect(chooser, findsOneWidget);
 
       // Back on top the persistent tree returns with the same selection.
+      tester.view.physicalSize = const Size(1400, 900);
       await setPosition(tester, 'top');
       expect(chooser, findsNothing);
-      expect(
-        find.byKey(const ValueKey('favorites-sidebar-tree')),
-        findsOneWidget,
-      );
+      expect(tree, findsOneWidget);
       expect(
         tester
             .widget<LocalFavoritesPage>(find.byType(LocalFavoritesPage))

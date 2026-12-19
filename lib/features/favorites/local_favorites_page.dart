@@ -33,6 +33,7 @@ import 'package:venera_next/features/favorites/favorite_actions.dart';
 import 'package:venera_next/features/favorites/favorite_filters.dart';
 import 'package:venera_next/components/favorite_display.dart';
 import 'package:venera_next/features/favorites/favorites_constants.dart';
+import 'package:venera_next/features/favorites/favorites_header_controls.dart';
 import 'package:venera_next/features/favorites/favorites_manager.dart';
 import 'package:venera_next/features/favorites/comic_reorder_page.dart';
 import 'package:venera_next/features/favorites/folder_rename_dialog.dart';
@@ -71,13 +72,24 @@ class LocalFavoritesPage extends StatefulWidget {
     required this.onFolderSelected,
     required this.updateFolderList,
     this.importFolder = importNetworkFolder,
-    this.forceShowFolders = false,
+    this.folderBarExpanded = true,
+    this.toggleFolderBar,
     super.key,
   });
 
   final String folder;
+
+  /// Narrow layouts: opens the overlay folder selector.
   final VoidCallback showFolders;
-  final bool forceShowFolders;
+
+  /// Whether the page-internal folder bar is showing (wide layouts).
+  final bool folderBarExpanded;
+
+  /// Wide layouts: folds or unfolds the page-internal folder bar. Public
+  /// favorites pages own that bar; standalone pages fall back to
+  /// [showFolders].
+  final VoidCallback? toggleFolderBar;
+
   final void Function(bool isNetwork, String? folder) onFolderSelected;
   final VoidCallback updateFolderList;
   final Future<void> Function(
@@ -778,6 +790,48 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
     );
   }
 
+  /// Narrow layouts: the view & filter switch opens the sheet on mobile and
+  /// the full dialog on desktop, both covering display, sort and filters.
+  void _openFilterDialog() {
+    if (App.isMobile) {
+      _showFilterSheet();
+      return;
+    }
+    final folder = widget.folder;
+    final request = ++_filterRequest;
+    final availableAuthors = _availableAuthors();
+    final availableTags = _availableTags();
+    showDialog(
+      context: context,
+      builder: (context) {
+        return _LocalFavoritesFilterDialog(
+          folder: folder,
+          initReadFilterSelect: readFilterSelect,
+          initSortMode: sortMode,
+          initAuthors: authorFilters,
+          initTags: tagFilters,
+          availableAuthors: availableAuthors,
+          availableTags: availableTags,
+          platformNames: _platformNames,
+          updateConfig: (readFilter, nextSortMode, authors, tags) {
+            if (!mounted ||
+                widget.folder != folder ||
+                request != _filterRequest) {
+              return;
+            }
+            setState(() {
+              readFilterSelect = readFilter;
+              sortMode = nextSortMode;
+              authorFilters = authors;
+              tagFilters = tags;
+            });
+            updateComics();
+          },
+        );
+      },
+    );
+  }
+
   void _showFilterSheet() {
     final folder = widget.folder;
     final request = ++_filterRequest;
@@ -1093,6 +1147,11 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
       authorFilters.isNotEmpty ||
       tagFilters.isNotEmpty;
 
+  /// Whether the view & filter switch shows its active indicator: a filter is
+  /// applied or the folder's sort is anything but the manual default.
+  bool get _hasViewFilterIndication =>
+      _hasFilterSummary || !isManualFavoriteSort(sortMode);
+
   Widget _buildFilterSummary() {
     final chips = <Widget>[];
     if (readFilterSelect != readFilterList[0]) {
@@ -1159,6 +1218,9 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
     if (title == localAllFolderLabel) {
       title = "All".tl;
     }
+    // The right panel only exists once the two-panel thresholds both pass; the
+    // header switch toggles it there and opens the sheet/dialog otherwise.
+    final filterPanelAvailable = context.width > _kFilterPanelBreakpoint;
 
     Widget body = SmoothCustomScrollView(
       controller: scrollController,
@@ -1168,22 +1230,14 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
             style: Breakpoints.isCompact(context)
                 ? AppbarStyle.shadow
                 : AppbarStyle.blur,
-            leading: Tooltip(
-              message: "Folders".tl,
-              child:
-                  context.width <= favoritesTwoPanelChangeWidth ||
-                      widget.forceShowFolders
-                  ? IconButton(
-                      icon: const Icon(Icons.menu),
-                      color: context.colorScheme.primary,
-                      onPressed: widget.showFolders,
-                    )
-                  : const SizedBox(),
+            leading: FavoritesFolderBarSwitch(
+              key: const ValueKey('favorites-folder-bar-switch'),
+              expanded: widget.folderBarExpanded,
+              onToggle: widget.toggleFolderBar ?? widget.showFolders,
+              onOpenSelector: widget.showFolders,
             ),
             title: GestureDetector(
-              onTap:
-                  context.width < favoritesTwoPanelChangeWidth ||
-                      widget.forceShowFolders
+              onTap: context.width <= favoritesTwoPanelChangeWidth
                   ? widget.showFolders
                   : null,
               child: Text(title),
@@ -1251,62 +1305,19 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage>
                   ),
                 ),
               const FavoriteDisplayButton(),
-              // Narrow layouts no longer have the top-bar search box/panel
-              // toggle, so keep the original inline actions there.
-              if (context.width <= _kFilterPanelBreakpoint)
-                Tooltip(
-                  message: "Filter".tl,
-                  child: IconButton(
-                    icon: const Icon(Icons.sort_rounded),
-                    color:
-                        readFilterSelect != readFilterList[0] ||
-                            authorFilters.isNotEmpty ||
-                            tagFilters.isNotEmpty ||
-                            !isManualFavoriteSort(sortMode)
-                        ? context.colorScheme.primaryContainer
-                        : null,
-                    onPressed: () {
-                      if (App.isMobile) {
-                        _showFilterSheet();
-                        return;
-                      }
-                      final folder = widget.folder;
-                      final request = ++_filterRequest;
-                      final availableAuthors = _availableAuthors();
-                      final availableTags = _availableTags();
-                      showDialog(
-                        context: context,
-                        builder: (context) {
-                          return _LocalFavoritesFilterDialog(
-                            folder: folder,
-                            initReadFilterSelect: readFilterSelect,
-                            initSortMode: sortMode,
-                            initAuthors: authorFilters,
-                            initTags: tagFilters,
-                            availableAuthors: availableAuthors,
-                            availableTags: availableTags,
-                            platformNames: _platformNames,
-                            updateConfig:
-                                (readFilter, nextSortMode, authors, tags) {
-                                  if (!mounted ||
-                                      widget.folder != folder ||
-                                      request != _filterRequest) {
-                                    return;
-                                  }
-                                  setState(() {
-                                    readFilterSelect = readFilter;
-                                    sortMode = nextSortMode;
-                                    authorFilters = authors;
-                                    tagFilters = tags;
-                                  });
-                                  updateComics();
-                                },
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
+              // The single view & filter entry (`design-spec.md` §7.5): it
+              // toggles the right panel where that panel exists and opens the
+              // sheet/dialog otherwise. Narrow layouts no longer have the
+              // top-bar search box, so keep the inline search action there.
+              FavoritesViewFilterSwitch(
+                key: const ValueKey('favorites-view-filter-switch'),
+                wide: filterPanelAvailable,
+                active: _hasViewFilterIndication,
+                panelOpen: _filterPanelOpen,
+                onPressed: filterPanelAvailable
+                    ? _toggleFilterPanel
+                    : _openFilterDialog,
+              ),
               if (context.width <= _kFilterPanelBreakpoint)
                 Tooltip(
                   message: "Search".tl,

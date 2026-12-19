@@ -248,7 +248,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.byTooltip('Filter'));
+      await tester.tap(find.byTooltip('View and filter'));
       await tester.pumpAndSettle();
       // The editor also exposes a sort dropdown; target the reading status one
       // explicitly.
