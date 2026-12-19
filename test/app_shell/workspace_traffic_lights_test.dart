@@ -28,6 +28,8 @@ const _previewKey = ValueKey('bookshelf-hover-preview');
 const _toggleKey = ValueKey('sidebar-header-toggle');
 const _center = {'x': 26.0, 'y': 26.0};
 
+void _noop() {}
+
 void main() {
   App.dataPath = App.cachePath = Directory.systemTemp.path;
 
@@ -52,6 +54,7 @@ void main() {
     WidgetTester tester, {
     String position = 'side',
     bool bookshelfExpanded = true,
+    void Function(DesktopChromeController controller)? onChrome,
   }) async {
     final nativeCalls = <MethodCall>[];
     final root = Directory.systemTemp.createTempSync('traffic-lights-');
@@ -77,6 +80,7 @@ void main() {
     final manager = LocalFavoritesManager.independent();
     final history = HistoryManager.create();
     final chrome = DesktopChromeController();
+    onChrome?.call(chrome);
     final navigator = GlobalKey<NavigatorState>();
     appNavigation.mainNavigatorKey = navigator;
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -229,6 +233,61 @@ void main() {
         isTrue,
       );
       expect(find.byType(WorkspaceTabStrip), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'macOS immersive reading hides the native traffic lights and restores '
+    'them with the sidebar header when immersive ends',
+    (tester) async {
+      expect(debugDefaultTargetPlatformOverride, TargetPlatform.macOS);
+      late DesktopChromeController chrome;
+      final calls = await pumpShell(
+        tester,
+        onChrome: (controller) => chrome = controller,
+      );
+      expect(find.byKey(_headerKey), findsOneWidget);
+      expect(
+        callsOf(calls, DesktopTrafficLights.method).last.arguments,
+        isTrue,
+      );
+      expect(
+        callsOf(calls, DesktopTrafficLights.centerMethod).last.arguments,
+        _center,
+      );
+
+      chrome.setReaderActions(
+        const DesktopReaderActions(
+          openSettings: _noop,
+          openChapters: _noop,
+          toggleThumbnails: _noop,
+          immersive: true,
+        ),
+      );
+      await settleWorkspace(tester);
+      expect(find.byKey(_headerKey), findsNothing);
+      expect(
+        callsOf(calls, DesktopTrafficLights.method).last.arguments,
+        isFalse,
+      );
+      expect(
+        callsOf(calls, DesktopTrafficLights.centerMethod).last.arguments,
+        isNull,
+      );
+
+      chrome.setReaderActions(null);
+      await settleWorkspace(tester);
+      expect(find.byKey(_headerKey), findsOneWidget);
+      expect(
+        callsOf(calls, DesktopTrafficLights.method).last.arguments,
+        isTrue,
+      );
+      expect(
+        callsOf(calls, DesktopTrafficLights.centerMethod).last.arguments,
+        _center,
+      );
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),

@@ -387,8 +387,8 @@ void main() {
 
       // `design-spec.md` §4, §7.1: 8px panel inset + 12px gap + 6px button
       // radius puts the native close button's center at (26, 26) in window
-      // content coordinates; AppKit shifts the other two with it, so the
-      // system's own 20pt center spacing survives.
+      // content coordinates; AppKit shifts the other two with it and keeps
+      // the system's current native relative spacing (23pt on macOS 27).
       expect(AppSizes.titleBarHeight, 36);
       expect(AppSizes.macTrafficLightsWidth, 68);
       expect(AppSizes.trafficLightSize, 12);

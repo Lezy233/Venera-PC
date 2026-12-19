@@ -270,8 +270,10 @@ class DesktopSidebarHeader extends StatefulWidget {
   /// Target center of the native close button in window content coordinates
   /// (origin top-left, y growing down): [nativeTrafficLightsInset] plus the
   /// button's radius, i.e. (26, 26). AppKit shifts the three standard buttons
-  /// by one window delta, so the group keeps its native 20pt center spacing
-  /// and the other two centers land on 46 and 66 (`design-spec.md` §4, §7.1).
+  /// together and keeps their current native relative spacing (23pt between
+  /// centers on macOS 27, about 20pt on older systems), so the other two
+  /// centers follow the system rather than a hard-coded gap
+  /// (`design-spec.md` §4, §7.1).
   static const Offset nativeTrafficLightsCenter = Offset(
     nativeTrafficLightsInset + AppSizes.trafficLightSize / 2,
     nativeTrafficLightsInset + AppSizes.trafficLightSize / 2,
