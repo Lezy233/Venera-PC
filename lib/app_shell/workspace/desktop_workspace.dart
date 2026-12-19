@@ -66,7 +66,8 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     reorder: reorderTab,
     inline: true,
   );
-  String _tabBarPosition = WorkspacePreferences.tabBarPositionTop;
+  // Mirrors WorkspacePreferences.tabBarPosition until initState reads the store.
+  String _tabBarPosition = WorkspacePreferences.tabBarPositionSide;
   String get tabBarPosition => _tabBarPosition;
   bool get hasSideTabBar =>
       _tabBarPosition == WorkspacePreferences.tabBarPositionSide;

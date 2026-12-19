@@ -72,6 +72,7 @@ void main() {
     appdata.settings['favoritesDisplayMode'] = 'gallery';
     appdata.settings['favoritesDensity'] = 'comfortable';
     appdata.settings['favoritesFilterPanelOpen'] = false;
+    appdata.settings['workspaceTabBarPosition'] = 'top';
     appdata.implicitData.clear();
     appdata.settings['initialPage'] = '1';
     appdata.implicitData['favoriteFolder'] = {

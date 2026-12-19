@@ -93,6 +93,7 @@ Future<void> _prepare(
   App.cachePath = root.path;
   appdata.settings['language'] = 'en-US';
   appdata.settings['disableSyncFields'] = '';
+  appdata.settings['workspaceTabBarPosition'] = 'top';
   appdata.settings['favoritesFilterPanelOpen'] = false;
   appdata.implicitData = {
     'local_favorites_read_filter': 'All',

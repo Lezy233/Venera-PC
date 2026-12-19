@@ -1,6 +1,6 @@
 # Venera-PC 设计契约（design-spec）
 
-- 版本：v0.7（2026-12-19：折叠悬浮导航胶囊改 overlay + 页面头部左侧避让并可拖窗；macOS 侧栏头部与红绿灯对齐；收藏页专属侧栏开关归位、右栏统一、作者分栏简化与跨收藏夹作者筛选）
+- 版本：v0.8（2026-12-20：macOS 侧栏悬浮面板顶部取消内嵌以对齐原生红绿灯默认中心；页面头部避让按水平重叠计算，左栏展开的右侧页头不再多让；默认标签栏位置改侧边）
 - 状态：生效中。本文件是 Venera-PC 全部 UI 的唯一设计契约。
 - 代码 token：`lib/design_system/tokens.dart`、`lib/design_system/breakpoints.dart`
 - 维护规则：任何 UI 相关 change 的 proposal/design MUST 引用本文件对应章节；实现与本文件冲突时 MUST 先更新本文件再实现。代码中确有理由偏离契约的个案 MUST 登记到文末「例外清单」，否则视为违规。
@@ -166,8 +166,8 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 
 - 壳层：桌面 A 工作区采用合并的单行工作区顶栏 + 内容区。窗口控制／菜单、macOS 交通灯、侧栏开关、历史与多标签按草稿组合在同一工作区行，需要出现在工作区顶栏的搜索也归入该行；不得在其上再叠加独立标题栏。移动形态沿用顶栏（48）。桌面 medium/expanded 使用可收起书架侧栏 + 右侧工作区；侧栏是悬浮面板（内嵌 `AppSpacing.sm`、圆角 `AppRadius.lg`、1px `shellBorder`、`contentSurfaceRaised`、可选 `AppShadows.floating`），不参与内容滚动。compact 桌面侧栏手动打开时覆盖内容，Escape 或点击外部关闭；临时覆盖不得改写宽窗口侧栏偏好。
 - 纵向标签侧栏（`side` 标签栏形态）：固定入口行（搜索/主页/收藏/发现/分类）置顶，不设独立「新建标签」行（每次点击固定入口即新建根页面标签）；普通标签行使用内嵌圆角块（左右 `AppSpacing.sm` 留白、`AppRadius.md`），删除贴边直角整行色块与行间直角分割线。
-- 折叠侧栏悬浮导航组（2026-12-19 修订）：侧栏折叠或覆盖层关闭且无预览、非沉浸阅读时，侧栏开关／后退／前进以悬浮胶囊留在内容区左上角（`AppSpacing.sm` 外边距、宽 `floatingNavWidth`=128、高 `floatingNavHeight`=36、`AppRadius.pill`、`contentSurfaceHigh`、1px `shellBorder`、`AppShadows.floating`）。胶囊 MUST 作为 overlay 与页面头部共享同一水平行：MUST NOT 给内容整体加顶部占位行；页面头部（`Appbar`/`SliverAppbar`/阅读器顶栏等）在胶囊可见时 MUST 在 leading 侧让出 `floatingNavLeadingInset`（136），胶囊消失时为 0；页面右侧动作（如「更多」）与胶囊同一行。页面头部空白带与胶囊内非按钮区域 MUST 可拖动窗口（`DragToMoveArea` 置于内容背景层，按钮/交互控件优先命中）。侧栏展开或预览可见时按钮回到侧栏头部，不得同时出现两份。
-- 侧栏头部导航控件（`DesktopWorkspaceNavControls`）：侧栏开关/后退/前进 MUST 统一命中区 `navControlWidth`×36、图标 18px、同一垂直中心；macOS 原生红绿灯 MUST 与这三个控件处于同一水平中心线（由原生侧按侧栏面板落点对齐，不靠肉眼）。
+- 折叠侧栏悬浮导航组（2026-12-19 修订）：侧栏折叠或覆盖层关闭且无预览、非沉浸阅读时，侧栏开关／后退／前进以悬浮胶囊留在内容区左上角（`AppSpacing.sm` 外边距、宽 `floatingNavWidth`=128、高 `floatingNavHeight`=36、`AppRadius.pill`、`contentSurfaceHigh`、1px `shellBorder`、`AppShadows.floating`）。胶囊 MUST 作为 overlay 与页面头部共享同一水平行：MUST NOT 给内容整体加顶部占位行；页面头部（`Appbar`/`SliverAppbar`/阅读器顶栏等）在胶囊可见时 MUST 在 leading 侧让出 `floatingNavLeadingInset`（136），但避让 MUST 按水平重叠计算：页面头部左缘已位于胶囊右缘（136）右侧时（如设置/收藏左栏展开后的右侧内容栏）MUST 为 0，不得留空；头部左缘在胶囊区间内时才让出所需宽度（`floatingNavLeadingInset - 头部左偏移`，下限 0），胶囊消失时为 0；页面右侧动作（如「更多」）与胶囊同一行。页面头部空白带与胶囊内非按钮区域 MUST 可拖动窗口（`DragToMoveArea` 置于内容背景层，按钮/交互控件优先命中）。侧栏展开或预览可见时按钮回到侧栏头部，不得同时出现两份。
+- 侧栏头部导航控件（`DesktopWorkspaceNavControls`）：侧栏开关/后退/前进 MUST 统一命中区 `navControlWidth`×36、图标 18px、同一垂直中心。macOS 侧标签栏形态下：侧栏悬浮面板顶部 MUST NOT 内嵌留白（顶部 inset 0，左/下保留 `AppSpacing.sm`），使 36 高侧栏头部控件中心（距窗口顶 18）与原生红绿灯默认中心线一致；不再通过原生代码移动红绿灯按钮位置；原生侧只保留显隐（`setTrafficLightsVisible`）。
 - 设置页：medium/expanded 使用 280px 分类栏 + 1px 分隔线 + 自适应内容区；左栏分类项为内嵌圆角块（水平 `AppSpacing.sm` 外边距、`AppRadius.md`、`accentContainer` 选中、hover 叠加），禁止整行直角色块、左侧 2px 边条与尾随箭头。compact 使用单栏 push 导航。
 - 菜单/下拉浮层：锚定菜单 MUST 使用与页面可区分的浮起表面——圆角 `AppRadius.lg`、1px `contentBorder`、`contentSurfaceRaised` 底色、`AppShadows.floating` 轻阴影，选项高亮用内嵌圆角块；不得用与页面同色、无边框、整行直角的菜单。设置行内的下拉（`Select`）与「当前方案」选择器共用同一规则。搜索页/搜索结果等页面级搜索栏不得在桌面壳层内再渲染返回按钮（见 §7.1 返回按钮去重）。
 - 列表/详情：漫画列表、详情与阅读通过每标签独立内容栈和临时预览关联；不以并排分屏作为对照方式。不做「卡片套卡片」，分组用留白与 1px 分隔线。

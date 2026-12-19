@@ -112,6 +112,7 @@ Future<Directory> _prepare(
   App.cachePath = root.path;
   appdata.settings['language'] = 'en-US';
   appdata.settings['disableSyncFields'] = '';
+  appdata.settings['workspaceTabBarPosition'] = 'top';
   appdata.settings['blockedWords'] = <String>[];
   appdata.settings['favoritesDisplayMode'] = 'gallery';
   appdata.settings['favoritesGalleryColumns'] = 0;

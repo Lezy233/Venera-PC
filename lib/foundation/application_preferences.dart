@@ -85,9 +85,11 @@ abstract final class WorkspacePreferences {
   ]);
   static const tabBarPositionTop = 'top';
   static const tabBarPositionSide = 'side';
+  // Side is the recommended default; missing or invalid values fall back to it.
+  // Users with a stored "top" keep the horizontal tab bar.
   static const tabBarPosition = ChoicePreference(
     'workspaceTabBarPosition',
-    tabBarPositionTop,
+    tabBarPositionSide,
     [tabBarPositionTop, tabBarPositionSide],
   );
   static const all = <Preference<Object>>[closeTarget, startup, tabBarPosition];

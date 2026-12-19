@@ -338,58 +338,99 @@ void main() {
   // ---------------------------------------------------------------------
 
   testWidgets(
-    'default top: a missing stored preference renders the unchanged horizontal shell',
+    'default side: a missing stored preference renders the vertical sidebar shell',
     (tester) async {
       final host = await createHost(tester, storedPosition: null);
       await host.mount(tester);
       final workspace = _workspace(tester);
 
-      // A fresh install ships the top default, and an absent value reads as top.
+      // A fresh install ships the side default, and an absent value reads side.
       expect(
         applicationPreferenceDefaults['workspaceTabBarPosition'],
-        WorkspacePreferences.tabBarPositionTop,
+        WorkspacePreferences.tabBarPositionSide,
       );
-      expect(WorkspacePreferences.tabBarPosition.normalize(null), 'top');
+      expect(WorkspacePreferences.tabBarPosition.normalize(null), 'side');
       expect(
         GlobalPreferenceStore(
           appdata.settings,
         ).read(WorkspacePreferences.tabBarPosition),
-        'top',
+        'side',
       );
 
-      expect(workspace.tabBarPosition, 'top');
-      expect(workspace.hasSideTabBar, isFalse);
-      expect(find.byType(WorkspaceTabStrip), findsOneWidget);
-      expect(find.byType(VerticalTabList), findsNothing);
-      // The pre-change sidebar: Search entry, pane items and the favorites tree.
+      expect(workspace.tabBarPosition, 'side');
+      expect(workspace.hasSideTabBar, isTrue);
+      expect(find.byType(VerticalTabList), findsOneWidget);
+      expect(find.byType(WorkspaceTabStrip), findsNothing);
+      // The recommended side shape: the five fixed entries above the tab list
+      // and no horizontal "New tab" row.
+      for (final kind in _kinds) {
+        expect(_entry(kind), findsOneWidget);
+      }
+      expect(
+        find.descendant(
+          of: find.byType(VerticalTabList),
+          matching: find.text('New tab'),
+        ),
+        findsNothing,
+      );
+      // The horizontal sidebar entries are gone.
       expect(
         find.widgetWithText(TextButton, 'Search').hitTestable(),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('favorites-sidebar-tree')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets('illegal stored value falls back to top without crashing', (
+  testWidgets('a stored top preference keeps the horizontal shell', (
+    tester,
+  ) async {
+    final host = await createHost(
+      tester,
+      storedPosition: WorkspacePreferences.tabBarPositionTop,
+    );
+    await host.mount(tester);
+    final workspace = _workspace(tester);
+
+    // Changing the default must not migrate users who already saved "top".
+    expect(
+      GlobalPreferenceStore(
+        appdata.settings,
+      ).read(WorkspacePreferences.tabBarPosition),
+      'top',
+    );
+    expect(workspace.tabBarPosition, 'top');
+    expect(workspace.hasSideTabBar, isFalse);
+    expect(find.byType(WorkspaceTabStrip), findsOneWidget);
+    expect(find.byType(VerticalTabList), findsNothing);
+    // The horizontal sidebar: Search entry, pane items and the favorites tree.
+    expect(
+      find.widgetWithText(TextButton, 'Search').hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('favorites-sidebar-tree')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('illegal stored value falls back to side without crashing', (
     tester,
   ) async {
     final host = await createHost(tester, storedPosition: 'diagonal');
     await host.mount(tester);
     final workspace = _workspace(tester);
 
-    expect(workspace.tabBarPosition, 'top');
-    expect(find.byType(WorkspaceTabStrip), findsOneWidget);
-    expect(find.byType(VerticalTabList), findsNothing);
+    expect(workspace.tabBarPosition, 'side');
+    expect(find.byType(VerticalTabList), findsOneWidget);
+    expect(find.byType(WorkspaceTabStrip), findsNothing);
 
     // A non-string value is equally invalid and must not break the shell.
     await setPosition(tester, 42);
-    expect(workspace.tabBarPosition, 'top');
-    expect(find.byType(WorkspaceTabStrip), findsOneWidget);
-    expect(find.byType(VerticalTabList), findsNothing);
+    expect(workspace.tabBarPosition, 'side');
+    expect(find.byType(VerticalTabList), findsOneWidget);
+    expect(find.byType(WorkspaceTabStrip), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

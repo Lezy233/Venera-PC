@@ -98,6 +98,7 @@ void main() {
         appdata.settings['blockedWords'] = <String>[];
         appdata.settings['onClickFavorite'] = 'viewDetail';
         appdata.settings['favoritesFilterPanelOpen'] = false;
+        appdata.settings['workspaceTabBarPosition'] = 'top';
         appdata.settings['favoritesDisplayMode'] = 'gallery';
         appdata.settings['workspaceStartup'] = 'restore';
         final favorites = LocalFavoritesManager.independent();

@@ -69,6 +69,7 @@ void main() {
       appdata.settings['favoritesDisplayMode'] = 'gallery';
       appdata.settings['favoritesDensity'] = 'comfortable';
       appdata.settings['favoritesFilterPanelOpen'] = false;
+      appdata.settings['workspaceTabBarPosition'] = 'top';
       appdata.settings['autoReaderMode'] = false;
       appdata.settings['readerMode'] = 'galleryLeftToRight';
       appdata.settings['readerScreenPicNumberForLandscape'] = 1;

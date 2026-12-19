@@ -54,6 +54,7 @@ Future<Directory> _prepare(WidgetTester tester) async {
   App.cachePath = root.path;
   appdata.settings['language'] = 'en-US';
   appdata.settings['disableSyncFields'] = '';
+  appdata.settings['workspaceTabBarPosition'] = 'top';
   appdata.implicitData = {
     'local_favorites_read_filter': 'All',
     'unrelated': 42,
