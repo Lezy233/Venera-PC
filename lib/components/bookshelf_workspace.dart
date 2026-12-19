@@ -168,11 +168,14 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
       chrome?.readerActions?.immersive != true &&
       _sidebarReveal.value == 0;
 
-  /// The native traffic lights show only outside the side tab bar form: that
-  /// form hides them for the whole lifetime (expanded sidebar, hover preview
-  /// and folded capsule alike) because the
-  /// [DesktopSidebarHeader] draws its own dots (`design-spec.md` §4, §7.1).
-  bool get _trafficLightsVisible => chrome?.sideTabBar != true;
+  /// The native traffic lights are always visible in the top tab bar form. In
+  /// the side tab bar form they follow whichever sidebar surface is on screen:
+  /// the sidebar header owns them while the sidebar is expanded or previewed
+  /// (AppKit moves them into the panel for that), and they hide while the
+  /// folded capsule or immersive reading stands in (`design-spec.md` §4,
+  /// §7.1).
+  bool get _trafficLightsVisible =>
+      chrome?.sideTabBar != true || _sidebarSurfaceVisible;
 
   void _syncTrafficLights() => _trafficLights.sync(_trafficLightsVisible);
 
@@ -551,9 +554,9 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
   /// The floating sidebar surface shared by the pinned sidebar, the compact
   /// overlay and the hover preview (`design-spec.md` §1, §4, §7.1): an inset
   /// rounded card instead of a full-height edge panel. Every tab bar form
-  /// keeps the same [AppSpacing.sm] inset on all four sides; the macOS side
-  /// tab bar's self-drawn traffic lights inside the header sit 12px from the
-  /// panel's top and leading edges.
+  /// keeps the same [AppSpacing.sm] inset on all four sides, and the macOS
+  /// side tab bar's native traffic lights are placed by AppKit 12px inside
+  /// that inset so they sit in the header row's leading end.
   Widget _sidebarPanel(
     BuildContext context, {
     required bool floating,

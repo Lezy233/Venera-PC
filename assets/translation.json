@@ -1155,9 +1155,7 @@
     "Term": "词条",
     "Enter a term": "请输入词条",
     "Term already exists": "词条已存在",
-    "Restore defaults": "恢复默认",
-    "Minimize": "最小化",
-    "Zoom": "缩放"
+    "Restore defaults": "恢复默认"
   },
   "zh_TW": {
     "Search settings": "搜尋設定",
@@ -2314,8 +2312,6 @@
     "Term": "詞條",
     "Enter a term": "請輸入詞條",
     "Term already exists": "詞條已存在",
-    "Restore defaults": "恢復預設",
-    "Minimize": "最小化",
-    "Zoom": "縮放"
+    "Restore defaults": "恢復預設"
   }
 }

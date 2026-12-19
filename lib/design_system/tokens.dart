@@ -84,20 +84,25 @@ abstract final class AppSizes {
   static const double windowButtonsWidth = windowControlWidth * 3;
   static const double shellIconSize = 18;
   static const double shellSearchIconSize = 16;
+
+  /// Width the macOS sidebar header reserves on its leading side for the
+  /// native standard window buttons that AppKit moves into the panel. One
+  /// `AppSpacing.md` gap follows it, so the navigation controls start inside
+  /// the panel at its right edge. See `design-spec.md` §4, §7.1.
   static const double macTrafficLightsWidth = 68;
   static const double shellControlSize = 30;
 
-  /// Diameter of each Flutter-drawn macOS traffic light dot in the side tab
-  /// bar sidebar header. See `design-spec.md` §4.
+  /// Diameter of a macOS native standard window button (close / minimize /
+  /// zoom) as AppKit draws it. The sidebar header positions the buttons by
+  /// this radius: [AppSizes.trafficLightLeadingInset] plus half of this is the
+  /// distance from the window edges to the buttons' centres.
+  /// See `design-spec.md` §4.
   static const double trafficLightSize = 12;
 
-  /// Horizontal gap between neighboring Flutter-drawn macOS traffic light
-  /// dots. See `design-spec.md` §4.
-  static const double trafficLightSpacing = 8;
-
-  /// Leading padding of the Flutter-drawn macOS traffic light dots inside the
-  /// sidebar header row. The row centers the 12-high dots vertically, so they
-  /// sit the same distance from the panel's top and leading edges.
+  /// Distance from the sidebar panel's top and leading edges to the nearest
+  /// edge of the native macOS traffic lights. The native buttons stay outside
+  /// the panel's own frames, so this gap (plus the panel's `AppSpacing.sm`
+  /// inset) is what Dart asks AppKit to reproduce.
   /// See `design-spec.md` §4.
   static const double trafficLightLeadingInset = 12;
 

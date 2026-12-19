@@ -165,109 +165,81 @@ void main() {
   Finder topBarControl(Finder finder) =>
       find.descendant(of: find.byKey(_topBarKey), matching: finder);
 
-  Finder trafficLightIn(Finder header, Key key) =>
-      find.descendant(of: header, matching: find.byKey(key));
+  Finder trafficLightSlotIn(Finder header) => find.descendant(
+    of: header,
+    matching: find.byKey(const ValueKey('sidebar-traffic-lights-slot')),
+  );
 
-  /// Checks the Flutter-drawn macOS traffic lights against one sidebar panel:
-  /// three flat 12px solid dots spaced 8px, 12px from the panel's top and
-  /// leading edges, centered on the navigation controls' shared center line
-  /// (`design-spec.md` §4, §7.1).
-  void expectSidebarTrafficLights(
+  List<MethodCall> callsOf(List<MethodCall> calls, String method) =>
+      calls.where((call) => call.method == method).toList();
+
+  /// Checks one macOS sidebar panel against the native traffic lights AppKit
+  /// moves into it (`design-spec.md` §4, §7.1): a 68px drag slot plus one
+  /// `AppSpacing.md` gap keeps the navigation controls at 80 inside the panel,
+  /// and the header's own centre line (8 + 18 = 26) is where the native close
+  /// button's centre is asked to land. The shell itself draws no window
+  /// buttons.
+  void expectNativeTrafficLightsSlot(
     WidgetTester tester, {
     required Finder header,
     required Rect panel,
   }) {
-    final group = find.descendant(
-      of: header,
-      matching: find.byType(DesktopSidebarTrafficLights),
-    );
-    expect(group, findsOneWidget);
-    expect(
-      tester.getSize(group),
-      const Size(DesktopSidebarTrafficLights.width, AppSizes.trafficLightSize),
-    );
-    expect(DesktopSidebarTrafficLights.width, 52);
+    final slot = trafficLightSlotIn(header);
+    expect(slot, findsOneWidget);
+    expect(tester.widget(slot), isA<DragToMoveArea>());
+    final slotRect = tester.getRect(slot);
+    expect(slotRect.left - panel.left, 0);
+    expect(slotRect.width, AppSizes.macTrafficLightsWidth);
+    expect(slotRect.width, 68);
+    expect(slotRect.top, panel.top);
 
-    final center = tester
-        .getCenter(
-          find.descendant(of: header, matching: find.byKey(_toggleKey)),
-        )
-        .dy;
-    final rects = <Rect>[];
-    for (final (key, color) in <(Key, Color)>[
-      (
-        DesktopSidebarTrafficLights.closeKey,
-        DesktopSidebarTrafficLights.closeColor,
-      ),
-      (
-        DesktopSidebarTrafficLights.minimizeKey,
-        DesktopSidebarTrafficLights.minimizeColor,
-      ),
-      (
-        DesktopSidebarTrafficLights.zoomKey,
-        DesktopSidebarTrafficLights.zoomColor,
-      ),
-    ]) {
-      final dot = trafficLightIn(header, key);
-      expect(dot, findsOneWidget);
-      final rect = tester.getRect(dot);
-      rects.add(rect);
-      expect(rect.size, const Size(12, 12));
-      expect(
-        rect.size,
-        const Size(AppSizes.trafficLightSize, AppSizes.trafficLightSize),
-      );
-      expect(rect.top - panel.top, AppSizes.trafficLightLeadingInset);
-      expect(rect.center.dy, center);
-      expect(rect.center.dy - panel.top, AppSizes.trafficLightLeadingInset + 6);
-      final decoration =
-          tester
-                  .widget<DecoratedBox>(
-                    find.descendant(
-                      of: dot,
-                      matching: find.byType(DecoratedBox),
-                    ),
-                  )
-                  .decoration
-              as BoxDecoration;
-      expect(decoration.color, color);
-      expect(decoration.shape, BoxShape.circle);
-      expect(decoration.gradient, isNull);
-      expect(decoration.border, isNull);
-      expect(decoration.boxShadow, isNull);
-    }
-    expect(AppSizes.trafficLightLeadingInset, 12);
+    // 68 slot + 12 gap = navigation controls start 80 into the panel.
+    final toggle = headerControl(_toggleKey);
+    expect(
+      tester.getRect(toggle).left - panel.left,
+      DesktopSidebarHeader.macOSNavControlsLeading,
+    );
+    expect(DesktopSidebarHeader.macOSNavControlsLeading, 80);
+    expect(tester.getRect(toggle).left - slotRect.right, AppSpacing.md);
+
+    // Panel inset 8 + header centre 18 = 26, the requested native centre line.
+    final center = tester.getCenter(toggle).dy;
+    expect(center - panel.top, 18);
+    expect(center, AppSpacing.sm + DesktopSidebarHeader.controlCenterY);
+    expect(center, 26);
+    expect(
+      DesktopSidebarHeader.nativeTrafficLightsCenter,
+      const Offset(26, 26),
+    );
     expect(AppSizes.trafficLightSize, 12);
-    expect(AppSizes.trafficLightSpacing, 8);
-    expect(rects[0].left - panel.left, AppSizes.trafficLightLeadingInset);
-    expect(rects[1].left - rects[0].right, AppSizes.trafficLightSpacing);
-    expect(rects[2].left - rects[1].right, AppSizes.trafficLightSpacing);
-    expect(rects[2].right - panel.left, AppSizes.trafficLightLeadingInset + 52);
+    expect(AppSizes.trafficLightLeadingInset, 12);
     for (final key in const [_toggleKey, _backKey, _forwardKey]) {
-      expect(tester.getCenter(headerControl(key)).dy, rects.first.center.dy);
+      expect(tester.getCenter(headerControl(key)).dy, center);
     }
-    expect(
-      find.descendant(of: header, matching: find.byTooltip('Close')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: header, matching: find.byTooltip('Minimize')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: header, matching: find.byTooltip('Zoom')),
-      findsOneWidget,
-    );
+
+    // No self-drawn dots or fake window buttons in the header.
+    for (final label in const ['Close', 'Minimize', 'Zoom']) {
+      expect(
+        find.descendant(of: header, matching: find.byTooltip(label)),
+        findsNothing,
+      );
+    }
+    for (final key in const [
+      ValueKey('sidebar-traffic-light-close'),
+      ValueKey('sidebar-traffic-light-minimize'),
+      ValueKey('sidebar-traffic-light-zoom'),
+    ]) {
+      expect(
+        find.descendant(of: header, matching: find.byKey(key)),
+        findsNothing,
+      );
+    }
   }
 
-  void expectNoSidebarTrafficLights(Finder header) {
-    expect(
-      find.descendant(
-        of: header,
-        matching: find.byType(DesktopSidebarTrafficLights),
-      ),
-      findsNothing,
-    );
+  /// Linux keeps its own window buttons: the header reserves no slot and asks
+  /// native code for nothing.
+  void expectNoNativeTrafficLightsSlot(Finder header) {
+    expect(trafficLightSlotIn(header), findsNothing);
     for (final label in const ['Close', 'Minimize', 'Zoom']) {
       expect(
         find.descendant(of: header, matching: find.byTooltip(label)),
@@ -347,33 +319,26 @@ void main() {
         expect(find.byTooltip('Back'), findsOneWidget);
         expect(find.byTooltip('Go forward'), findsOneWidget);
 
-        // The remaining header blank area stays a drag region; the removed
-        // native traffic-light slot no longer reserves a drag band.
+        // The header's remaining blank area stays a drag region.
         final headerDragAreas = find.descendant(
           of: find.byKey(_headerKey),
           matching: find.byType(DragToMoveArea),
         );
-        expect(headerDragAreas, findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('sidebar-traffic-lights-slot')),
-          findsNothing,
-        );
 
         if (platform == TargetPlatform.macOS) {
-          expectSidebarTrafficLights(
+          // The macOS native slot drags the window too, so the header carries
+          // the slot plus the trailing blank area.
+          expect(headerDragAreas, findsNWidgets(2));
+          expectNativeTrafficLightsSlot(
             tester,
             header: find.byKey(_headerKey),
             panel: panel,
           );
-          // The self-drawn dots keep the navigation controls at their old
-          // leading offset: 8 inset + 12 + 52 + 16 = 80 inside the panel.
-          expect(DesktopSidebarHeader.macOSNavControlsLeading, 80);
-          expect(
-            tester.getRect(headerControl(_toggleKey)).left - panel.left,
-            DesktopSidebarHeader.macOSNavControlsLeading,
-          );
         } else {
-          expectNoSidebarTrafficLights(find.byKey(_headerKey));
+          // Linux reserves no native button slot: one drag area and the
+          // navigation controls sit at the panel's own inset.
+          expect(headerDragAreas, findsOneWidget);
+          expectNoNativeTrafficLightsSlot(find.byKey(_headerKey));
           expect(
             tester.getRect(headerControl(_toggleKey)).left - panel.left,
             AppSpacing.sm,
@@ -421,11 +386,11 @@ void main() {
         expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
         expect(find.byTooltip('Back'), findsOneWidget);
         expect(find.byTooltip('Go forward'), findsOneWidget);
-        // The folded capsule never draws the sidebar-header traffic lights.
-        expect(find.byType(DesktopSidebarTrafficLights), findsNothing);
-        for (final label in const ['Close', 'Minimize', 'Zoom']) {
-          expect(find.byTooltip(label), findsNothing);
-        }
+        // The folded capsule never draws window buttons of its own.
+        expect(
+          find.byKey(const ValueKey('sidebar-traffic-lights-slot')),
+          findsNothing,
+        );
 
         final hotZone = find.byKey(const ValueKey('bookshelf-edge-hot-zone'));
         expect(hotZone, findsOneWidget);
@@ -470,7 +435,7 @@ void main() {
             of: previewHeader,
             matching: find.byType(DragToMoveArea),
           ),
-          findsOneWidget,
+          findsNWidgets(platform == TargetPlatform.macOS ? 2 : 1),
         );
         final previewPanel = tester.getRect(
           find.descendant(
@@ -479,13 +444,13 @@ void main() {
           ),
         );
         if (platform == TargetPlatform.macOS) {
-          expectSidebarTrafficLights(
+          expectNativeTrafficLightsSlot(
             tester,
             header: previewHeader,
             panel: previewPanel,
           );
         } else {
-          expectNoSidebarTrafficLights(previewHeader);
+          expectNoNativeTrafficLightsSlot(previewHeader);
         }
 
         await mouse.moveTo(const Offset(1200, 700));
@@ -494,12 +459,15 @@ void main() {
         expect(preview, findsNothing);
         expect(find.byKey(_headerKey), findsNothing);
         // Closed preview hands the controls back to the floating capsule,
-        // which draws no traffic lights of its own.
+        // which reserves no header slot.
         expect(find.byKey(_floatingClusterKey), findsOneWidget);
         expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
         expect(find.byTooltip('Back'), findsOneWidget);
         expect(find.byTooltip('Go forward'), findsOneWidget);
-        expect(find.byType(DesktopSidebarTrafficLights), findsNothing);
+        expect(
+          find.byKey(const ValueKey('sidebar-traffic-lights-slot')),
+          findsNothing,
+        );
         expect(find.byKey(_topBarKey), findsNothing);
         expect(tester.takeException(), isNull);
       },
@@ -553,8 +521,8 @@ void main() {
   );
 
   testWidgets(
-    'macOS side tab bar keeps native traffic lights hidden and draws flat '
-    'header dots at equal insets',
+    'macOS side tab bar shows the native traffic lights at the header center '
+    'line and hands them back on the top form',
     (tester) async {
       expect(debugDefaultTargetPlatformOverride, TargetPlatform.macOS);
       final nativeCalls = <MethodCall>[];
@@ -566,8 +534,9 @@ void main() {
 
       // `design-spec.md` §4, §7.1: the panel keeps its `AppSpacing.sm` inset
       // on all four sides, so the 36-high header row starts 8px into the
-      // window and its controls center at 8 + 18 = 26. The native buttons are
-      // hidden for the whole side tab bar form and never repositioned.
+      // window and its controls center at 8 + 18 = 26 — the same line the
+      // native close button is asked to land on. AppKit owns the buttons
+      // themselves; the shell draws no dots and never clicks them on its own.
       final panel = tester.getRect(
         find.byKey(const ValueKey('bookshelf-sidebar-panel')),
       );
@@ -593,33 +562,39 @@ void main() {
       expect(center - headerRect.top, DesktopSidebarHeader.controlCenterY);
       expect(tester.getCenter(back).dy, center);
       expect(tester.getCenter(forward).dy, center);
-      expectSidebarTrafficLights(
+      expectNativeTrafficLightsSlot(
         tester,
         header: find.byKey(_headerKey),
         panel: panel,
       );
-      // Only visibility crosses the native channel, and the side tab bar
-      // keeps every value false from the first frame.
+
+      // The sidebar surface owns the native buttons: they are shown and asked
+      // to sit at the header's center line.
+      List<MethodCall> visibility() =>
+          callsOf(nativeCalls, DesktopTrafficLights.method);
+      List<MethodCall> centers() =>
+          callsOf(nativeCalls, DesktopTrafficLights.centerMethod);
       expect(nativeCalls.map((call) => call.method).toSet(), {
         DesktopTrafficLights.method,
+        DesktopTrafficLights.centerMethod,
       });
-      expect(nativeCalls.last.method, DesktopTrafficLights.method);
-      expect(nativeCalls.last.arguments, isFalse);
-      expect(nativeCalls.map((call) => call.arguments).toSet(), {false});
+      expect(visibility().last.arguments, isTrue);
+      expect(centers().last.arguments, {'x': 26.0, 'y': 26.0});
+      expect(centers().map((call) => call.arguments).toSet(), {
+        {'x': 26.0, 'y': 26.0},
+      });
 
-      // Collapsing the sidebar hands the controls to the floating capsule:
-      // the header dots leave, the native buttons stay hidden.
+      // Collapsing the sidebar hands the controls to the floating capsule: the
+      // header leaves, so the buttons are hidden and handed back to AppKit.
       await tester.tap(headerControl(_toggleKey));
       await settleWorkspace(tester);
       expect(find.byKey(_headerKey), findsNothing);
       expect(find.byKey(_floatingClusterKey), findsOneWidget);
-      expect(find.byType(DesktopSidebarTrafficLights), findsNothing);
-      expect(nativeCalls.last.method, DesktopTrafficLights.method);
-      expect(nativeCalls.last.arguments, isFalse);
-      expect(nativeCalls.map((call) => call.arguments).toSet(), {false});
+      expect(visibility().last.arguments, isFalse);
+      expect(centers().last.arguments, isNull);
 
-      // The hover preview mounts the header again with the same panel inset
-      // and self-drawn dots, still without restoring the native buttons.
+      // The hover preview mounts the header again with the same panel inset,
+      // so the buttons come back at the target center.
       final hotZone = find.byKey(const ValueKey('bookshelf-edge-hot-zone'));
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
@@ -635,8 +610,9 @@ void main() {
         matching: find.byKey(_headerKey),
       );
       expect(tester.getRect(previewHeader).top, AppSpacing.sm);
-      expect(nativeCalls.last.arguments, isFalse);
-      expectSidebarTrafficLights(
+      expect(visibility().last.arguments, isTrue);
+      expect(centers().last.arguments, {'x': 26.0, 'y': 26.0});
+      expectNativeTrafficLightsSlot(
         tester,
         header: previewHeader,
         panel: tester.getRect(
@@ -646,26 +622,25 @@ void main() {
           ),
         ),
       );
-      expect(nativeCalls.map((call) => call.arguments).toSet(), {false});
 
-      // Dismissing the preview keeps the native buttons hidden as well.
+      // Dismissing the preview hides the buttons again and clears the target.
       await mouse.moveTo(const Offset(1200, 700));
       await tester.pump();
       await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
       expect(find.byKey(_previewKey), findsNothing);
-      expect(find.byType(DesktopSidebarTrafficLights), findsNothing);
-      expect(nativeCalls.last.arguments, isFalse);
+      expect(visibility().last.arguments, isFalse);
+      expect(centers().last.arguments, isNull);
 
-      // The merged top bar form restores the native buttons and renders no
-      // self-drawn dots.
+      // The merged top bar form restores the native buttons at AppKit's own
+      // placement and keeps no self-drawn dots anywhere.
       await setPosition(tester, 'top');
       expect(find.byKey(_headerKey), findsNothing);
-      expect(find.byType(DesktopSidebarTrafficLights), findsNothing);
-      expect(nativeCalls.last.method, DesktopTrafficLights.method);
-      expect(nativeCalls.last.arguments, isTrue);
-      expect(nativeCalls.map((call) => call.method).toSet(), {
-        DesktopTrafficLights.method,
-      });
+      expect(
+        find.byKey(const ValueKey('sidebar-traffic-lights-slot')),
+        findsNothing,
+      );
+      expect(visibility().last.arguments, isTrue);
+      expect(centers().last.arguments, isNull);
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),

@@ -3,11 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/components/desktop_traffic_lights.dart';
 
-/// The native macOS bridge owns one job: showing and hiding the standard
-/// window buttons (`design-spec.md` §4, §7.1). The side tab bar hides them for
-/// the whole form because the Flutter sidebar header draws its own flat
-/// traffic light dots; switching back to the top tab bar restores them. No
-/// method moves or restyles the native buttons.
+/// The native macOS bridge owns two jobs: showing/hiding the standard window
+/// buttons and placing the close button's center inside the sidebar panel
+/// (`design-spec.md` §4, §7.1). The buttons themselves stay native so the flat
+/// system colours and the zoom button's hover menu survive; no Dart code draws
+/// or clicks them.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -44,58 +44,77 @@ void main() {
       TargetPlatform.windows,
     ]) {
       debugDefaultTargetPlatformOverride = platform;
-      final calls = <bool>[];
+      final visibilityCalls = <bool>[];
+      final centerCalls = <Offset?>[];
       DesktopTrafficLights(
-        setNativeVisible: (visible) async {
-          calls.add(visible);
-        },
-      ).sync(false);
+          setNativeVisible: (visible) async {
+            visibilityCalls.add(visible);
+          },
+          setNativeCenter: (center) async {
+            centerCalls.add(center);
+          },
+        )
+        ..sync(false)
+        ..alignCenter(const Offset(26, 26))
+        ..alignCenter(null);
       await Future<void>.delayed(Duration.zero);
-      expect(calls, isEmpty, reason: 'platform $platform');
+      expect(visibilityCalls, isEmpty, reason: 'platform $platform');
+      expect(centerCalls, isEmpty, reason: 'platform $platform');
     }
   });
 
-  test('default channel invokes setTrafficLightsVisible with a bool', () async {
+  test('center requests are deduplicated and cleared with null', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    final calls = <MethodCall>[];
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(DesktopTrafficLights.channel, (call) async {
-          calls.add(call);
-          return null;
-        });
+    final centers = <Offset?>[];
+    final lights = DesktopTrafficLights(
+      setNativeCenter: (center) async {
+        centers.add(center);
+      },
+    );
 
-    final lights = DesktopTrafficLights();
-    lights.sync(true);
-    lights.sync(false);
+    lights.alignCenter(const Offset(26, 26));
+    lights.alignCenter(const Offset(26, 26));
+    lights.alignCenter(null);
+    lights.alignCenter(null);
+    // A cleared request may be re-sent: the header mounts again on preview.
+    lights.alignCenter(const Offset(26, 26));
     await Future<void>.delayed(Duration.zero);
 
-    expect(calls.map((c) => c.method), [
-      'setTrafficLightsVisible',
-      'setTrafficLightsVisible',
-    ]);
-    expect(calls.map((c) => c.arguments), [true, false]);
+    expect(centers, [const Offset(26, 26), null, const Offset(26, 26)]);
   });
 
-  test('visibility is the only thing the bridge sends', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    final calls = <MethodCall>[];
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(DesktopTrafficLights.channel, (call) async {
-          calls.add(call);
-          return null;
-        });
+  test(
+    'default channel maps visibility and center onto the method channel',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(DesktopTrafficLights.channel, (call) async {
+            calls.add(call);
+            return null;
+          });
 
-    DesktopTrafficLights()
-      ..sync(true)
-      ..sync(false)
-      ..sync(true);
-    await Future<void>.delayed(Duration.zero);
+      final lights = DesktopTrafficLights();
+      lights.sync(true);
+      lights.sync(false);
+      lights.alignCenter(const Offset(26, 26));
+      lights.alignCenter(null);
+      await Future<void>.delayed(Duration.zero);
 
-    // No placement method exists any more: the native buttons stay where
-    // AppKit put them (`design-spec.md` §4, §7.1).
-    expect(calls.map((c) => c.method).toSet(), {DesktopTrafficLights.method});
-    expect(DesktopTrafficLights.method, 'setTrafficLightsVisible');
-  });
+      expect(calls.map((c) => c.method), [
+        'setTrafficLightsVisible',
+        'setTrafficLightsVisible',
+        'setTrafficLightsCenter',
+        'setTrafficLightsCenter',
+      ]);
+      expect(calls.map((c) => c.arguments), [
+        true,
+        false,
+        {'x': 26.0, 'y': 26.0},
+        null,
+      ]);
+    },
+  );
 
   test('channel and callback failures degrade silently', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
@@ -104,15 +123,24 @@ void main() {
           throw PlatformException(code: 'bridge_down');
         });
 
-    DesktopTrafficLights().sync(false);
+    DesktopTrafficLights()
+      ..sync(false)
+      ..alignCenter(const Offset(26, 26))
+      ..alignCenter(null);
     await Future<void>.delayed(Duration.zero);
 
     expect(
-      () => DesktopTrafficLights(
-        setNativeVisible: (visible) {
-          throw StateError('boom');
-        },
-      ).sync(true),
+      () =>
+          DesktopTrafficLights(
+              setNativeVisible: (visible) {
+                throw StateError('boom');
+              },
+              setNativeCenter: (center) {
+                throw StateError('boom');
+              },
+            )
+            ..sync(true)
+            ..alignCenter(const Offset(26, 26)),
       returnsNormally,
     );
   });
