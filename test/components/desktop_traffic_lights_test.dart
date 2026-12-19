@@ -4,10 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/components/desktop_traffic_lights.dart';
 
 /// The native macOS bridge owns one job: showing and hiding the standard
-/// window buttons with the sidebar surface (`design-spec.md` §4, §7.1). The
-/// buttons keep AppKit's own placement — the sidebar panel drops its top inset
-/// in the side tab bar form so the Flutter header row centers on the native
-/// traffic lights' default center line instead of moving them.
+/// window buttons (`design-spec.md` §4, §7.1). The side tab bar hides them for
+/// the whole form because the Flutter sidebar header draws its own flat
+/// traffic light dots; switching back to the top tab bar restores them. No
+/// method moves or restyles the native buttons.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

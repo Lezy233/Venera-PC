@@ -144,53 +144,60 @@ void main() {
     await settleWorkspace(tester);
   }
 
-  testWidgets(
-    'macOS side mode hides traffic lights with the sidebar, restores them '
-    'for the hover preview, and shows them again in top mode',
-    (tester) async {
-      expect(debugDefaultTargetPlatformOverride, TargetPlatform.macOS);
-      final calls = await pumpShell(tester);
-      expect(find.byType(WorkspaceTabStrip), findsNothing);
-      expect(find.byKey(_headerKey), findsOneWidget);
-      expect(calls.last, isTrue);
+  testWidgets('macOS side mode hides native traffic lights for the whole form '
+      '(expanded, preview and folded) and restores them in top mode', (
+    tester,
+  ) async {
+    expect(debugDefaultTargetPlatformOverride, TargetPlatform.macOS);
+    final calls = await pumpShell(tester);
+    expect(find.byType(WorkspaceTabStrip), findsNothing);
+    expect(find.byKey(_headerKey), findsOneWidget);
+    // The sidebar header draws its own dots, so the native buttons stay
+    // hidden from the very first frame of the side tab bar form.
+    expect(calls.last, isFalse);
+    expect(calls, isNotEmpty);
+    expect(calls, everyElement(isFalse));
 
-      // Collapse the pinned sidebar: header and native buttons go away together.
-      await tester.tap(find.byKey(_toggleKey));
-      await settleWorkspace(tester);
-      expect(find.byKey(_headerKey), findsNothing);
-      expect(calls.last, isFalse);
+    // Collapse the pinned sidebar: the dots leave with the header while the
+    // native buttons stay hidden (no true is ever sent).
+    await tester.tap(find.byKey(_toggleKey));
+    await settleWorkspace(tester);
+    expect(find.byKey(_headerKey), findsNothing);
+    expect(calls.last, isFalse);
+    expect(calls, everyElement(isFalse));
 
-      // Edge hover preview brings the sidebar surface back, so do the lights.
-      final hotZone = find.byKey(const ValueKey('bookshelf-edge-hot-zone'));
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      addTearDown(mouse.removePointer);
-      await mouse.addPointer(location: const Offset(1200, 700));
-      await tester.pump();
-      final rect = tester.getRect(hotZone);
-      await mouse.moveTo(Offset(rect.left + rect.width * 0.75, 450));
-      await tester.pump();
-      expect(find.byKey(_previewKey), findsNothing);
-      expect(calls.last, isFalse);
-      await tester.pump(AppMotion.fast);
-      expect(find.byKey(_previewKey), findsOneWidget);
-      expect(calls.last, isTrue);
+    // Edge hover preview brings the sidebar surface back, still without
+    // handing over to the native traffic lights.
+    final hotZone = find.byKey(const ValueKey('bookshelf-edge-hot-zone'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(1200, 700));
+    await tester.pump();
+    final rect = tester.getRect(hotZone);
+    await mouse.moveTo(Offset(rect.left + rect.width * 0.75, 450));
+    await tester.pump();
+    expect(find.byKey(_previewKey), findsNothing);
+    expect(calls.last, isFalse);
+    await tester.pump(AppMotion.fast);
+    expect(find.byKey(_previewKey), findsOneWidget);
+    expect(calls.last, isFalse);
+    expect(calls, everyElement(isFalse));
 
-      // Leaving the panel hides the preview after the grace period.
-      await mouse.moveTo(const Offset(1200, 700));
-      await tester.pump();
-      await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
-      expect(find.byKey(_previewKey), findsNothing);
-      expect(calls.last, isFalse);
+    // Leaving the panel hides the preview after the grace period.
+    await mouse.moveTo(const Offset(1200, 700));
+    await tester.pump();
+    await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+    expect(find.byKey(_previewKey), findsNothing);
+    expect(calls.last, isFalse);
+    expect(calls, everyElement(isFalse));
 
-      // Switching back to the top tab bar restores the native buttons even
-      // though the sidebar stays collapsed.
-      await setPosition(tester, 'top');
-      expect(find.byType(WorkspaceTabStrip), findsOneWidget);
-      expect(calls.last, isTrue);
-      expect(tester.takeException(), isNull);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
-  );
+    // Switching back to the top tab bar restores the native buttons even
+    // though the sidebar stays collapsed.
+    await setPosition(tester, 'top');
+    expect(find.byType(WorkspaceTabStrip), findsOneWidget);
+    expect(calls.last, isTrue);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets(
     'macOS side mode starts hidden when the sidebar is collapsed and keeps '

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
@@ -231,23 +233,132 @@ class DesktopFloatingNavCluster extends StatelessWidget {
   }
 }
 
+/// Flutter-drawn macOS traffic lights for the side tab bar sidebar header
+/// (`design-spec.md` §4, §7.1).
+///
+/// The native buttons stay hidden for the whole side tab bar form, so the
+/// header draws three flat solid dots (no gradient, border or highlight) and
+/// wires them to the same window actions as the system buttons: close goes
+/// through the window close guard (`windowManager.close()`, the path the Quit
+/// menu takes), minimize calls `windowManager.minimize()`, and zoom toggles
+/// between `maximize` and `unmaximize` based on `windowManager.isMaximized()`.
+class DesktopSidebarTrafficLights extends StatelessWidget {
+  const DesktopSidebarTrafficLights({super.key});
+
+  static const ValueKey<String> closeKey = ValueKey(
+    'sidebar-traffic-light-close',
+  );
+  static const ValueKey<String> minimizeKey = ValueKey(
+    'sidebar-traffic-light-minimize',
+  );
+  static const ValueKey<String> zoomKey = ValueKey(
+    'sidebar-traffic-light-zoom',
+  );
+
+  static const Color closeColor = Color(0xFFFF5F57);
+  static const Color minimizeColor = Color(0xFFFEBC2E);
+  static const Color zoomColor = Color(0xFF28C840);
+
+  /// Width of the three dots plus the two gaps between them.
+  static const double width =
+      AppSizes.trafficLightSize * 3 + AppSizes.trafficLightSpacing * 2;
+
+  static Future<void> _toggleZoom() async {
+    if (await windowManager.isMaximized()) {
+      await windowManager.unmaximize();
+    } else {
+      await windowManager.maximize();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _TrafficLightDot(
+          key: closeKey,
+          color: closeColor,
+          label: 'Close'.tl,
+          onTap: () => unawaited(windowManager.close()),
+        ),
+        const SizedBox(width: AppSizes.trafficLightSpacing),
+        _TrafficLightDot(
+          key: minimizeKey,
+          color: minimizeColor,
+          label: 'Minimize'.tl,
+          onTap: () => unawaited(windowManager.minimize()),
+        ),
+        const SizedBox(width: AppSizes.trafficLightSpacing),
+        _TrafficLightDot(
+          key: zoomKey,
+          color: zoomColor,
+          label: 'Zoom'.tl,
+          onTap: () => unawaited(_toggleZoom()),
+        ),
+      ],
+    );
+  }
+}
+
+class _TrafficLightDot extends StatelessWidget {
+  const _TrafficLightDot({
+    super.key,
+    required this.color,
+    required this.label,
+    required this.onTap,
+  });
+
+  final Color color;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            child: const SizedBox.square(dimension: AppSizes.trafficLightSize),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Top-of-sidebar controls used when the side tab bar hides the independent
 /// title bar on macOS and Linux.
 ///
 /// It mirrors the title bar's sidebar switch and history controls while
-/// keeping the window drag regions. On macOS the leading [DragToMoveArea]
-/// keeps the native traffic lights' width reserved. The floating sidebar panel
-/// keeps no top inset in this form, so this row's own [controlCenterY] center
-/// line already matches the native buttons' default one and the native bridge
-/// only shows and hides them (`design-spec.md` §4, §7.1).
+/// keeping the window drag regions. On macOS the leading side carries the
+/// Flutter-drawn [DesktopSidebarTrafficLights] and the native buttons stay
+/// hidden throughout this form; the row's own [controlCenterY] center line
+/// aligns the dots and navigation controls on one horizontal axis, and the
+/// remaining blank area keeps dragging the window (`design-spec.md` §4,
+/// §7.1). Linux renders no dots and keeps its existing layout.
 class DesktopSidebarHeader extends StatelessWidget {
   const DesktopSidebarHeader({super.key});
 
-  /// Vertical center of the header's navigation controls, counted from the top
-  /// of the window content: the [AppSizes.titleBarHeight] row sits flush at
-  /// the sidebar panel's top on macOS, so its center equals the native traffic
-  /// lights' default center line (`design-spec.md` §4, §7.1).
+  /// Vertical center of the header's navigation controls, counted from the
+  /// top of the [AppSizes.titleBarHeight] row. The floating panel keeps its
+  /// [AppSpacing.sm] inset on every side, so this row's center sits at
+  /// [AppSpacing.sm] + [controlCenterY] inside the window
+  /// (`design-spec.md` §4, §7.1).
   static const double controlCenterY = AppSizes.titleBarHeight / 2;
+
+  /// Where the navigation controls start on macOS: the dot row's leading
+  /// inset, the dot group itself and one [AppSpacing.lg] gap.
+  static const double macOSNavControlsLeading =
+      AppSizes.trafficLightLeadingInset +
+      DesktopSidebarTrafficLights.width +
+      AppSpacing.lg;
 
   @override
   Widget build(BuildContext context) {
@@ -260,16 +371,13 @@ class DesktopSidebarHeader extends StatelessWidget {
       child: Row(
         children: [
           if (isMacOS)
-            const DragToMoveArea(
-              key: ValueKey('sidebar-traffic-lights-slot'),
-              child: SizedBox(
-                height: double.infinity,
-                width: AppSizes.macTrafficLightsWidth,
-              ),
+            const Padding(
+              padding: EdgeInsets.only(left: AppSizes.trafficLightLeadingInset),
+              child: DesktopSidebarTrafficLights(),
             )
           else
             const SizedBox(width: AppSpacing.sm),
-          if (isMacOS) const SizedBox(width: AppSpacing.md),
+          if (isMacOS) const SizedBox(width: AppSpacing.lg),
           const DesktopWorkspaceNavControls(
             toggleKey: ValueKey('sidebar-header-toggle'),
             backKey: ValueKey('sidebar-header-back'),

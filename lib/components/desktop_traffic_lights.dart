@@ -6,16 +6,14 @@ import 'desktop_chrome.dart';
 
 /// Native macOS window-button visibility channel.
 ///
-/// The side tab bar hides the independent title bar on macOS and folds the
-/// sidebar header into the native traffic-light strip. The native side owns
-/// the standard window buttons (`standardWindowButton(.closeButton)` and
-/// friends), so Dart asks it to show or hide them as the sidebar surface
-/// appears and disappears.
+/// The side tab bar hides the independent title bar on macOS, so the native
+/// standard window buttons (`standardWindowButton(.closeButton)` and friends)
+/// stay hidden for the whole form while `DesktopSidebarHeader` draws flat
+/// traffic light dots of its own (`design-spec.md` §4, §7.1). Switching back
+/// to the top tab bar restores the native buttons.
 ///
-/// The channel owns visibility only: the sidebar panel keeps no top inset in
-/// this form, so the header's own control row already centers on the native
-/// buttons' default center line and nothing moves them
-/// (`design-spec.md` §4, §7.1).
+/// The channel owns visibility only: no method moves or restyles the native
+/// buttons.
 typedef TrafficLightsNativeSetter = Future<void> Function(bool visible);
 
 class DesktopTrafficLights {

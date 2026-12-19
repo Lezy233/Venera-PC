@@ -338,8 +338,8 @@ void main() {
   );
 
   testWidgets(
-    'macOS sidebar header centers its controls on the native traffic lights '
-    'default line and never moves the native buttons',
+    'macOS sidebar header draws three flat traffic dots 12px from the panel '
+    'edges on the navigation center line',
     (tester) async {
       expect(debugDefaultTargetPlatformOverride, TargetPlatform.macOS);
       final nativeCalls = <MethodCall>[];
@@ -368,17 +368,12 @@ void main() {
             home: Scaffold(
               body: Align(
                 alignment: Alignment.topLeft,
-                // The macOS side tab bar form drops the floating panel's top
-                // inset, so the header sits flush at the window content's top.
+                // The sidebar panel keeps its `AppSpacing.sm` inset on every
+                // side in the side tab bar form.
                 child: SizedBox(
                   width: AppSizes.bookshelfWidth,
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpacing.sm,
-                      0,
-                      AppSpacing.sm,
-                      AppSpacing.sm,
-                    ),
+                    padding: EdgeInsets.all(AppSpacing.sm),
                     child: DesktopSidebarHeader(),
                   ),
                 ),
@@ -389,18 +384,20 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // `design-spec.md` §4, §7.1: the 36-high header row sits at the window
-      // top, so its controls center at 18 — the native buttons' own default
-      // center line. Nothing needs to move them.
+      // `design-spec.md` §4, §7.1: the panel inset is 8 on every side, so the
+      // 36-high header starts 8px in and its controls center at 8 + 18 = 26.
       expect(AppSizes.titleBarHeight, 36);
+      expect(AppSizes.trafficLightSize, 12);
+      expect(AppSizes.trafficLightSpacing, 8);
+      expect(AppSizes.trafficLightLeadingInset, 12);
       expect(DesktopSidebarHeader.controlCenterY, 18);
       expect(DesktopSidebarHeader.controlCenterY, AppSizes.titleBarHeight / 2);
-      expect(
-        tester
-            .getRect(find.byKey(const ValueKey('desktop-sidebar-header')))
-            .top,
-        0,
-      );
+      expect(DesktopSidebarHeader.macOSNavControlsLeading, 80);
+      expect(DesktopSidebarTrafficLights.width, 52);
+      final headerFinder = find.byKey(const ValueKey('desktop-sidebar-header'));
+      final headerRect = tester.getRect(headerFinder);
+      expect(headerRect.top, AppSpacing.sm);
+      expect(headerRect.height, AppSizes.titleBarHeight);
       expect(nativeCalls, isEmpty);
 
       final toggle = find.byKey(const ValueKey('sidebar-header-toggle'));
@@ -411,12 +408,91 @@ void main() {
         expect(tester.getSize(control), const Size(40, 36));
       }
       final center = tester.getCenter(toggle).dy;
-      expect(center, DesktopSidebarHeader.controlCenterY);
+      expect(center, AppSpacing.sm + DesktopSidebarHeader.controlCenterY);
+      expect(center, 26);
+      expect(center - headerRect.top, DesktopSidebarHeader.controlCenterY);
       expect(tester.getCenter(back).dy, center);
       expect(tester.getCenter(forward).dy, center);
       expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
       expect(find.byTooltip('Back'), findsOneWidget);
       expect(find.byTooltip('Go forward'), findsOneWidget);
+
+      // The self-drawn dots keep the navigation controls at their old 80px
+      // leading offset inside the header row.
+      expect(
+        tester.getRect(toggle).left - headerRect.left,
+        DesktopSidebarHeader.macOSNavControlsLeading,
+      );
+      expect(
+        find.descendant(
+          of: headerFinder,
+          matching: find.byType(DesktopSidebarTrafficLights),
+        ),
+        findsOneWidget,
+      );
+      final dots = <Rect>[];
+      for (final (key, color, label) in <(Key, Color, String)>[
+        (
+          DesktopSidebarTrafficLights.closeKey,
+          DesktopSidebarTrafficLights.closeColor,
+          'Close',
+        ),
+        (
+          DesktopSidebarTrafficLights.minimizeKey,
+          DesktopSidebarTrafficLights.minimizeColor,
+          'Minimize',
+        ),
+        (
+          DesktopSidebarTrafficLights.zoomKey,
+          DesktopSidebarTrafficLights.zoomColor,
+          'Zoom',
+        ),
+      ]) {
+        final dot = find.byKey(key);
+        expect(dot, findsOneWidget);
+        final rect = tester.getRect(dot);
+        dots.add(rect);
+        expect(rect.size, const Size(12, 12));
+        expect(rect.top - headerRect.top, AppSizes.trafficLightLeadingInset);
+        expect(rect.center.dy, center);
+        final decoration =
+            tester
+                    .widget<DecoratedBox>(
+                      find.descendant(
+                        of: dot,
+                        matching: find.byType(DecoratedBox),
+                      ),
+                    )
+                    .decoration
+                as BoxDecoration;
+        expect(decoration.color, color);
+        expect(decoration.shape, BoxShape.circle);
+        expect(decoration.gradient, isNull);
+        expect(decoration.border, isNull);
+        expect(decoration.boxShadow, isNull);
+        expect(
+          find.descendant(of: dot, matching: find.byTooltip(label)),
+          findsOneWidget,
+        );
+      }
+      expect(DesktopSidebarTrafficLights.closeColor, const Color(0xFFFF5F57));
+      expect(
+        DesktopSidebarTrafficLights.minimizeColor,
+        const Color(0xFFFEBC2E),
+      );
+      expect(DesktopSidebarTrafficLights.zoomColor, const Color(0xFF28C840));
+      // Equal top and leading distance from the panel edge.
+      expect(
+        dots.first.left - headerRect.left,
+        AppSizes.trafficLightLeadingInset,
+      );
+      expect(
+        dots.first.top - headerRect.top,
+        AppSizes.trafficLightLeadingInset,
+      );
+      expect(dots[1].left - dots[0].right, AppSizes.trafficLightSpacing);
+      expect(dots[2].left - dots[1].right, AppSizes.trafficLightSpacing);
+      expect(dots.last.right - headerRect.left, 12 + 52);
 
       // The header leaves without touching the native buttons either: the
       // visibility bridge belongs to the workspace, not to this header.
@@ -427,4 +503,176 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
+
+  testWidgets(
+    'macOS sidebar traffic light dots trigger close, minimize and zoom',
+    (tester) async {
+      expect(debugDefaultTargetPlatformOverride, TargetPlatform.macOS);
+      final windowCalls = <MethodCall>[];
+      var maximized = false;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('window_manager'),
+        (call) async {
+          windowCalls.add(call);
+          if (call.method == 'isMaximized') return maximized;
+          return null;
+        },
+      );
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(
+          const MethodChannel('window_manager'),
+          null,
+        ),
+      );
+      var toggles = 0, backs = 0, forwards = 0;
+      final chrome = DesktopChromeController()
+        ..setBookshelf(toggle: () => toggles++, expanded: true)
+        ..setNavigationAvailability(canGoBack: true, canForward: true)
+        ..setWorkspaceActions(
+          DesktopWorkspaceActions(
+            newTab: () {},
+            closeTab: () {},
+            nextTab: () {},
+            previousTab: () {},
+            back: () => backs++,
+            forward: () => forwards++,
+          ),
+        );
+      addTearDown(chrome.dispose);
+
+      await tester.pumpWidget(
+        DesktopChromeScope(
+          controller: chrome,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: AppSizes.bookshelfWidth,
+                  child: Padding(
+                    padding: EdgeInsets.all(AppSpacing.sm),
+                    child: DesktopSidebarHeader(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Close goes through `windowManager.close()`, the same close guard the
+      // Quit menu takes (`design-spec.md` §4).
+      await tester.tap(find.byKey(DesktopSidebarTrafficLights.closeKey));
+      await tester.pumpAndSettle();
+      expect(windowCalls.map((call) => call.method), contains('close'));
+      expect(
+        windowCalls.where((call) => call.method == 'startDragging'),
+        isEmpty,
+      );
+      expect([toggles, backs, forwards], [0, 0, 0]);
+
+      windowCalls.clear();
+      await tester.tap(find.byKey(DesktopSidebarTrafficLights.minimizeKey));
+      await tester.pumpAndSettle();
+      expect(windowCalls.map((call) => call.method), ['minimize']);
+      expect([toggles, backs, forwards], [0, 0, 0]);
+
+      // Zoom toggles: a windowed window maximizes first.
+      windowCalls.clear();
+      await tester.tap(find.byKey(DesktopSidebarTrafficLights.zoomKey));
+      await tester.pumpAndSettle();
+      expect(windowCalls.map((call) => call.method), [
+        'isMaximized',
+        'maximize',
+      ]);
+      expect([toggles, backs, forwards], [0, 0, 0]);
+
+      // A maximized window unmaximizes instead.
+      maximized = true;
+      windowCalls.clear();
+      await tester.tap(find.byKey(DesktopSidebarTrafficLights.zoomKey));
+      await tester.pumpAndSettle();
+      expect(windowCalls.map((call) => call.method), [
+        'isMaximized',
+        'unmaximize',
+      ]);
+
+      // Dragging on a dot never reaches the window-drag region.
+      windowCalls.clear();
+      await tester.dragFrom(
+        tester.getCenter(find.byKey(DesktopSidebarTrafficLights.zoomKey)),
+        const Offset(-40, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        windowCalls.where((call) => call.method == 'startDragging'),
+        isEmpty,
+      );
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets('Linux sidebar header draws no self-drawn traffic lights', (
+    tester,
+  ) async {
+    expect(debugDefaultTargetPlatformOverride, TargetPlatform.linux);
+    final windowCalls = <MethodCall>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(const MethodChannel('window_manager'), (
+      call,
+    ) async {
+      windowCalls.add(call);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(
+        const MethodChannel('window_manager'),
+        null,
+      ),
+    );
+    final chrome = DesktopChromeController()
+      ..setBookshelf(toggle: () {}, expanded: true)
+      ..setNavigationAvailability(canGoBack: true, canForward: true);
+    addTearDown(chrome.dispose);
+
+    await tester.pumpWidget(
+      DesktopChromeScope(
+        controller: chrome,
+        child: const MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: AppSizes.bookshelfWidth,
+                child: Padding(
+                  padding: EdgeInsets.all(AppSpacing.sm),
+                  child: DesktopSidebarHeader(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DesktopSidebarTrafficLights), findsNothing);
+    for (final label in const ['Close', 'Minimize', 'Zoom']) {
+      expect(find.byTooltip(label), findsNothing);
+    }
+    final headerRect = tester.getRect(
+      find.byKey(const ValueKey('desktop-sidebar-header')),
+    );
+    expect(headerRect.top, AppSpacing.sm);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('sidebar-header-toggle'))).left -
+          headerRect.left,
+      AppSpacing.sm,
+    );
+    expect(windowCalls, isEmpty);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

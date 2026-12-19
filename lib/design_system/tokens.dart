@@ -87,6 +87,20 @@ abstract final class AppSizes {
   static const double macTrafficLightsWidth = 68;
   static const double shellControlSize = 30;
 
+  /// Diameter of each Flutter-drawn macOS traffic light dot in the side tab
+  /// bar sidebar header. See `design-spec.md` §4.
+  static const double trafficLightSize = 12;
+
+  /// Horizontal gap between neighboring Flutter-drawn macOS traffic light
+  /// dots. See `design-spec.md` §4.
+  static const double trafficLightSpacing = 8;
+
+  /// Leading padding of the Flutter-drawn macOS traffic light dots inside the
+  /// sidebar header row. The row centers the 12-high dots vertically, so they
+  /// sit the same distance from the panel's top and leading edges.
+  /// See `design-spec.md` §4.
+  static const double trafficLightLeadingInset = 12;
+
   /// Height of the floating sidebar-switch / back / forward capsule that
   /// stays in the content's top-left corner while the side tab bar's sidebar
   /// surface is folded. See `design-spec.md` §4, §7.1.

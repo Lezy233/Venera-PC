@@ -141,14 +141,6 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
       (desktopShellIsMacOS || desktopShellIsLinux) &&
       chrome?.sideTabBar == true;
 
-  /// macOS side tab bar hides the independent title bar, so the floating
-  /// sidebar panel drops its top inset: the [AppSizes.titleBarHeight]
-  /// [DesktopSidebarHeader] row then centers on the native traffic lights'
-  /// default center line instead of asking native code to move the buttons.
-  /// The top tab bar form and Linux keep the inset (`design-spec.md` §4,
-  /// §7.1).
-  bool get _flushSidebarPanelTop => desktopShellIsMacOS && _showSidebarHeader;
-
   bool get _showPreview =>
       _previewVisible &&
       !compact &&
@@ -176,8 +168,11 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
       chrome?.readerActions?.immersive != true &&
       _sidebarReveal.value == 0;
 
-  bool get _trafficLightsVisible =>
-      chrome?.sideTabBar != true || _sidebarSurfaceVisible;
+  /// The native traffic lights show only outside the side tab bar form: that
+  /// form hides them for the whole lifetime (expanded sidebar, hover preview
+  /// and folded capsule alike) because the
+  /// [DesktopSidebarHeader] draws its own dots (`design-spec.md` §4, §7.1).
+  bool get _trafficLightsVisible => chrome?.sideTabBar != true;
 
   void _syncTrafficLights() => _trafficLights.sync(_trafficLightsVisible);
 
@@ -555,11 +550,10 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
 
   /// The floating sidebar surface shared by the pinned sidebar, the compact
   /// overlay and the hover preview (`design-spec.md` §1, §4, §7.1): an inset
-  /// rounded card instead of a full-height edge panel.
-  ///
-  /// In the macOS side tab bar form the top inset is dropped so the sidebar
-  /// header's control row lands on the native traffic lights' default center
-  /// line; left, right and bottom keep [AppSpacing.sm].
+  /// rounded card instead of a full-height edge panel. Every tab bar form
+  /// keeps the same [AppSpacing.sm] inset on all four sides; the macOS side
+  /// tab bar's self-drawn traffic lights inside the header sit 12px from the
+  /// panel's top and leading edges.
   Widget _sidebarPanel(
     BuildContext context, {
     required bool floating,
@@ -567,12 +561,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
   }) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.sm,
-        _flushSidebarPanelTop ? 0 : AppSpacing.sm,
-        AppSpacing.sm,
-        AppSpacing.sm,
-      ),
+      padding: const EdgeInsets.all(AppSpacing.sm),
       child: DecoratedBox(
         key: const ValueKey('bookshelf-sidebar-panel'),
         decoration: appSurface(
