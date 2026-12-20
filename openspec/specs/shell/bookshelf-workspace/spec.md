@@ -69,12 +69,12 @@ compact 桌面窗口 SHALL 默认退出侧栏；用户主动打开时 SHALL 以�
 
 ### Requirement: 侧栏悬浮面板与折叠导航组
 
-侧栏 MUST 以悬浮面板呈现：整体内嵌 `AppSpacing.sm`、圆角 `AppRadius.lg`、1px `shellBorder`、`contentSurfaceRaised` 底色，悬停预览与紧凑覆盖层叠加 `AppShadows.floating`；内容偏移在展开时为侧栏列宽，并与面板右缘留出空隙。侧边标签栏形态（macOS/Linux）侧栏折叠或覆盖关闭且无悬停预览、非沉浸时，侧栏开关、后退、前进 MUST 以悬浮胶囊留在内容区左上角（高 `AppSizes.floatingNavHeight` = 36、`AppRadius.pill`、`contentSurfaceHigh`、1px `shellBorder`、`AppShadows.floating`），内容区顶部 MUST 预留 52（36 + 2×8）留白；侧栏展开或预览可见时按钮回到侧栏头部，MUST NOT 同时存在两份。
+侧栏 MUST 以悬浮面板呈现：整体内嵌 `AppSpacing.sm`、圆角 `AppRadius.lg`、1px `shellBorder`、`contentSurfaceRaised` 底色，悬停预览与紧凑覆盖层叠加 `AppShadows.floating`；内容偏移在展开时为侧栏列宽，并与面板右缘留出空隙。侧边标签栏形态（macOS/Linux）侧栏折叠或覆盖关闭且无悬停预览、非沉浸时，侧栏开关、后退、前进 MUST 以悬浮胶囊 overlay 留在内容区左上角（宽 `AppSizes.floatingNavWidth`=128、高 `AppSizes.floatingNavHeight`=36、`AppRadius.pill`、`contentSurfaceHigh`、1px `shellBorder`、`AppShadows.floating`），MUST NOT 为内容整体保留顶部占位行/留白；页面头部自行在 leading 侧让出 `floatingNavLeadingInset`。侧栏展开或预览可见时按钮回到侧栏头部，MUST NOT 同时存在两份。
 
 #### Scenario: 侧栏折叠保留悬浮导航组
 
 - **WHEN** 用户在 macOS 或 Linux 的侧边标签栏形态折叠侧栏且没有悬停预览
-- **THEN** 内容区左上角出现含侧栏开关、后退、前进的悬浮胶囊，内容顶部有 52 留白；展开侧栏或出预览后胶囊消失且留白归零
+- **THEN** 内容区左上角出现含侧栏开关、后退、前进的悬浮胶囊，内容顶部不增加整行留白，页面头部左侧让出避让宽度；展开侧栏或出预览后胶囊消失且避让归零
 
 #### Scenario: 侧栏悬浮面板展开
 
