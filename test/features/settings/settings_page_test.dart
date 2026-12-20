@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_next/components/appbar.dart';
+import 'package:venera_next/components/floating_nav_scope.dart';
 import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/settings/settings.dart';
@@ -205,4 +207,142 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  /// The category column is a nested panel at the content's top-left corner,
+  /// so the folded floating nav capsule shares its row (`design-spec.md` §4).
+  /// While the capsule is on screen the column yields its width on the leading
+  /// side; once the capsule leaves, the column keeps its own leading edge.
+  Widget capsuleHost(bool visible) => FloatingNavScope(
+    visible: visible,
+    child: const MaterialApp(home: SettingsPage()),
+  );
+
+  for (final (name, width, hasBack) in [
+    ('two-pane', 1200.0, false),
+    ('compact', 600.0, true),
+  ]) {
+    testWidgets('the $name settings column clears the floating capsule and '
+        'restores its leading edge', (tester) async {
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(capsuleHost(true));
+      await tester.pump();
+      await tester.pump();
+
+      // The capsule occupies the leading 136 of the row.
+      final capsuleRight = AppSpacing.sm + AppSizes.floatingNavWidth;
+      expect(AppSizes.floatingNavLeadingInset, 136);
+      final title = tester.getRect(find.text('Settings'));
+      expect(title.left, greaterThanOrEqualTo(capsuleRight));
+      if (hasBack) {
+        final back = tester.getRect(find.byTooltip('Back'));
+        expect(back.left, greaterThanOrEqualTo(capsuleRight));
+        expect(back.center.dy, title.center.dy);
+      } else {
+        expect(find.byTooltip('Back'), findsNothing);
+      }
+
+      // The capsule leaves: the header returns to its own leading edge.
+      await tester.pumpWidget(capsuleHost(false));
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester.getRect(find.text('Settings')).left,
+        lessThan(capsuleRight),
+      );
+      if (hasBack) {
+        expect(find.byTooltip('Back'), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+    'the two-pane content pane yields nothing for the capsule while the '
+    'category column keeps its yield',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(capsuleHost(true));
+      await tester.pump();
+      await tester.pump();
+
+      // The category column still starts at the content's leading edge, so its
+      // title clears the capsule exactly as before (`design-spec.md` §4).
+      final capsuleRight = AppSpacing.sm + AppSizes.floatingNavWidth;
+      final columnTitle = tester.getRect(find.text('Settings'));
+      expect(columnTitle.left, greaterThanOrEqualTo(capsuleRight));
+
+      // The content pane starts after the 280 category column plus its 1px
+      // divider, past the capsule's trailing edge, so its own header overlaps
+      // nothing and yields nothing — no extra leading indent.
+      final paneLeft = AppSizes.settingsSidebarWidth + AppSizes.hairline;
+      expect(paneLeft, 281);
+      final leadingYield = tester.renderObject<RenderFloatingNavLeadingYield>(
+        find.byType(FloatingNavLeadingYield),
+      );
+      expect(leadingYield.inset, 0);
+      expect(leadingYield.yieldedWidth, 0);
+      // The row band itself already lies past the capsule.
+      final band = tester.getRect(find.byType(FloatingNavLeadingYield));
+      expect(band.left, greaterThanOrEqualTo(paneLeft));
+      expect(band.left, greaterThan(capsuleRight));
+      // The title keeps only the row's own leading gap (8) and the lead-in
+      // after the empty leading slot (16) — no capsule indent on top.
+      final paneTitle = tester.getRect(
+        find.descendant(
+          of: find.byType(SliverAppbar),
+          matching: find.text('Reading'),
+        ),
+      );
+      expect(paneTitle.left, band.left + AppSpacing.sm + AppSpacing.lg);
+      expect(
+        paneTitle.left,
+        lessThan(band.left + AppSizes.floatingNavLeadingInset),
+      );
+
+      // Without the capsule nothing is yielded either.
+      await tester.pumpWidget(capsuleHost(false));
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester
+            .renderObject<RenderFloatingNavLeadingYield>(
+              find.byType(FloatingNavLeadingYield),
+            )
+            .yieldedWidth,
+        0,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('a compact single column keeps the full capsule yield', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(600, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(capsuleHost(true));
+    await tester.pump();
+    await tester.pump();
+
+    // Single column: the category column is the page, so it stays at the
+    // content's leading edge and keeps the whole capsule inset.
+    expect(find.byType(FloatingNavLeadingYield), findsNothing);
+    final capsuleRight = AppSpacing.sm + AppSizes.floatingNavWidth;
+    expect(
+      tester.getRect(find.text('Settings')).left,
+      greaterThanOrEqualTo(capsuleRight),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

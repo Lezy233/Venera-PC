@@ -84,13 +84,49 @@ abstract final class AppSizes {
   static const double windowButtonsWidth = windowControlWidth * 3;
   static const double shellIconSize = 18;
   static const double shellSearchIconSize = 16;
+
+  /// Width the macOS sidebar header reserves on its leading side for the
+  /// native standard window buttons that AppKit moves into the panel. One
+  /// `AppSpacing.md` gap follows it, so the navigation controls start inside
+  /// the panel at its right edge. See `design-spec.md` §4, §7.1.
   static const double macTrafficLightsWidth = 68;
   static const double shellControlSize = 30;
 
+  /// Diameter of a macOS native standard window button (close / minimize /
+  /// zoom) as AppKit draws it. The sidebar header positions the buttons by
+  /// this radius: [AppSizes.trafficLightLeadingInset] plus half of this is the
+  /// distance from the window edges to the buttons' centres.
+  /// See `design-spec.md` §4.
+  static const double trafficLightSize = 12;
+
+  /// Distance from the sidebar panel's top and leading edges to the nearest
+  /// edge of the native macOS traffic lights. The native buttons stay outside
+  /// the panel's own frames, so this gap (plus the panel's `AppSpacing.sm`
+  /// inset) is what Dart asks AppKit to reproduce.
+  /// See `design-spec.md` §4.
+  static const double trafficLightLeadingInset = 12;
+
   /// Height of the floating sidebar-switch / back / forward capsule that
   /// stays in the content's top-left corner while the side tab bar's sidebar
-  /// surface is folded. See `design-spec.md` §4.
+  /// surface is folded. See `design-spec.md` §4, §7.1.
   static const double floatingNavHeight = 36;
+
+  /// Hit width every sidebar switch / back / forward control gets, both in the
+  /// sidebar header and in the folded floating nav capsule.
+  /// See `design-spec.md` §4, §7.1.
+  static const double navControlWidth = 40;
+
+  /// Width of the folded floating nav capsule: three [navControlWidth]
+  /// controls plus one [AppSpacing.xs] gap between each pair.
+  /// See `design-spec.md` §4, §7.1.
+  static const double floatingNavWidth =
+      navControlWidth * 3 + AppSpacing.xs * 2;
+
+  /// Leading inset a page header yields while the floating nav capsule is on
+  /// screen: [floatingNavWidth] plus one [AppSpacing.sm] gap.
+  /// See `design-spec.md` §4, §7.1.
+  static const double floatingNavLeadingInset =
+      floatingNavWidth + AppSpacing.sm;
   static const double navTopBarHeight = 48;
   static const double navBottomBarHeight = 58;
   static const double navSideRailWidth = 48;

@@ -15,6 +15,7 @@ import 'desktop_chrome.dart';
 import 'desktop_top_bar.dart';
 import 'desktop_traffic_lights.dart';
 import 'bookshelf_preview.dart';
+import 'floating_nav_scope.dart';
 
 /// Keeps the navigator at a fixed position in the tree across width changes.
 /// Compact overlay state never becomes the user's wide-window preference.
@@ -167,6 +168,12 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
       chrome?.readerActions?.immersive != true &&
       _sidebarReveal.value == 0;
 
+  /// The native traffic lights are always visible in the top tab bar form. In
+  /// the side tab bar form they follow whichever sidebar surface is on screen:
+  /// the sidebar header owns them while the sidebar is expanded or previewed
+  /// (AppKit moves them into the panel for that), and they hide while the
+  /// folded capsule or immersive reading stands in (`design-spec.md` §4,
+  /// §7.1).
   bool get _trafficLightsVisible =>
       chrome?.sideTabBar != true || _sidebarSurfaceVisible;
 
@@ -546,7 +553,10 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
 
   /// The floating sidebar surface shared by the pinned sidebar, the compact
   /// overlay and the hover preview (`design-spec.md` §1, §4, §7.1): an inset
-  /// rounded card instead of a full-height edge panel.
+  /// rounded card instead of a full-height edge panel. Every tab bar form
+  /// keeps the same [AppSpacing.sm] inset on all four sides, and the macOS
+  /// side tab bar's native traffic lights are placed by AppKit 12px inside
+  /// that inset so they sit in the header row's leading end.
   Widget _sidebarPanel(
     BuildContext context, {
     required bool floating,
@@ -602,9 +612,10 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
     // `_previewVisible` already follows those forms, the extra conditions are a
     // guard (`2.7`).
     final showPreview = _showPreview && reveal == 0;
-    // The floating nav capsule overlaps the content's top-left corner, so the
-    // content yields that band while it is up and takes it back when the
-    // sidebar header owns the controls again (`design-spec.md` §4, §7.1).
+    // The floating nav capsule overlays the content's top-left corner and
+    // shares its row with the page header: the content keeps its full height
+    // and the header itself yields the capsule's width
+    // (`design-spec.md` §4, §7.1).
     final showFloatingNav = _showFloatingNav;
     return Stack(
       children: [
@@ -622,6 +633,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
                   child: Material(
                     color: scheme.shellSurface,
                     child: Container(
+                      key: const ValueKey('workspace-toolbar'),
                       constraints: BoxConstraints(
                         minHeight: AppSizes.workspaceToolbarHeight * scale,
                       ),
@@ -678,8 +690,6 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
                               child: DesktopSearchBox(),
                             ),
                           ),
-                          if (chrome?.favoritesActive == true)
-                            const DesktopLayoutControls(),
                         ],
                       ),
                     ),
@@ -687,15 +697,10 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
                 ),
                 Expanded(
                   // `widget.child` stays the same instance, so the page
-                  // subtree is never rebuilt by the inset or the reveal.
-                  child: AnimatedPadding(
-                    duration: _reduceMotion ? Duration.zero : AppMotion.normal,
-                    curve: Curves.easeOutCubic,
-                    padding: EdgeInsets.only(
-                      top: showFloatingNav
-                          ? DesktopFloatingNavCluster.contentInset
-                          : 0,
-                    ),
+                  // subtree is never rebuilt by the reveal; only headers that
+                  // read the capsule signal rebuild when it flips.
+                  child: FloatingNavScope(
+                    visible: showFloatingNav,
                     child: widget.child,
                   ),
                 ),
@@ -779,10 +784,10 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
             ),
           ),
         // Folded side tab bar: the sidebar switch and history controls stay
-        // reachable in the content's top-left corner, inset from the edge and
-        // from the reserved content band (`design-spec.md` §4, §7.1). The
-        // capsule does not follow the reveal offset — while it is up the
-        // reveal is 0 and the content starts at the leading edge.
+        // reachable in the content's top-left corner, inset from the edge
+        // (`design-spec.md` §4, §7.1). The capsule does not follow the reveal
+        // offset — while it is up the reveal is 0 and the content starts at
+        // the leading edge.
         if (showFloatingNav)
           const Positioned(
             left: AppSpacing.sm,

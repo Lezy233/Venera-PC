@@ -86,6 +86,7 @@ void main() {
         appdata.settings['language'] = 'en-US';
         appdata.settings['blockedWords'] = <String>[];
         appdata.settings['favoritesFilterPanelOpen'] = false;
+        appdata.settings['workspaceTabBarPosition'] = 'top';
         appdata.settings['favoritesDisplayMode'] = 'gallery';
         appdata.settings['initialPage'] = '1';
         appdata.implicitData['favoriteFolder'] = {

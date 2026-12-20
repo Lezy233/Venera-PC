@@ -12,7 +12,6 @@ import 'package:venera_next/components/scroll.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/features/comic_widgets/comic_widgets.dart';
-import 'package:venera_next/features/favorites/author_shelf_model.dart';
 import 'package:venera_next/features/favorites/favorite_order.dart';
 import 'package:venera_next/features/favorites/favorites.dart';
 import 'package:venera_next/features/favorites/favorites_scope.dart';
@@ -41,13 +40,49 @@ class _Source extends ComicSourceFixture {
   };
 }
 
+typedef _Layout = ({
+  String name,
+  double width,
+  String language,
+  Brightness brightness,
+  double textScale,
+  bool reduceMotion,
+});
+
+const _layouts = <_Layout>[
+  (
+    name: 'compact',
+    width: 600,
+    language: 'zh-TW',
+    brightness: Brightness.dark,
+    textScale: 1.5,
+    reduceMotion: true,
+  ),
+  (
+    name: 'medium',
+    width: 1000,
+    language: 'zh-CN',
+    brightness: Brightness.light,
+    textScale: 1.5,
+    reduceMotion: true,
+  ),
+  (
+    name: 'wide',
+    width: 1400,
+    language: 'en-US',
+    brightness: Brightness.light,
+    textScale: 1,
+    reduceMotion: false,
+  ),
+];
+
 void main() {
   App.dataPath = App.cachePath = Directory.systemTemp.path;
-  for (final mode in AuthorShelfState.values) {
+  for (final layout in _layouts) {
     testWidgets(
-      'production author handle ${mode.name} drops distinct sources once without reordering',
+      'author groups ${layout.name} keep the card drag to workspace tabs',
       (tester) async {
-        final root = Directory.systemTemp.createTempSync('ux1-author-handle-');
+        final root = Directory.systemTemp.createTempSync('author-view-tabs-');
         final oldPath = App.dataPath, oldCache = App.cachePath;
         final oldSettings = Map<String, dynamic>.from(
           appdata.toJson()['settings'] as Map,
@@ -58,15 +93,12 @@ void main() {
         appdata.implicitData = {
           'favoriteFolder': {'name': 'Handle', 'isNetwork': false},
         };
-        appdata.settings['language'] = mode == AuthorShelfState.collapsed
-            ? 'zh-TW'
-            : mode == AuthorShelfState.normal
-            ? 'zh-CN'
-            : 'en-US';
-        appdata.settings['reduceMotion'] = mode == AuthorShelfState.collapsed;
+        appdata.settings['language'] = layout.language;
+        appdata.settings['reduceMotion'] = layout.reduceMotion;
         appdata.settings['blockedWords'] = <String>[];
         appdata.settings['onClickFavorite'] = 'viewDetail';
         appdata.settings['favoritesFilterPanelOpen'] = false;
+        appdata.settings['workspaceTabBarPosition'] = 'top';
         appdata.settings['favoritesDisplayMode'] = 'gallery';
         appdata.settings['workspaceStartup'] = 'restore';
         final favorites = LocalFavoritesManager.independent();
@@ -91,16 +123,7 @@ void main() {
           (_) async => false,
         );
         tester.view.devicePixelRatio = 1;
-        final compact = mode == AuthorShelfState.collapsed;
-        final medium = mode == AuthorShelfState.normal;
-        tester.view.physicalSize = Size(
-          compact
-              ? 600
-              : medium
-              ? 1000
-              : 1400,
-          900,
-        );
+        tester.view.physicalSize = Size(layout.width, 900);
         addTearDown(() async {
           await tester.pumpWidget(const SizedBox());
           await settleSidebarWork(tester, () async {
@@ -144,7 +167,7 @@ void main() {
                 coverPath: '',
                 author: '',
                 type: ComicType.fromKey(source.key),
-                tags: ['author:Alpha', 'author:Beta'],
+                tags: const ['author:Alpha', 'author:Beta'],
               ),
             );
           }
@@ -157,19 +180,8 @@ void main() {
                 coverPath: '',
                 author: author,
                 type: ComicType.fromKey(sources.first.key),
-                tags: [],
+                tags: const [],
               ),
-            );
-            await favorites.setShelfState(
-              folder: 'Handle',
-              author: author,
-              state: mode,
-              token: favorites.orderScopeToken(
-                const FavoriteOrderScope.folder('Handle'),
-              )!,
-              generation: favorites.connectionGeneration,
-              dataPath: root.path,
-              isCurrent: () => true,
             );
           }
           await favorites.setOrderScopeMode(
@@ -185,13 +197,11 @@ void main() {
               manager: history,
               child: MaterialApp(
                 navigatorKey: appNavigation.rootNavigatorKey,
-                theme: ThemeData(
-                  brightness: compact ? Brightness.dark : Brightness.light,
-                ),
+                theme: ThemeData(brightness: layout.brightness),
                 builder: (context, child) => MediaQuery(
                   data: MediaQuery.of(context).copyWith(
-                    textScaler: TextScaler.linear(compact || medium ? 1.5 : 1),
-                    disableAnimations: medium,
+                    textScaler: TextScaler.linear(layout.textScale),
+                    disableAnimations: layout.reduceMotion,
                   ),
                   child: DesktopChromeScope(
                     controller: chrome,
@@ -228,9 +238,7 @@ void main() {
         expect(tester.takeException(), isNull);
         Finder group(String author) => find.byKey(
           ValueKey<(String, String, String?)>((
-            mode == AuthorShelfState.collapsed
-                ? 'author-shelf-scroll'
-                : 'author-shelf-grid',
+            'author-shelf-grid',
             'Handle',
             author,
           )),
@@ -249,7 +257,6 @@ void main() {
         );
         final active = host.record.activeId;
         final page = tester.state(find.byType(LocalFavoritesPage));
-        final order = Map.of(favorites.authorShelfOrders('Handle'));
         final membership = favorites
             .getFolderComics('Handle')
             .map((c) => (c.id, c.sourceKey))
@@ -260,35 +267,50 @@ void main() {
               matching: find.byType(Scrollable),
             )
             .first;
-        final arrow = find.byKey(
-          const ValueKey<(String, String, String?)>((
-            'author-shelf-arrow',
-            'Handle',
-            'Beta',
-          )),
+
+        // The removed header affordances are really absent.
+        expect(
+          find.byKey(
+            const ValueKey<(String, String, String?)>((
+              'author-selection-handle',
+              'Handle',
+              'Beta',
+            )),
+          ),
+          findsNothing,
         );
-        final handle = find.byKey(
-          const ValueKey<(String, String, String?)>((
-            'author-selection-handle',
-            'Handle',
-            'Beta',
-          )),
+        expect(
+          find.byKey(
+            const ValueKey<(String, String, String?)>((
+              'author-shelf-arrow',
+              'Handle',
+              'Beta',
+            )),
+          ),
+          findsNothing,
         );
-        await tester.scrollUntilVisible(arrow, 250, scrollable: businessScroll);
-        await settle();
-        Offset handleOrigin() =>
-            tester.getRect(arrow).centerLeft - const Offset(22, 0);
-        Future<void> dragHandle({bool cancel = false}) async {
+        expect(find.byTooltip('Drag selected comics to tabs'), findsNothing);
+
+        Future<void> dragCardToTabs(Finder source) async {
+          await tester.scrollUntilVisible(
+            source,
+            -250,
+            scrollable: businessScroll,
+          );
+          await settle();
+          final controller = tester
+              .widget<SmoothCustomScrollView>(
+                find.byType(SmoothCustomScrollView).first,
+              )
+              .controller!;
+          final offset = controller.offset;
           final gesture = await tester.startGesture(
-            handleOrigin(),
+            tester.getCenter(source),
             kind: PointerDeviceKind.mouse,
           );
+          await tester.pump();
           await gesture.moveBy(const Offset(0, -30));
           await tester.pump();
-          if (cancel) {
-            await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-            await tester.pump();
-          }
           await gesture.moveTo(
             tester.getCenter(find.byType(WorkspaceTabStrip)),
           );
@@ -296,17 +318,29 @@ void main() {
           await gesture.up();
           await gesture.removePointer();
           await settle();
+          expect(
+            controller.offset,
+            offset,
+            reason: 'a workspace drop must not scroll the favorites page',
+          );
         }
 
-        await dragHandle();
-        expect(
-          host.record.tabs.length,
-          1,
-          reason: 'empty selection cannot begin a workspace drag',
-        );
-        expect(favorites.authorShelfOrders('Handle'), order);
+        List<(Object?, Object?)> comicTabs() => host.record.tabs
+            .where((t) => t.current.kind == WorkspacePageKind.comic)
+            .map(
+              (t) =>
+                  (t.current.arguments['id'], t.current.arguments['sourceKey']),
+            )
+            .toList();
+
+        // A plain card drag opens exactly that card in a background tab.
+        await dragCardToTabs(card('Alpha', sources.first.key));
+        expect(host.record.tabs.length, 2);
+        expect(comicTabs(), [('shared', sources.first.key)]);
+
+        // A multi-selection drops every selected identity, never a reorder.
         await tester.scrollUntilVisible(
-          card('Alpha', sources[0].key),
+          card('Alpha', sources.first.key),
           -250,
           scrollable: businessScroll,
         );
@@ -315,163 +349,46 @@ void main() {
         await settle();
         await toggleComicCheckbox(tester, card('Alpha', sources[1].key));
         await settle();
-        await tester.scrollUntilVisible(arrow, 250, scrollable: businessScroll);
-        await settle();
-        expect(
-          tester.widget<ComicTile>(card('Beta', sources[0].key)).selected,
-          isTrue,
-        );
-        // The independent header handle belongs immediately before the old arrow.
-        // Exercise this real coordinate before asserting the missing affordance.
-        final origin = handleOrigin();
-        expect(tester.getCenter(handle), origin);
-        final scrollController = tester
-            .widget<SmoothCustomScrollView>(
-              find.byType(SmoothCustomScrollView).first,
-            )
-            .controller!;
-        final offset = scrollController.offset;
-        final originalFocus = FocusManager.instance.primaryFocus;
-        await tester.tapAt(origin);
-        await settle();
-        expect(
-          host.record.tabs.length,
-          1,
-          reason: 'handle click must not open or change selection',
-        );
-        for (final author in ['Beta']) {
+        for (final author in ['Alpha', 'Beta']) {
           for (final source in sources) {
             expect(
               tester.widget<ComicTile>(card(author, source.key)).selected,
               isTrue,
-            );
-            expect(
-              tester
-                  .getRect(handle)
-                  .overlaps(
-                    tester.getRect(
-                      find.descendant(
-                        of: card(author, source.key),
-                        matching: find.byType(Checkbox),
-                      ),
-                    ),
-                  ),
-              isFalse,
+              reason: 'the same identity is selected in every group',
             );
           }
         }
-        await dragHandle(cancel: true);
+        final tabsBefore = comicTabs();
+        await dragCardToTabs(card('Beta', sources[1].key));
+        expect(host.record.tabs.length, 4);
         expect(
-          host.record.tabs.length,
-          1,
-          reason: 'Escape cancellation cannot create a background tab',
-        );
-        expect(FocusManager.instance.primaryFocus, same(originalFocus));
-        await dragHandle();
-        expect(
-          host.record.tabs.length,
-          3,
-          reason:
-              'the actual author header selection handle must drop two entities',
-        );
-        // The drop inserts at the drop position, so the original tab is not
-        // necessarily first; assert the two real detail tabs by kind instead.
-        expect(
-          host.record.tabs
-              .where((t) => t.current.kind == WorkspacePageKind.comic)
-              .map(
-                (t) => (
-                  t.current.arguments['id'],
-                  t.current.arguments['sourceKey'],
-                ),
-              ),
+          comicTabs(),
           unorderedEquals([
+            ...tabsBefore,
             ('shared', sources[0].key),
             ('shared', sources[1].key),
           ]),
         );
         expect(host.record.activeId, active);
         expect(tester.state(find.byType(LocalFavoritesPage)), same(page));
-        expect(favorites.authorShelfOrders('Handle'), order);
+
+        // The drag never reorders a group or rewrites the folder.
+        expect(favorites.authorShelfOrders('Handle'), isEmpty);
+        expect(favorites.shelfState('Handle', 'Alpha').name, 'normal');
         expect(
           favorites.getFolderComics('Handle').map((c) => (c.id, c.sourceKey)),
           membership,
         );
         expect(sources.every((s) => s.requests.isEmpty), isTrue);
-        expect(FocusManager.instance.primaryFocus, same(originalFocus));
-        expect(scrollController.offset, offset);
-        // The selected card body still owns its original long-press sorting;
-        // this action only changes Beta, never opens workspace tabs.
-        final reorder = await tester.startGesture(
-          tester.getCenter(
-            find.descendant(
-              of: card('Beta', sources[1].key),
-              matching: find.text('Shared ${sources[1].key}'),
-            ),
-          ),
-          kind: PointerDeviceKind.mouse,
-        );
-        await tester.pump(
-          kLongPressTimeout + const Duration(milliseconds: 100),
-        );
-        await reorder.moveTo(tester.getCenter(card('Beta', sources[0].key)));
-        await tester.pump(const Duration(milliseconds: 100));
-        await reorder.up();
-        await reorder.removePointer();
+
+        // Escape still leaves the multi-selection through the ordinary card.
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await settle();
-        final groups = authorShelves(
-          favorites.getFolderComics('Handle'),
-          orders: favorites.authorShelfOrders('Handle'),
-        );
         expect(
-          groups
-              .singleWhere((g) => g.author == 'Beta')
-              .items
-              .map((c) => (c.id, c.sourceKey)),
-          [
-            ('shared', sources[1].key),
-            ('shared', sources[0].key),
-            ('Beta', sources[0].key),
-          ],
+          tester.widget<ComicTile>(card('Alpha', sources.first.key)).selected,
+          isFalse,
         );
-        expect(
-          groups
-              .singleWhere((g) => g.author == 'Alpha')
-              .items
-              .map((c) => (c.id, c.sourceKey)),
-          [
-            ('shared', sources[0].key),
-            ('shared', sources[1].key),
-            ('Alpha', sources[0].key),
-          ],
-        );
-        expect(host.record.tabs.length, 3);
-        expect(
-          favorites.getFolderComics('Handle').map((c) => (c.id, c.sourceKey)),
-          membership,
-        );
-        // Traverse with actual Tab keys to the accessible handle, then use the
-        // equivalent background-open command without activating any new tab.
-        for (
-          var i = 0;
-          i < 60 &&
-              FocusManager.instance.primaryFocus?.debugLabel !=
-                  'author-selection-handle';
-          i++
-        ) {
-          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-          await tester.pump();
-        }
-        expect(
-          FocusManager.instance.primaryFocus?.debugLabel,
-          'author-selection-handle',
-        );
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-        await settle();
-        expect(host.record.tabs.length, 5);
-        expect(host.record.activeId, active);
+        expect(host.record.tabs.length, 4);
         expect(sources.every((s) => s.requests.isEmpty), isTrue);
         expect(tester.takeException(), isNull);
       },

@@ -71,6 +71,7 @@ void main() {
               'followUpdatesFolder',
               'quickFavorite',
               'language',
+              WorkspacePreferences.tabBarPosition.key,
             ])
               key: appdata.settings[key],
           };
@@ -84,6 +85,8 @@ void main() {
           var manager = _favoritesForView();
           final history = _historyForView();
           appdata.settings['comicDisplayMode'] = 'brief';
+          appdata.settings[WorkspacePreferences.tabBarPosition.key] =
+              WorkspacePreferences.tabBarPositionTop;
           appdata.settings[FavoritePreferences.displayMode.key] =
               columns == null ? 'list' : 'gallery';
           appdata.settings[FavoritePreferences.galleryColumns.key] =

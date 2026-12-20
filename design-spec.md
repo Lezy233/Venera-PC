@@ -1,6 +1,6 @@
 # Venera-PC 设计契约（design-spec）
 
-- 版本：v0.6（2026-12-19：全局圆角改超椭圆（continuous corners）；设置开关统一控件列对齐；方案管理行单行对齐；快捷键设置单行高密度布局）
+- 版本：v0.11（2026-12-20：澄清原生红绿灯保持系统当前原生相对间距（macOS 27 实测 23pt，旧版约 20pt），按屏幕坐标在普通/全屏独立标题栏窗口间复贴同一内容目标位置；撤回 Flutter 自绘红绿灯，恢复 macOS 原生标准窗口按钮并由 AppKit 定位进侧栏头部，保留系统绿钮 Move & Resize / Fill & Arrange / 全屏悬停菜单；页面头部避让按水平重叠计算；默认标签栏位置改侧边）
 - 状态：生效中。本文件是 Venera-PC 全部 UI 的唯一设计契约。
 - 代码 token：`lib/design_system/tokens.dart`、`lib/design_system/breakpoints.dart`
 - 维护规则：任何 UI 相关 change 的 proposal/design MUST 引用本文件对应章节；实现与本文件冲突时 MUST 先更新本文件再实现。代码中确有理由偏离契约的个案 MUST 登记到文末「例外清单」，否则视为违规。
@@ -143,6 +143,9 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | `AppSizes.settingsSelectedIndicatorWidth` | 2 | 已废弃（侧栏选中改圆角块，无左侧色条）；保留常量待清理 |
 | `AppSizes.authIconSize` | 36 | 认证页图标 |
 | `AppSizes.floatingNavHeight` | 36 | 折叠侧栏悬浮导航胶囊高度 |
+| `AppSizes.navControlWidth` | 40 | 侧栏头部/胶囊内导航控件统一命中宽度 |
+| `AppSizes.floatingNavWidth` | 128 | 折叠侧栏悬浮导航胶囊宽度（3×navControlWidth + 2×xs） |
+| `AppSizes.floatingNavLeadingInset` | 136 | 胶囊可见时页面头部左侧避让宽度（floatingNavWidth + sm） |
 
 ## 3. 断点
 
@@ -162,7 +165,9 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 ## 4. 容器策略
 
 - 壳层：桌面 A 工作区采用合并的单行工作区顶栏 + 内容区。窗口控制／菜单、macOS 交通灯、侧栏开关、历史与多标签按草稿组合在同一工作区行，需要出现在工作区顶栏的搜索也归入该行；不得在其上再叠加独立标题栏。移动形态沿用顶栏（48）。桌面 medium/expanded 使用可收起书架侧栏 + 右侧工作区；侧栏是悬浮面板（内嵌 `AppSpacing.sm`、圆角 `AppRadius.lg`、1px `shellBorder`、`contentSurfaceRaised`、可选 `AppShadows.floating`），不参与内容滚动。compact 桌面侧栏手动打开时覆盖内容，Escape 或点击外部关闭；临时覆盖不得改写宽窗口侧栏偏好。
-- 纵向标签侧栏（`side` 标签栏形态）：固定入口行（搜索/主页/收藏/发现/分类）置顶，不设独立「新建标签」行（每次点击固定入口即新建根页面标签）；普通标签行使用内嵌圆角块（左右 `AppSpacing.sm` 留白、`AppRadius.md`），删除贴边直角整行色块与行间直角分割线。折叠或覆盖层关闭时，侧栏开关／后退／前进以悬浮胶囊按钮组留在内容区左上角（`AppSizes.floatingNavHeight` = 36，`AppRadius.pill`、`contentSurfaceHigh`、1px `shellBorder`、`AppShadows.floating`），内容区顶部 MUST 让出等高留白（`floatingNavHeight + 2×AppSpacing.sm` = 52）避免遮挡；侧栏展开或预览可见时按钮回到侧栏头部，不得同时出现两份。
+- 纵向标签侧栏（`side` 标签栏形态）：固定入口行（搜索/主页/收藏/发现/分类）置顶，不设独立「新建标签」行（每次点击固定入口即新建根页面标签）；普通标签行使用内嵌圆角块（左右 `AppSpacing.sm` 留白、`AppRadius.md`），删除贴边直角整行色块与行间直角分割线。
+- 折叠侧栏悬浮导航组（2026-12-19 修订）：侧栏折叠或覆盖层关闭且无预览、非沉浸阅读时，侧栏开关／后退／前进以悬浮胶囊留在内容区左上角（`AppSpacing.sm` 外边距、宽 `floatingNavWidth`=128、高 `floatingNavHeight`=36、`AppRadius.pill`、`contentSurfaceHigh`、1px `shellBorder`、`AppShadows.floating`）。胶囊 MUST 作为 overlay 与页面头部共享同一水平行：MUST NOT 给内容整体加顶部占位行；页面头部（`Appbar`/`SliverAppbar`/阅读器顶栏等）在胶囊可见时 MUST 在 leading 侧让出 `floatingNavLeadingInset`（136），但避让 MUST 按水平重叠计算：页面头部左缘已位于胶囊右缘（136）右侧时（如设置/收藏左栏展开后的右侧内容栏）MUST 为 0，不得留空；头部左缘在胶囊区间内时才让出所需宽度（`floatingNavLeadingInset - 头部左偏移`，下限 0），胶囊消失时为 0；页面右侧动作（如「更多」）与胶囊同一行。页面头部空白带与胶囊内非按钮区域 MUST 可拖动窗口（`DragToMoveArea` 置于内容背景层，按钮/交互控件优先命中）。侧栏展开或预览可见时按钮回到侧栏头部，不得同时出现两份。
+- 侧栏头部导航控件（`DesktopWorkspaceNavControls`）：侧栏开关/后退/前进 MUST 统一命中区 `navControlWidth`×36、图标 18px、同一垂直中心。macOS 侧边标签栏形态下 MUST 使用原生 `NSWindow` 标准窗口按钮（关闭/最小化/缩放）而非 Flutter 自绘圆点，以保留原生扁平三色外观与系统绿钮的 Move & Resize / Fill & Arrange / 全屏等悬停菜单。侧栏悬浮面板四面 `AppSpacing.sm`=8 内嵌；AppKit 侧对标准按钮按一致偏移整体定位，使**关闭按钮中心**位于窗口内容左上 `(26, 26)`（面板内嵌 8 + 圆点距面板上缘/左缘 12 + 半径 6），其余两灯 MUST 保留 AppKit 当前系统原生相对偏移（不人为改写按钮间距；macOS 27 实测原生水平中心间距 23pt，对应中心 26/49/72，旧版系统约 20pt；圆点直径 12）；`DesktopSidebarHeader` 仅保留左侧 slot 宽度 `macTrafficLightsWidth`=68 + `AppSpacing.md`=12，使导航控件从面板内 80 起，不得再画假圆点/假窗口按钮。原生侧栏头部展开/预览时显示并定位，折叠胶囊/沉浸时隐藏；切回顶部标签栏形态还原原生默认位置并正常显示；窗口 resize/update/切屏/最小化还原/进出全屏（含 AppKit 将按钮迁入独立全屏标题栏窗口）后 MUST 复贴同一内容目标位置，且仅在实际偏离时改写 frame（避免鼠标移动触发的 update 反复改 frame/漂移）。
 - 设置页：medium/expanded 使用 280px 分类栏 + 1px 分隔线 + 自适应内容区；左栏分类项为内嵌圆角块（水平 `AppSpacing.sm` 外边距、`AppRadius.md`、`accentContainer` 选中、hover 叠加），禁止整行直角色块、左侧 2px 边条与尾随箭头。compact 使用单栏 push 导航。
 - 菜单/下拉浮层：锚定菜单 MUST 使用与页面可区分的浮起表面——圆角 `AppRadius.lg`、1px `contentBorder`、`contentSurfaceRaised` 底色、`AppShadows.floating` 轻阴影，选项高亮用内嵌圆角块；不得用与页面同色、无边框、整行直角的菜单。设置行内的下拉（`Select`）与「当前方案」选择器共用同一规则。搜索页/搜索结果等页面级搜索栏不得在桌面壳层内再渲染返回按钮（见 §7.1 返回按钮去重）。
 - 列表/详情：漫画列表、详情与阅读通过每标签独立内容栈和临时预览关联；不以并排分屏作为对照方式。不做「卡片套卡片」，分组用留白与 1px 分隔线。
@@ -243,6 +248,16 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 - 阅读器 chrome 跟随应用当前主题，不设深色例外；间距/圆角/动效/断点走 token。单击漫画任意位置切换阅读工具，底部始终只有一条进度组件。
 - 阅读器内搜索目标是章节列表，命令中心提示语为「搜索章节」；不给阅读器加另一套浅色壳层。
 
+### 7.5 Favorites
+
+- 收藏页专属开关归位：左侧文件夹栏开关 MUST 位于收藏页自身头部 leading 侧；右侧「视图与筛选」栏开关 MUST 位于收藏页头部 actions 侧。壳层顶栏/折叠悬浮胶囊/全局布局控件 MUST NOT 再渲染仅收藏页使用的侧栏开关。
+- 左侧文件夹栏：宽屏（顶部或侧边标签栏形态）MUST 为页面内常驻可折叠、可调宽面板（状态跨重启按偏好持久）；点击文件夹只切换当前目录 MUST NOT 自动折叠侧栏。仅窄窗/compact 使用覆盖式选择器/抽屉，选中后可关闭。
+- 右侧栏范围：统一承载「显示（封面列表模式/列数）、排序、筛选（阅读状态/创作者/标签）」；收藏页头部 MUST 只保留单一「视图与筛选」开关（有激活筛选/非默认排序时带选中态指示）与「更多」页面动作；不再单独放置显示模式按钮或筛选弹窗入口。
+- 排序持久化：每个文件夹（含本地/网络/系列适用范围）的排序方式 MUST 持久保存，切换到其他文件夹再切回、重开页面或重启后保持所选方式；默认「手动」。
+- 按作者分栏（`authorManual`）简化：MUST 为纵向分组——作者头（作者名 + 该组数量；多平台别名统一收在作者管理/筛选提示中）+ 下方常规卡片网格；MUST NOT 使用横向卷轴滚动、三态「折叠/正常/展开」或栏内拖动重排。卡片拖动不用于栏内排序，保留打开/选择/拖至标签栏新建等语义，横向触控板手势继续用于前进/后退。
+- 跨收藏夹作者视图：在「全部」收藏文件夹中，创作者筛选 MUST 可用；选中作者后结果 MUST 按收藏夹分组呈现（每组显示收藏夹名与数量，可进入对应文件夹并保留该作者筛选）。作者匹配继续使用规范名与别名，不改变既有收藏数据。
+- 收藏页控件继续遵循 design-spec token、超椭圆圆角与 `.tl` 文案。
+
 ## 8. 例外清单
 
 登记格式：编号 | 位置 | 偏离内容 | 原因 | 登记日期。
@@ -263,3 +278,5 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | E-13 | `lib/features/favorites/comic_reorder_page.dart`（`flutter_reorderable_grid_view` 的 `dragChildBoxDecoration`） | 拖动代理仍可用 `BoxDecoration` 圆弧圆角 | 第三方包该参数类型锁定为 `BoxDecoration?`，无法传 `ShapeDecoration`；仅拖拽代理出现，其余卡片已超椭圆 | 2026-12-19 |
 | E-14 | `lib/features/reader/brightness.dart`（compact 分支）、`lib/components/*`/`lib/features/**` 的 `InputDecoration` 边框 | 阅读器亮度 compact 面板仍用 `SwitchListTile`；文本输入框 `OutlineInputBorder` 保留圆弧；单边/无圆角 `BoxDecoration` 分割线保留 | compact 面板不在设置控件列语义内；Flutter `InputBorder` 无超椭圆变体；单边线无圆角不产生圆弧 | 2026-12-19 |
 | E-15 | `lib/features/settings/keyboard_shortcuts.dart` | 快捷键行高约 56px（40 紧凑按钮 + 16 上下内边距）；多键位（3+）或极窄时键位胶囊换行 | 保持图标按钮可点尺寸与多键位可读性的折中；单键位即单行 | 2026-12-19 |
+| E-16 | `lib/features/favorites/author_shelf_model.dart` / `favorites_repository.dart` | 旧作者栏三态与每作者顺序相关表/API 保留未删，但 UI 不再读写 | 数据兼容与避免删表迁移；新建作者视图仅用 `authorShelves()` 分组，旧表作为历史只读字段保留 | 2026-12-19 |
+| E-17 | `lib/components/floating_nav_scope.dart` `FloatingNavLeadingYield` | 窄容器（如约 292 宽收藏文件夹栏）头部按可用宽度收敛避让量，小于 `floatingNavLeadingInset`(136) | 避免窄面板头部溢出；宽页头仍让满 136 | 2026-12-20 |

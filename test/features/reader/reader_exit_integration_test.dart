@@ -14,6 +14,9 @@ import 'package:image/image.dart' as img;
 import 'package:photo_view/photo_view.dart';
 import 'package:venera_next/components/message.dart';
 import 'package:venera_next/components/select.dart';
+import 'package:venera_next/components/desktop_chrome.dart';
+import 'package:venera_next/components/desktop_top_bar.dart';
+import 'package:venera_next/components/floating_nav_scope.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/components/window_selection_task.dart';
@@ -4737,6 +4740,110 @@ void main() {
   );
 
   testWidgets(
+    'shell back runs the reader exit guard once and saves the reading '
+    'position before leaving the route',
+    (tester) async {
+      final fixture = await _ReaderFixture.create(tester);
+      final chrome = DesktopChromeController();
+      try {
+        chrome.bindGlobalActions(
+          openSettings: () {},
+          openSearch: () {},
+          navigate: (_) {},
+          back: () => unawaited(
+            appNavigation.rootNavigatorKey.currentState!.maybePop(),
+          ),
+        );
+        chrome.setNavigationAvailability(canGoBack: true, canForward: false);
+        await fixture.mount(
+          tester,
+          pushed: true,
+          withWindow: false,
+          shell: (child) => DesktopChromeScope(
+            controller: chrome,
+            providesPageBack: true,
+            child: FloatingNavScope(
+              visible: true,
+              child: Stack(
+                children: [
+                  Positioned.fill(child: child),
+                  const Positioned(
+                    left: AppSpacing.sm,
+                    top: AppSpacing.sm,
+                    child: DesktopFloatingNavCluster(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        final reader = fixture.readerKey.currentState!;
+        tester
+            .state<ReaderScaffoldState>(find.byType(ReaderScaffold))
+            .openOrClose();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        // The folded capsule is the page's only back control; the reader tool
+        // row yields its width and draws no back button of its own.
+        final topBar = find.byType(ReaderTopBar);
+        expect(topBar, findsOneWidget);
+        expect(
+          find.descendant(of: topBar, matching: find.byType(BackButton)),
+          findsNothing,
+        );
+        expect(find.byTooltip('Back'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(DesktopFloatingNavCluster.backKey),
+            matching: find.byTooltip('Back'),
+          ),
+          findsOneWidget,
+        );
+
+        reader.setPage(2);
+        final saving = Completer<void>();
+        fixture.history.onProgress = (_) => saving.future;
+        final writes = fixture.history.progress.length;
+
+        // The capsule back goes through Navigator.maybePop like the shell's
+        // own back, so the exit guard must intercept it exactly as it does the
+        // reader's own back button and hold the route until the save lands.
+        await tester.tap(find.byKey(DesktopFloatingNavCluster.backKey));
+        await tester.pump();
+        expect(find.text('Saving...'), findsOneWidget);
+        expect(fixture.readerKey.currentState, same(reader));
+        expect(appNavigation.rootNavigatorKey.currentState!.canPop(), isTrue);
+
+        // A second shell back while saving joins the same attempt instead of
+        // starting another save or popping twice.
+        await tester.tap(find.byKey(DesktopFloatingNavCluster.backKey));
+        await tester.pump();
+        expect(find.text('Saving...'), findsOneWidget);
+        expect(fixture.readerKey.currentState, same(reader));
+        expect(appNavigation.rootNavigatorKey.currentState!.canPop(), isTrue);
+
+        saving.complete();
+        await tester.pumpAndSettle();
+        expect(fixture.readerKey.currentState, isNull);
+        expect(find.text('Library home'), findsOneWidget);
+        expect(appNavigation.rootNavigatorKey.currentState!.canPop(), isFalse);
+        expect(fixture.history.progress.length, writes + 1);
+        expect(fixture.history.progress.last.page, 2);
+        expect(fixture.history.progress.last.ep, 1);
+        // The session drains once for the exit preparation and once on route
+        // removal; the duplicate save attempt never happened.
+        expect(fixture.notifications, greaterThan(0));
+        expect(fixture.exits, 0);
+        expect(tester.takeException(), isNull);
+      } finally {
+        chrome.dispose();
+        await fixture.dispose(tester);
+      }
+    },
+  );
+
+  testWidgets(
     'reader toolbar retains a failed save, then saves newer progress before pop',
     (tester) async {
       final fixture = await _ReaderFixture.create(tester);
@@ -5338,23 +5445,28 @@ class _ReaderFixture {
     int? initialChapter,
     int? initialPage,
     int? initialChapterGroup,
+    Widget Function(Widget child)? shell,
   }) async {
     var registered = false;
-    Widget reader() => Scaffold(
-      body: _TestReader(
-        key: readerKey,
-        onClosed: () => notifications++,
-        volumeConnect: volumeConnect,
-        windowCoordinator: windowCoordinator,
-        chapters: chapters,
-        comicId: comicId,
-        comicType: comicType,
-        savedHistory: savedHistory,
-        initialChapter: initialChapter,
-        initialPage: initialPage,
-        initialChapterGroup: initialChapterGroup,
-      ),
-    );
+    Widget reader() {
+      final page = Scaffold(
+        body: _TestReader(
+          key: readerKey,
+          onClosed: () => notifications++,
+          volumeConnect: volumeConnect,
+          windowCoordinator: windowCoordinator,
+          chapters: chapters,
+          comicId: comicId,
+          comicType: comicType,
+          savedHistory: savedHistory,
+          initialChapter: initialChapter,
+          initialPage: initialPage,
+          initialChapterGroup: initialChapterGroup,
+        ),
+      );
+      return shell == null ? page : shell(page);
+    }
+
     if (volumeConnect != null) {
       appdata.settings['enableTurnPageByVolumeKey'] = true;
       appdata.settings['enablePageAnimation'] = false;

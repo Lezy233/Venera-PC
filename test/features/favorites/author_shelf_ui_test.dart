@@ -1,23 +1,23 @@
 import 'dart:io';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/features/comic_widgets/comic_widgets.dart';
+import 'package:venera_next/features/favorites/author_shelf.dart';
 import 'package:venera_next/features/favorites/favorite_models.dart';
+import 'package:venera_next/features/favorites/favorite_order.dart';
 import 'package:venera_next/features/favorites/favorites_manager.dart';
 import 'package:venera_next/features/favorites/favorites_scope.dart';
 import 'package:venera_next/features/favorites/local_favorites_page.dart';
-import 'package:venera_next/features/favorites/author_shelf_model.dart';
-import 'package:venera_next/features/favorites/creator_platform_names.dart';
-import 'package:venera_next/features/search/search_result_page.dart';
 import 'package:venera_next/features/history/history.dart';
 import 'package:venera_next/features/history/history_scope.dart';
+import 'package:venera_next/features/comic_details/comic_details.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/app_data_operations.dart';
 import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/foundation/comic_type.dart';
+import 'package:venera_next/foundation/app_page_route.dart';
 import 'package:venera_next/routing/app_navigation.dart';
 import '../../support/creator_search_source.dart';
 import '../../support/comic_card_actions.dart';
@@ -35,27 +35,12 @@ class _Routes extends NavigatorObserver {
       pushes.add(route);
 }
 
-class _MutableSource extends CreatorSearchSource {
-  _MutableSource(super.key);
-  String defaultOption = 'normal';
-  @override
-  SearchPageData get searchPageData {
-    final data = super.searchPageData;
-    final option = data.searchOptions!.single;
-    return SearchPageData(
-      [SearchOptions(option.options, option.label, option.type, defaultOption)],
-      data.loadPage,
-      data.loadNext,
-    );
-  }
-}
-
 void main() {
   App.dataPath = App.cachePath = Directory.systemTemp.path;
-  testWidgets('production folder offers multi-author shelves with separate state controls', (
+  testWidgets('authorManual renders vertical author groups on the page', (
     tester,
   ) async {
-    final root = Directory.systemTemp.createTempSync('f10-v2-ui-');
+    final root = Directory.systemTemp.createTempSync('author-view-page-');
     final oldPath = App.dataPath;
     final oldCache = App.cachePath;
     final oldImplicit = appdata.implicitData;
@@ -69,9 +54,10 @@ void main() {
     appdata.settings['autoAddLanguageFilter'] = 'none';
     appdata.settings['blockedWords'] = <String>[];
     appdata.settings['favoritesFilterPanelOpen'] = true;
+    appdata.settings['favoritesDensity'] = 'comfortable';
     tester.view.physicalSize = const Size(1280, 1000);
     tester.view.devicePixelRatio = 1;
-    final sources = [_MutableSource('a'), _MutableSource('b')];
+    final sources = [CreatorSearchSource('a'), CreatorSearchSource('b')];
     configureComicSourceRegistry(
       all: () => sources,
       find: (key) => sources.where((e) => e.key == key).firstOrNull,
@@ -90,8 +76,23 @@ void main() {
           coverPath: '',
           author: 'Uploader',
           type: ComicType(0),
-          tags: ['author:Alpha', 'author:Beta'],
+          tags: const ['author:Alpha', 'author:Beta'],
         ),
+      );
+      await manager.addComic(
+        'Shelf',
+        FavoriteItem(
+          id: 'unknown',
+          name: 'Unknown work',
+          coverPath: '',
+          author: '',
+          type: ComicType(0),
+          tags: const [],
+        ),
+      );
+      await manager.setOrderScopeMode(
+        const FavoriteOrderScope.folder('Shelf'),
+        'authorManual',
       );
     });
     final routes = _Routes();
@@ -137,41 +138,6 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
-    final initialRoutes = routes.pushes.length;
-    debugPrint(
-      'F10 v2 entry Manual at ${tester.getCenter(find.text('Manual').first)} tiles=${find.byType(ComicTile).evaluate().length} actualRoutes=$initialRoutes requests=${sources.map((e) => e.requests.length).toList()}',
-    );
-    await tester.tap(find.text('Manual').first);
-    await tester.pumpAndSettle();
-    final shelfChoice = find.text('Author shelves');
-    // The v1 label is accepted only to reach its actual production behavior
-    // during the initial red run; v2 must expose the new label below.
-    final choice = shelfChoice.evaluate().isNotEmpty
-        ? shelfChoice.last
-        : find.text('Author → manual order').last;
-    debugPrint('F10 v2 choice at ${tester.getCenter(choice)}');
-    await tester.tap(choice);
-    await tester.pumpAndSettle();
-    await settleSidebarWork(
-      tester,
-      () => AppDataOperations.instance.run(() {}),
-    );
-    await tester.pumpAndSettle();
-    debugPrint(
-      'F10 v2 selected tiles=${find.byType(ComicTile).evaluate().length} actualRoutes=${routes.pushes.length} requests=${sources.map((e) => e.requests.length).toList()}',
-    );
-    expect(routes.pushes.whereType<PopupRoute>().length, 1);
-    expect(routes.pushes.length, initialRoutes + 1); // Only the real sort menu.
-    expect(sources.every((source) => source.requests.isEmpty), isTrue);
-    expect(
-      find.byType(ComicTile),
-      findsNWidgets(2),
-      reason: 'Shared work belongs to both Alpha and Beta shelves',
-    );
-    expect(find.byTooltip('Collapse author shelf'), findsNWidgets(2));
-    expect(find.text('Author shelves'), findsOneWidget);
-
     Future<void> settle() async {
       await tester.pumpAndSettle();
       await settleSidebarWork(
@@ -181,20 +147,60 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Finder arrow(String author) => find.byKey(
+    await settle();
+    Finder header(String? author) => find.byKey(
       ValueKey<(String, String, String?)>((
-        'author-shelf-arrow',
+        'author-shelf-header',
         'Shelf',
         author,
       )),
     );
-    Finder name(String author) => find.byKey(
-      ValueKey<(String, String, String?)>((
-        'author-shelf-name',
-        'Shelf',
-        author,
-      )),
+    // One header per group, the unknown author last.
+    expect(header('Alpha'), findsOneWidget);
+    expect(header('Beta'), findsOneWidget);
+    expect(header(null), findsOneWidget);
+    expect(
+      tester.getRect(header(null)).top,
+      greaterThan(tester.getRect(header('Beta')).top),
     );
+    expect(find.byType(AuthorGroupHeader), findsNWidgets(3));
+    // A shared work belongs to both of its author groups, once each.
+    expect(find.byType(ComicTile), findsNWidgets(3));
+    expect(find.text('Shared work'), findsNWidgets(2));
+    expect(find.text('Unnamed author'), findsOneWidget);
+
+    // The removed interactions are really gone.
+    expect(find.byTooltip('Collapse author shelf'), findsNothing);
+    expect(find.byTooltip('Show author grid'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(FavoriteFolderComics),
+        matching: find.byType(Scrollable),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(FavoriteFolderComics),
+        matching: find.byType(SingleChildScrollView),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(FavoriteFolderComics),
+        matching: find.byType(AnimatedSize),
+      ),
+      findsNothing,
+    );
+    expect(find.byTooltip('Reorder within author'), findsNothing);
+    expect(find.byTooltip('Drag selected comics to tabs'), findsNothing);
+    // Platform names stay in the creator filter, never in an author header.
+    expect(find.text('Creator platform names'), findsNothing);
+    expect(sources.every((source) => source.requests.isEmpty), isTrue);
+
+    // Multi-select through the ordinary card menu, then the checkbox of the
+    // same identity in the other group.
     await tester.tapAt(
       tester.getCenter(find.text('Shared work').first),
       buttons: kSecondaryMouseButton,
@@ -203,8 +209,6 @@ void main() {
     await tester.tap(find.text('Select').last);
     await settle();
     expect(find.text('Selected 1 comics'), findsOneWidget);
-    // The independent checkbox in the second shelf toggles the same business
-    // identity. Its body retains the normal open behavior under UX1 D4.
     await toggleComicCheckbox(
       tester,
       find.ancestor(
@@ -214,250 +218,29 @@ void main() {
     );
     await settle();
     expect(find.text('Selected 1 comics'), findsNothing);
-    expect(routes.pushes.where((route) => route is! PopupRoute).length, 1);
-    await tester.tap(arrow('Alpha'));
-    await settle();
-    expect(manager.shelfState('Shelf', 'Alpha'), AuthorShelfState.collapsed);
-    await tester.tap(name('Alpha'));
-    await settle();
-    expect(manager.shelfState('Shelf', 'Alpha'), AuthorShelfState.collapsed);
-    await tester.tap(arrow('Alpha'));
-    await settle();
-    expect(manager.shelfState('Shelf', 'Alpha'), AuthorShelfState.normal);
+    expect(routes.pushes.where((route) => route is! PopupRoute), hasLength(1));
 
-    // Expand through the actual author button. The shared F7 view loads local
-    // rows only, and navigation is observed on the real main navigator.
-    appdata.implicitData[creatorPlatformNamesKey] = {
-      'entries': [
-        {'anchor': 'Alpha', 'sourceKey': 'a', 'name': 'Bound name'},
-        {'anchor': 'Alpha', 'sourceKey': 'a', 'name': 'Second name'},
-        {'anchor': 'Alpha', 'sourceKey': 'b', 'name': 'Bound name'},
-        {'anchor': 'Alpha', 'sourceKey': 'missing', 'name': 'Offline name'},
-      ],
-    };
-    await tester.tap(name('Alpha'));
+    // A plain click still opens the configured destination.
+    appdata.settings['onClickFavorite'] = 'viewDetail';
     await settle();
-    expect(manager.shelfState('Shelf', 'Alpha'), AuthorShelfState.expanded);
-    expect(find.text('Bound name'), findsNWidgets(2));
-    expect(find.text('Second name'), findsOneWidget);
-    // The comic's observed local source and the explicit missing source both
-    // remain visible; neither supports ordinary source search.
-    expect(find.text('Source unavailable'), findsNWidgets(2));
+    await tester.tap(find.text('Shared work').first);
+    expect(routes.pushes.where((route) => route is! PopupRoute), hasLength(2));
+    final route = routes.pushes.last as AppPageRoute;
     expect(
-      tester
-          .widget<TextButton>(find.widgetWithText(TextButton, 'Offline name'))
-          .onPressed,
-      isNull,
+      route.builder(tester.element(find.text('Shared work').first)),
+      isA<ComicPage>(),
     );
-    expect(sources.every((source) => source.requests.isEmpty), isTrue);
-    final memory = appdata.settings['searchSelection'];
-    sources.first.defaultOption = 'other'; // Change after the panel was built.
-    await Scrollable.ensureVisible(
-      tester.element(find.text('Bound name').first),
-      alignment: .2,
-    );
-    await tester.pumpAndSettle();
-    debugPrint(
-      'F10 v2 bound search at ${tester.getCenter(find.text('Bound name').first)}',
-    );
-    await tester.tap(find.text('Bound name').first);
-    await settle();
-    expect(find.byType(SearchResultPage), findsOneWidget);
-    expect(sources.first.requests, hasLength(1));
-    expect(sources.first.requests.single.$1, 'Bound name');
-    expect(sources.first.requests.single.$2, 1);
-    expect(sources.first.requests.single.$3, ['other']);
-    expect(sources.last.requests, isEmpty);
-    expect(routes.pushes.where((route) => route is! PopupRoute).length, 2);
-    expect(appdata.settings['searchSelection'], memory);
     appNavigation.rootNavigatorKey.currentState!.pop();
     await settle();
-    // A source can disappear after the enabled row was rendered. The actual
-    // click must validate again and cannot route or request another source.
-    final removed = sources.removeAt(0);
-    await Scrollable.ensureVisible(
-      tester.element(find.text('Bound name').first),
-      alignment: .2,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Bound name').first);
-    await settle();
-    expect(routes.pushes.where((route) => route is! PopupRoute).length, 2);
-    expect(removed.requests, hasLength(1));
-    expect(sources.single.requests, isEmpty);
-    sources.insert(0, removed);
-    await Scrollable.ensureVisible(
-      tester.element(arrow('Alpha')),
-      alignment: .2,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(arrow('Alpha'));
-    await settle();
-    expect(manager.shelfState('Shelf', 'Alpha'), AuthorShelfState.normal);
 
-    // Give both shelves overflow, then drive actual pointer signals with each
-    // Shift key, checking the parent and neighboring controller independently.
-    await tester.runAsync(() async {
-      for (var i = 0; i < 8; i++) {
-        await manager.addComic(
-          'Shelf',
-          FavoriteItem(
-            id: 'extra$i',
-            name: 'Extra $i',
-            coverPath: '',
-            author: '',
-            type: ComicType(0),
-            tags: ['author:Alpha', 'author:Beta'],
-          ),
-        );
-        await manager.addComic(
-          'Shelf',
-          FavoriteItem(
-            id: 'gamma$i',
-            name: 'Gamma $i',
-            coverPath: '',
-            author: 'Gamma',
-            type: ComicType(0),
-            tags: [],
-          ),
-        );
-      }
-    });
-    await settle();
-    for (final author in ['Alpha', 'Beta']) {
-      await Scrollable.ensureVisible(
-        tester.element(arrow(author)),
-        alignment: .2,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(arrow(author));
-      await settle();
-    }
-    Finder strip(String author) => find.byKey(
-      ValueKey<(String, String, String?)>((
-        'author-shelf-scroll',
-        'Shelf',
-        author,
-      )),
-    );
-    final alpha = tester
-        .widget<SingleChildScrollView>(strip('Alpha'))
-        .controller!;
-    final beta = tester
-        .widget<SingleChildScrollView>(strip('Beta'))
-        .controller!;
-    expect(
-      tester.getSize(strip('Alpha')).height,
-      tester.getSize(strip('Beta')).height,
-    );
-    await Scrollable.ensureVisible(
-      tester.element(strip('Alpha')),
-      alignment: .2,
-    );
-    await tester.pumpAndSettle();
-    final parentState = Scrollable.of(tester.element(strip('Alpha')));
-    ScrollPosition parent() => parentState.position;
-    for (final shift in [
-      LogicalKeyboardKey.shiftLeft,
-      LogicalKeyboardKey.shiftRight,
-    ]) {
-      final oldParent = parent().pixels;
-      final oldNeighbor = beta.offset;
-      final oldAlpha = alpha.offset;
-      await tester.sendKeyDownEvent(shift);
-      await tester.sendEventToBinding(
-        PointerScrollEvent(
-          position: tester.getCenter(strip('Alpha')),
-          scrollDelta: const Offset(0, 100),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(alpha.offset, oldAlpha + 100);
-      expect(beta.offset, oldNeighbor);
-      expect(parent().pixels, oldParent);
-      await tester.sendKeyUpEvent(shift);
-    }
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendEventToBinding(
-      PointerScrollEvent(
-        position: tester.getCenter(strip('Alpha')),
-        scrollDelta: const Offset(0, 1000000),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(alpha.offset, alpha.position.maxScrollExtent);
-    await tester.sendEventToBinding(
-      PointerScrollEvent(
-        position: tester.getCenter(strip('Alpha')),
-        scrollDelta: const Offset(0, -1000000),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(alpha.offset, alpha.position.minScrollExtent);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-    final beforeNativeParent = parent().pixels;
-    final beforeNativePosition = parent();
-    await tester.sendEventToBinding(
-      PointerScrollEvent(
-        position: tester.getCenter(strip('Alpha')),
-        scrollDelta: const Offset(100, 0),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(alpha.offset, 100);
-    expect(parent().pixels, beforeNativeParent);
-    debugPrint(
-      'F10 v2 native parent position replaced=${!identical(parent(), beforeNativePosition)} old=${beforeNativePosition.pixels} live=${parent().pixels} axis=${parent().axis}',
-    );
-    final oldAlpha = alpha.offset;
-    final oldParent = parent().pixels;
-    debugPrint(
-      'F10 v2 before ordinary wheel alpha=${alpha.offset} parent=$oldParent max=${parent().maxScrollExtent} position=${tester.getCenter(strip('Alpha'))} shifts=${HardwareKeyboard.instance.isShiftPressed}',
-    );
-    await tester.sendEventToBinding(
-      PointerScrollEvent(
-        position: tester.getCenter(strip('Alpha')),
-        scrollDelta: const Offset(0, 100),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(alpha.offset, oldAlpha);
-    debugPrint(
-      'F10 v2 after ordinary wheel alpha=${alpha.offset} parent=${parent().pixels} max=${parent().maxScrollExtent} stale=${beforeNativePosition.pixels}',
-    );
-    expect(parent().axis, Axis.vertical);
-    expect(parent().pixels, greaterThan(oldParent));
-    await tester.runAsync(
-      () => manager.addComic(
-        'Shelf',
-        FavoriteItem(
-          id: 'unknown',
-          name: 'Unknown work',
-          coverPath: '',
-          author: '',
-          type: ComicType(0),
-          tags: [],
-        ),
-      ),
-    );
-    await settle();
-    parent().jumpTo(parent().maxScrollExtent);
-    await tester.pumpAndSettle();
-    final unknown = find.byKey(
-      const ValueKey<(String, String, String?)>((
-        'author-shelf-name',
-        'Shelf',
-        null,
-      )),
-    );
-    await Scrollable.ensureVisible(tester.element(unknown), alignment: .2);
-    await tester.pumpAndSettle();
-    await tester.tap(unknown);
-    await settle();
-    expect(find.text('No platform names'), findsOneWidget);
-    expect(sources.first.requests, hasLength(1));
-    expect(sources.last.requests, isEmpty);
-    expect(routes.pushes.where((route) => route is! PopupRoute).length, 2);
+    // Nothing in the view writes per-author shelf state or order.
+    expect(manager.authorShelfOrders('Shelf'), isEmpty);
+    expect(manager.shelfState('Shelf', 'Alpha').name, 'normal');
+    expect(manager.getFolderComics('Shelf').map((item) => item.id), [
+      'shared',
+      'unknown',
+    ]);
+    expect(sources.every((source) => source.requests.isEmpty), isTrue);
     expect(tester.takeException(), isNull);
   });
 }

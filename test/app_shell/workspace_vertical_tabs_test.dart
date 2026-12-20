@@ -338,58 +338,99 @@ void main() {
   // ---------------------------------------------------------------------
 
   testWidgets(
-    'default top: a missing stored preference renders the unchanged horizontal shell',
+    'default side: a missing stored preference renders the vertical sidebar shell',
     (tester) async {
       final host = await createHost(tester, storedPosition: null);
       await host.mount(tester);
       final workspace = _workspace(tester);
 
-      // A fresh install ships the top default, and an absent value reads as top.
+      // A fresh install ships the side default, and an absent value reads side.
       expect(
         applicationPreferenceDefaults['workspaceTabBarPosition'],
-        WorkspacePreferences.tabBarPositionTop,
+        WorkspacePreferences.tabBarPositionSide,
       );
-      expect(WorkspacePreferences.tabBarPosition.normalize(null), 'top');
+      expect(WorkspacePreferences.tabBarPosition.normalize(null), 'side');
       expect(
         GlobalPreferenceStore(
           appdata.settings,
         ).read(WorkspacePreferences.tabBarPosition),
-        'top',
+        'side',
       );
 
-      expect(workspace.tabBarPosition, 'top');
-      expect(workspace.hasSideTabBar, isFalse);
-      expect(find.byType(WorkspaceTabStrip), findsOneWidget);
-      expect(find.byType(VerticalTabList), findsNothing);
-      // The pre-change sidebar: Search entry, pane items and the favorites tree.
+      expect(workspace.tabBarPosition, 'side');
+      expect(workspace.hasSideTabBar, isTrue);
+      expect(find.byType(VerticalTabList), findsOneWidget);
+      expect(find.byType(WorkspaceTabStrip), findsNothing);
+      // The recommended side shape: the five fixed entries above the tab list
+      // and no horizontal "New tab" row.
+      for (final kind in _kinds) {
+        expect(_entry(kind), findsOneWidget);
+      }
+      expect(
+        find.descendant(
+          of: find.byType(VerticalTabList),
+          matching: find.text('New tab'),
+        ),
+        findsNothing,
+      );
+      // The horizontal sidebar entries are gone.
       expect(
         find.widgetWithText(TextButton, 'Search').hitTestable(),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('favorites-sidebar-tree')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets('illegal stored value falls back to top without crashing', (
+  testWidgets('a stored top preference keeps the horizontal shell', (
+    tester,
+  ) async {
+    final host = await createHost(
+      tester,
+      storedPosition: WorkspacePreferences.tabBarPositionTop,
+    );
+    await host.mount(tester);
+    final workspace = _workspace(tester);
+
+    // Changing the default must not migrate users who already saved "top".
+    expect(
+      GlobalPreferenceStore(
+        appdata.settings,
+      ).read(WorkspacePreferences.tabBarPosition),
+      'top',
+    );
+    expect(workspace.tabBarPosition, 'top');
+    expect(workspace.hasSideTabBar, isFalse);
+    expect(find.byType(WorkspaceTabStrip), findsOneWidget);
+    expect(find.byType(VerticalTabList), findsNothing);
+    // The horizontal sidebar: Search entry, pane items and the favorites tree.
+    expect(
+      find.widgetWithText(TextButton, 'Search').hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('favorites-sidebar-tree')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('illegal stored value falls back to side without crashing', (
     tester,
   ) async {
     final host = await createHost(tester, storedPosition: 'diagonal');
     await host.mount(tester);
     final workspace = _workspace(tester);
 
-    expect(workspace.tabBarPosition, 'top');
-    expect(find.byType(WorkspaceTabStrip), findsOneWidget);
-    expect(find.byType(VerticalTabList), findsNothing);
+    expect(workspace.tabBarPosition, 'side');
+    expect(find.byType(VerticalTabList), findsOneWidget);
+    expect(find.byType(WorkspaceTabStrip), findsNothing);
 
     // A non-string value is equally invalid and must not break the shell.
     await setPosition(tester, 42);
-    expect(workspace.tabBarPosition, 'top');
-    expect(find.byType(WorkspaceTabStrip), findsOneWidget);
-    expect(find.byType(VerticalTabList), findsNothing);
+    expect(workspace.tabBarPosition, 'side');
+    expect(find.byType(VerticalTabList), findsOneWidget);
+    expect(find.byType(WorkspaceTabStrip), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -1101,19 +1142,24 @@ void main() {
     await setPosition(tester, 'side');
 
     expect(find.byType(VerticalTabList), findsOneWidget);
-    expect(find.byKey(const ValueKey('favorites-sidebar-tree')), findsNothing);
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is FavoritesFolderSidebar && !widget.withAppbar,
-      ),
-      findsNothing,
-    );
+    // The folder bar belongs to the favorites page in both tab-bar positions
+    // (`design-spec.md` §7.5); the workspace sidebar keeps only the tabs.
     expect(
       find.descendant(
         of: find.byType(VerticalTabList),
         matching: find.byType(FavoritesFolderSidebar),
       ),
       findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('favorites-sidebar-tree')),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is FavoritesFolderSidebar && !widget.withAppbar,
+      ),
+      findsOneWidget,
     );
     // The horizontal sidebar entries are replaced by the fixed entries.
     expect(
@@ -1125,7 +1171,7 @@ void main() {
   });
 
   testWidgets(
-    'the favorites tab shows the in-page group selector with remembered state',
+    'the favorites tab keeps the in-page folder bar with remembered state',
     (tester) async {
       // Start without a selected folder: the first selection then mounts the
       // folder page instead of replacing an already mounted one.
@@ -1133,45 +1179,40 @@ void main() {
       await host.mount(tester);
       await setPosition(tester, 'side');
 
+      final tree = find.byWidgetPredicate(
+        (widget) => widget is FavoritesFolderSidebar && !widget.withAppbar,
+      );
       final chooser = find.byWidgetPredicate(
         (widget) => widget is FavoritesFolderSidebar && widget.withAppbar,
       );
-      expect(chooser, findsOneWidget);
+      expect(tree, findsOneWidget);
+      expect(chooser, findsNothing);
       for (final group in ['Local', 'Series', 'Network']) {
         expect(
-          find.descendant(of: chooser, matching: find.text(group)),
+          find.descendant(of: tree, matching: find.text(group)),
           findsOneWidget,
         );
       }
 
       // Collapsing a group is remembered by the shared section state.
-      await tester.tap(
-        find.descendant(of: chooser, matching: find.text('Local')),
-      );
+      await tester.tap(find.descendant(of: tree, matching: find.text('Local')));
       await tester.pump();
       expect(
         tester
-            .widget<FavoritesFolderSidebar>(chooser)
+            .widget<FavoritesFolderSidebar>(tree)
             .sections!
             .expanded(FavoriteSidebarSection.local),
         isFalse,
       );
-      expect(
-        find.descendant(of: chooser, matching: find.text('A')),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: chooser, matching: find.text('B')),
-        findsNothing,
-      );
-      await tester.tap(
-        find.descendant(of: chooser, matching: find.text('Local')),
-      );
+      expect(find.descendant(of: tree, matching: find.text('A')), findsNothing);
+      expect(find.descendant(of: tree, matching: find.text('B')), findsNothing);
+      await tester.tap(find.descendant(of: tree, matching: find.text('Local')));
       await tester.pump();
 
-      // Selecting a folder updates the content and closes the selector.
-      await tester.tap(find.descendant(of: chooser, matching: find.text('B')));
+      // Selecting a folder updates the content and keeps the bar expanded.
+      await tester.tap(find.descendant(of: tree, matching: find.text('B')));
       await settle(tester);
+      expect(tree, findsOneWidget);
       expect(chooser, findsNothing);
       expect(
         tester
@@ -1180,23 +1221,28 @@ void main() {
         'B',
       );
 
-      // The Folders entry reopens it; CloseButton returns to the content.
-      await tester.tap(find.byTooltip('Folders'));
-      await settle(tester);
+      // Narrow windows keep the overlay selector; the page-header switch
+      // closes and reopens it.
+      tester.view.physicalSize = const Size(600, 900);
+      await tester.pumpAndSettle();
       expect(chooser, findsOneWidget);
+      expect(tree, findsNothing);
       await tester.tap(
         find.descendant(of: chooser, matching: find.byType(CloseButton)),
       );
-      await settle(tester);
+      await tester.pumpAndSettle();
       expect(chooser, findsNothing);
+      await tester.tap(
+        find.byKey(const ValueKey('favorites-folder-bar-switch')),
+      );
+      await tester.pumpAndSettle();
+      expect(chooser, findsOneWidget);
 
       // Back on top the persistent tree returns with the same selection.
+      tester.view.physicalSize = const Size(1400, 900);
       await setPosition(tester, 'top');
       expect(chooser, findsNothing);
-      expect(
-        find.byKey(const ValueKey('favorites-sidebar-tree')),
-        findsOneWidget,
-      );
+      expect(tree, findsOneWidget);
       expect(
         tester
             .widget<LocalFavoritesPage>(find.byType(LocalFavoritesPage))

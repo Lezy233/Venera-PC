@@ -131,6 +131,10 @@ class _CategoriesPageState extends State<CategoriesPage>
               text: "Add".tl,
               onPressed: addPage,
             ),
+            // The category page's first row is this strip, so it keeps the
+            // folded floating nav capsule from covering the first tab
+            // (`design-spec.md` §4).
+            avoidFloatingNav: true,
           ).paddingTop(context.padding.top),
           Expanded(
             child: TabBarView(

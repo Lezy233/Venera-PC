@@ -54,6 +54,7 @@ Future<Directory> _prepare(WidgetTester tester) async {
   App.cachePath = root.path;
   appdata.settings['language'] = 'en-US';
   appdata.settings['disableSyncFields'] = '';
+  appdata.settings['workspaceTabBarPosition'] = 'top';
   appdata.implicitData = {
     'local_favorites_read_filter': 'All',
     'unrelated': 42,
@@ -248,7 +249,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.byTooltip('Filter'));
+      await tester.tap(find.byTooltip('View and filter'));
       await tester.pumpAndSettle();
       // The editor also exposes a sort dropdown; target the reading status one
       // explicitly.

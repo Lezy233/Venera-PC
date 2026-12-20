@@ -66,6 +66,7 @@ void main() {
         appdata.settings['favoritesDisplayMode'] = 'gallery';
         appdata.settings['favoritesDensity'] = 'comfortable';
         appdata.settings['favoritesFilterPanelOpen'] = false;
+        appdata.settings['workspaceTabBarPosition'] = 'top';
         appdata.implicitData.clear();
         appdata.settings['initialPage'] = '1';
         appdata.implicitData['favoriteFolder'] = {
@@ -426,6 +427,10 @@ void main() {
         await tester.pumpAndSettle();
         final longTabRect = tester.getRect(longTab);
         final beforeHover = longTabRect;
+        // Park the pointer away from every tab first: the hover only re-fires
+        // an enter when the pointer crosses into this tab's region.
+        await mouse.moveTo(const Offset(4, 4));
+        await tester.pumpAndSettle();
         await mouse.moveTo(
           Offset(longTabRect.left + 16, longTabRect.center.dy),
         );

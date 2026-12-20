@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
@@ -10,59 +12,20 @@ import 'package:venera_next/routing/app_navigation.dart';
 
 import 'bookshelf_preview.dart';
 import 'desktop_chrome.dart';
+import 'desktop_traffic_lights.dart';
+import 'floating_nav_scope.dart';
 
-class DesktopLayoutControls extends StatelessWidget {
-  const DesktopLayoutControls({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final chrome = DesktopChromeScope.maybeOf(context);
-    if (chrome == null) return const SizedBox.shrink();
-    return ListenableBuilder(
-      listenable: chrome,
-      builder: (context, _) {
-        final favorites = chrome.favoritesActive;
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _SidebarToggleButton(
-              tooltip: _sidebarTooltip(
-                favorites: favorites,
-                available: chrome.leftAvailable,
-                toggle: 'Toggle left sidebar',
-              ),
-              enabled: favorites && chrome.leftAvailable,
-              expanded: chrome.leftExpanded,
-              onTap: chrome.toggleLeftSidebar,
-              mirrored: false,
-            ),
-            _SidebarToggleButton(
-              tooltip: _sidebarTooltip(
-                favorites: favorites,
-                available: chrome.rightAvailable,
-                toggle: 'Toggle right sidebar',
-              ),
-              enabled: favorites && chrome.rightAvailable,
-              expanded: chrome.rightExpanded,
-              onTap: chrome.toggleRightSidebar,
-              mirrored: true,
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  String _sidebarTooltip({
-    required bool favorites,
-    required bool available,
-    required String toggle,
-  }) {
-    if (!favorites) return 'Only available on Favorites'.tl;
-    if (!available) return 'No sidebar on this page'.tl;
-    return toggle.tl;
-  }
-}
+/// Geometry every sidebar switch / back / forward control shares: one
+/// [AppSizes.navControlWidth] × [AppSizes.floatingNavHeight] hit target with
+/// an [AppSizes.shellIconSize] icon on its center. The tap-target padding is
+/// dropped so the three controls keep the same vertical center in both the
+/// sidebar header and the folded capsule (`design-spec.md` §4, §7.1).
+final ButtonStyle _navControlStyle = IconButton.styleFrom(
+  padding: EdgeInsets.zero,
+  fixedSize: const Size(AppSizes.navControlWidth, AppSizes.floatingNavHeight),
+  iconSize: AppSizes.shellIconSize,
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+);
 
 class DesktopBookshelfToggle extends StatefulWidget {
   const DesktopBookshelfToggle({super.key});
@@ -140,6 +103,8 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
         child: IconButton(
           focusNode: _focusNode,
           tooltip: 'Toggle bookshelf'.tl,
+          style: _navControlStyle,
+          iconSize: AppSizes.shellIconSize,
           icon: const Icon(
             Icons.view_sidebar_outlined,
             size: AppSizes.shellIconSize,
@@ -151,59 +116,15 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
   }
 }
 
-class _SidebarToggleButton extends StatelessWidget {
-  const _SidebarToggleButton({
-    required this.tooltip,
-    required this.enabled,
-    required this.expanded,
-    required this.onTap,
-    required this.mirrored,
-  });
-
-  final String tooltip;
-  final bool enabled;
-  final bool expanded;
-  final VoidCallback onTap;
-  final bool mirrored;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = !enabled
-        ? scheme.disabledForeground
-        : expanded
-        ? scheme.accent
-        : scheme.shellForegroundMuted;
-    final icon = Image.asset(
-      mirrored
-          ? 'assets/vscode_layout_sidebar_right.png'
-          : 'assets/vscode_layout_sidebar_left.png',
-      width: AppSizes.shellIconSize,
-      height: AppSizes.shellIconSize,
-      color: color,
-      colorBlendMode: BlendMode.srcIn,
-      filterQuality: FilterQuality.high,
-    );
-    return IconButton(
-      tooltip: tooltip,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-      constraints: const BoxConstraints.tightFor(
-        width: AppSizes.shellControlSize,
-        height: AppSizes.shellControlSize,
-      ),
-      iconSize: AppSizes.shellIconSize,
-      onPressed: enabled ? onTap : null,
-      icon: icon,
-    );
-  }
-}
-
 /// Sidebar switch plus history controls, shared by the side tab bar's sidebar
 /// header and the floating nav capsule that stands in for it while the
 /// sidebar surface is folded (`design-spec.md` §4, §7.1).
 ///
-/// Back and forward stay mounted while unavailable so the row keeps a stable
-/// layout instead of letting the remaining buttons shift.
+/// All three controls are [AppSizes.navControlWidth] ×
+/// [AppSizes.floatingNavHeight] (40×36) hit targets with an
+/// [AppSizes.shellIconSize] (18) icon on one vertical center. Back and forward
+/// stay mounted while unavailable so the row keeps a stable layout instead of
+/// letting the remaining buttons shift.
 class DesktopWorkspaceNavControls extends StatelessWidget {
   const DesktopWorkspaceNavControls({
     super.key,
@@ -229,18 +150,24 @@ class DesktopWorkspaceNavControls extends StatelessWidget {
         IconButton(
           key: backKey,
           tooltip: 'Back'.tl,
+          style: _navControlStyle,
+          iconSize: AppSizes.shellIconSize,
           onPressed: chrome.canGoBack ? chrome.goBack : null,
           icon: Icon(
             Icons.arrow_back,
+            size: AppSizes.shellIconSize,
             color: chrome.canGoBack ? null : scheme.disabledForeground,
           ),
         ),
         IconButton(
           key: forwardKey,
           tooltip: 'Go forward'.tl,
+          style: _navControlStyle,
+          iconSize: AppSizes.shellIconSize,
           onPressed: chrome.canForward && forward != null ? forward : null,
           icon: Icon(
             Icons.arrow_forward,
+            size: AppSizes.shellIconSize,
             color: chrome.canForward ? null : scheme.disabledForeground,
           ),
         ),
@@ -254,10 +181,11 @@ class DesktopWorkspaceNavControls extends StatelessWidget {
 /// surface (`design-spec.md` §4, §7.1).
 ///
 /// A `contentSurfaceHigh` pill of exactly [AppSizes.floatingNavHeight] with a
-/// 1px `shellBorder` and [AppShadows.floating]. The surrounding workspace
-/// MUST reserve [contentInset] at the top of the content so the capsule never
-/// covers it, and MUST NOT mount this capsule while the sidebar header is on
-/// screen — the two carry the same controls.
+/// 1px `shellBorder` and [AppShadows.floating]. It is an overlay: the
+/// surrounding workspace MUST NOT reserve a band for it, and page headers
+/// yield [AppSizes.floatingNavLeadingInset] on their leading side instead
+/// (see `FloatingNavScope`). The blank area around the three controls drags
+/// the window; the controls themselves keep priority.
 class DesktopFloatingNavCluster extends StatelessWidget {
   const DesktopFloatingNavCluster({super.key});
 
@@ -265,11 +193,6 @@ class DesktopFloatingNavCluster extends StatelessWidget {
   static const ValueKey<String> toggleKey = ValueKey('floating-nav-toggle');
   static const ValueKey<String> backKey = ValueKey('floating-nav-back');
   static const ValueKey<String> forwardKey = ValueKey('floating-nav-forward');
-
-  /// Top inset the content yields: the capsule plus an `AppSpacing.sm` gap
-  /// above and below it.
-  static const double contentInset =
-      AppSizes.floatingNavHeight + AppSpacing.sm * 2;
 
   @override
   Widget build(BuildContext context) {
@@ -283,14 +206,28 @@ class DesktopFloatingNavCluster extends StatelessWidget {
         shadows: AppShadows.floating(scheme),
       ),
       child: const SizedBox(
+        width: AppSizes.floatingNavWidth,
         height: AppSizes.floatingNavHeight,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-          child: DesktopWorkspaceNavControls(
-            toggleKey: toggleKey,
-            backKey: backKey,
-            forwardKey: forwardKey,
-          ),
+        child: Stack(
+          children: [
+            // Background layer: the capsule's own padding drags the window,
+            // while the controls above are hit-tested first
+            // (`design-spec.md` §4, §7.1).
+            Positioned.fill(
+              child: DragToMoveArea(
+                key: FloatingNavScope.capsuleDragAreaKey,
+                child: SizedBox.expand(),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              child: DesktopWorkspaceNavControls(
+                toggleKey: toggleKey,
+                backKey: backKey,
+                forwardKey: forwardKey,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -301,11 +238,81 @@ class DesktopFloatingNavCluster extends StatelessWidget {
 /// title bar on macOS and Linux.
 ///
 /// It mirrors the title bar's sidebar switch and history controls while
-/// keeping the window drag regions. On macOS the leading [DragToMoveArea]
-/// keeps the native traffic lights' width reserved; the native visibility
-/// bridge hooks in separately.
-class DesktopSidebarHeader extends StatelessWidget {
+/// keeping the window drag regions. On macOS the leading slot reserves the
+/// width of the native standard window buttons, which AppKit moves into the
+/// sidebar panel while this header is mounted: the header asks for
+/// [nativeTrafficLightsCenter] on mount and hands AppKit its own placement
+/// back on unmount, so the shell never draws window buttons of its own and the
+/// zoom button keeps its Move & Resize / Fill & Arrange / Enter Full Screen
+/// hover menu (`design-spec.md` §4, §7.1). Linux reserves no slot and never
+/// asks native code for anything.
+class DesktopSidebarHeader extends StatefulWidget {
   const DesktopSidebarHeader({super.key});
+
+  /// Vertical center of the header's navigation controls, counted from the
+  /// top of the [AppSizes.titleBarHeight] row. The floating panel keeps its
+  /// [AppSpacing.sm] inset on every side, so this row's center sits at
+  /// [AppSpacing.sm] + [controlCenterY] inside the window
+  /// (`design-spec.md` §4, §7.1).
+  static const double controlCenterY = AppSizes.titleBarHeight / 2;
+
+  /// Where the navigation controls start inside the sidebar panel on macOS:
+  /// the reserved native button slot plus one [AppSpacing.md] gap.
+  static const double macOSNavControlsLeading =
+      AppSizes.macTrafficLightsWidth + AppSpacing.md;
+
+  /// Distance between the window's top/leading edges and the nearest edge of
+  /// the native traffic lights: the panel's [AppSpacing.sm] inset plus
+  /// [AppSizes.trafficLightLeadingInset].
+  static const double nativeTrafficLightsInset =
+      AppSpacing.sm + AppSizes.trafficLightLeadingInset;
+
+  /// Target center of the native close button in window content coordinates
+  /// (origin top-left, y growing down): [nativeTrafficLightsInset] plus the
+  /// button's radius, i.e. (26, 26). AppKit shifts the three standard buttons
+  /// together and keeps their current native relative spacing (23pt between
+  /// centers on macOS 27, about 20pt on older systems), so the other two
+  /// centers follow the system rather than a hard-coded gap
+  /// (`design-spec.md` §4, §7.1).
+  static const Offset nativeTrafficLightsCenter = Offset(
+    nativeTrafficLightsInset + AppSizes.trafficLightSize / 2,
+    nativeTrafficLightsInset + AppSizes.trafficLightSize / 2,
+  );
+
+  @override
+  State<DesktopSidebarHeader> createState() => _DesktopSidebarHeaderState();
+}
+
+class _DesktopSidebarHeaderState extends State<DesktopSidebarHeader> {
+  /// How many headers currently hold the native buttons at the aligned center.
+  /// The pinned sidebar and the hover preview never stay mounted together, but
+  /// the replacement header mounts during the build phase while the old one is
+  /// only disposed at the end of the frame, so resetting on a bare `dispose`
+  /// would drop the center the new header just asked for. The reset therefore
+  /// waits for the frame to finish and only goes out once nothing holds the
+  /// target any more.
+  static int _holders = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _holders++;
+    DesktopTrafficLights.shared.alignCenter(
+      DesktopSidebarHeader.nativeTrafficLightsCenter,
+    );
+  }
+
+  @override
+  void dispose() {
+    _holders--;
+    if (_holders == 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_holders != 0) return;
+        DesktopTrafficLights.shared.alignCenter(null);
+      });
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -68,11 +68,11 @@ void main() {
   });
 
   test(
-    'workspace tab bar position defaults to top and rejects invalid values',
+    'workspace tab bar position defaults to side and rejects invalid values',
     () {
       const preference = WorkspacePreferences.tabBarPosition;
       expect(preference.key, 'workspaceTabBarPosition');
-      expect(applicationPreferenceDefaults[preference.key], 'top');
+      expect(applicationPreferenceDefaults[preference.key], 'side');
       for (final raw in <Object?>[
         null,
         '',
@@ -83,14 +83,14 @@ void main() {
         <Object?>[],
         <String, Object?>{},
       ]) {
-        expect(preference.normalize(raw), 'top', reason: '$raw');
+        expect(preference.normalize(raw), 'side', reason: '$raw');
       }
       expect(preference.normalize('top'), 'top');
       expect(preference.normalize('side'), 'side');
     },
   );
 
-  test('old settings without a tab bar position read back as top', () {
+  test('old settings without a tab bar position read back as side', () {
     final raw = appdata.toJson()['settings'] as Map<String, dynamic>;
     final hadKey = raw.containsKey('workspaceTabBarPosition');
     final previous = raw['workspaceTabBarPosition'];
@@ -103,13 +103,16 @@ void main() {
     });
     final store = GlobalPreferenceStore(appdata.settings);
     raw.remove('workspaceTabBarPosition');
-    expect(store.read(WorkspacePreferences.tabBarPosition), 'top');
+    expect(store.read(WorkspacePreferences.tabBarPosition), 'side');
     raw['workspaceTabBarPosition'] = 'diagonal';
-    expect(store.read(WorkspacePreferences.tabBarPosition), 'top');
+    expect(store.read(WorkspacePreferences.tabBarPosition), 'side');
     raw['workspaceTabBarPosition'] = 'side';
     expect(store.read(WorkspacePreferences.tabBarPosition), 'side');
+    // An already stored "top" keeps the horizontal tab bar.
+    raw['workspaceTabBarPosition'] = 'top';
+    expect(store.read(WorkspacePreferences.tabBarPosition), 'top');
     store.write(WorkspacePreferences.tabBarPosition, 'diagonal');
-    expect(appdata.settings['workspaceTabBarPosition'], 'top');
+    expect(appdata.settings['workspaceTabBarPosition'], 'side');
   });
 
   test(

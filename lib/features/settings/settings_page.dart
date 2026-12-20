@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_next/components/gesture.dart';
+import 'package:venera_next/components/floating_nav_scope.dart';
 import 'package:venera_next/components/workspace_page_scope.dart';
 import 'package:venera_next/design_system/breakpoints.dart';
 import 'package:venera_next/design_system/shapes.dart';
@@ -152,36 +153,43 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: AppMotion.normal,
-              transitionBuilder: (child, animation) {
-                return LayoutBuilder(
-                  builder: (context, constrains) {
-                    return AnimatedBuilder(
-                      animation: animation,
-                      builder: (context, _) {
-                        var width = constrains.maxWidth;
-                        var value = animation.isForwardOrCompleted
-                            ? 1 - animation.value
-                            : 1;
-                        var left = width * value;
-                        return Stack(
-                          children: [
-                            Positioned(
-                              top: 0,
-                              bottom: 0,
-                              left: left,
-                              width: width,
-                              child: child,
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-              child: buildRight(_effectivePage),
+            // The content pane starts after the category column and its 1px
+            // divider, so its own headers lie past the folded floating
+            // capsule's trailing edge and yield nothing on their leading side
+            // (`design-spec.md` §4). The category column keeps its own yield.
+            child: FloatingNavHorizontalOffset(
+              offset: AppSizes.settingsSidebarWidth + AppSizes.hairline,
+              child: AnimatedSwitcher(
+                duration: AppMotion.normal,
+                transitionBuilder: (child, animation) {
+                  return LayoutBuilder(
+                    builder: (context, constrains) {
+                      return AnimatedBuilder(
+                        animation: animation,
+                        builder: (context, _) {
+                          var width = constrains.maxWidth;
+                          var value = animation.isForwardOrCompleted
+                              ? 1 - animation.value
+                              : 1;
+                          var left = width * value;
+                          return Stack(
+                            children: [
+                              Positioned(
+                                top: 0,
+                                bottom: 0,
+                                left: left,
+                                width: width,
+                                child: child,
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
+                child: buildRight(_effectivePage),
+              ),
             ),
           ),
         ],
@@ -198,25 +206,42 @@ class _SettingsPageState extends State<SettingsPage> {
           SizedBox(height: MediaQuery.of(context).padding.top),
           SizedBox(
             height: AppSizes.settingsHeaderHeight,
-            child: Row(
-              children: [
-                const SizedBox(width: AppSpacing.sm),
-                // Two-pane settings never navigate back from the category
-                // column, and the desktop workspace shell already renders
-                // back/forward for its pages. Only the compact single column
-                // without that shell keeps its own back button.
-                // See `design-spec.md` §7.1, §7.2.
-                if (!enableTwoViews && !shellProvidesPageBack(context))
-                  Tooltip(
-                    message: "Back".tl,
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back),
-                      onPressed: context.pop,
+            // The category column is a nested panel, not a page header; it
+            // still shares the folded floating capsule's row, so while the
+            // capsule is on screen the header gives its width on the leading
+            // side and the title ellipsizes instead of sliding under the
+            // capsule (`design-spec.md` §4, §7.2).
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(
+                start: FloatingNavScope.headerLeadingInsetOf(context),
+              ),
+              child: Row(
+                children: [
+                  const SizedBox(width: AppSpacing.sm),
+                  // Two-pane settings never navigate back from the category
+                  // column, and the desktop workspace shell already renders
+                  // back/forward for its pages. Only the compact single column
+                  // without that shell keeps its own back button.
+                  // See `design-spec.md` §7.1, §7.2.
+                  if (!enableTwoViews && !shellProvidesPageBack(context))
+                    Tooltip(
+                      message: "Back".tl,
+                      child: IconButton(
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: context.pop,
+                      ),
+                    ),
+                  const SizedBox(width: AppSpacing.xl),
+                  Expanded(
+                    child: Text(
+                      "Settings".tl,
+                      style: ts.s20,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                const SizedBox(width: AppSpacing.xl),
-                Text("Settings".tl, style: ts.s20),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.xs),

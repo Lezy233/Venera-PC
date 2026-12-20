@@ -26,6 +26,9 @@ import '../components/sidebar_presentation_test.dart' show settleSidebarWork;
 const _headerKey = ValueKey('desktop-sidebar-header');
 const _previewKey = ValueKey('bookshelf-hover-preview');
 const _toggleKey = ValueKey('sidebar-header-toggle');
+const _center = {'x': 26.0, 'y': 26.0};
+
+void _noop() {}
 
 void main() {
   App.dataPath = App.cachePath = Directory.systemTemp.path;
@@ -44,12 +47,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<List<bool>> pumpShell(
+  List<MethodCall> callsOf(List<MethodCall> calls, String method) =>
+      calls.where((call) => call.method == method).toList();
+
+  Future<List<MethodCall>> pumpShell(
     WidgetTester tester, {
     String position = 'side',
     bool bookshelfExpanded = true,
+    void Function(DesktopChromeController controller)? onChrome,
   }) async {
-    final trafficLightCalls = <bool>[];
+    final nativeCalls = <MethodCall>[];
     final root = Directory.systemTemp.createTempSync('traffic-lights-');
     final oldPath = App.dataPath, oldCache = App.cachePath;
     final oldSettings = Map<String, dynamic>.from(
@@ -73,6 +80,7 @@ void main() {
     final manager = LocalFavoritesManager.independent();
     final history = HistoryManager.create();
     final chrome = DesktopChromeController();
+    onChrome?.call(chrome);
     final navigator = GlobalKey<NavigatorState>();
     appNavigation.mainNavigatorKey = navigator;
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -83,9 +91,7 @@ void main() {
     messenger.setMockMethodCallHandler(DesktopTrafficLights.channel, (
       call,
     ) async {
-      if (call.method == DesktopTrafficLights.method) {
-        trafficLightCalls.add(call.arguments as bool);
-      }
+      nativeCalls.add(call);
       return null;
     });
     tester.view.devicePixelRatio = 1;
@@ -136,7 +142,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    return trafficLightCalls;
+    return nativeCalls;
   }
 
   Future<void> setPosition(WidgetTester tester, String value) async {
@@ -145,22 +151,35 @@ void main() {
   }
 
   testWidgets(
-    'macOS side mode hides traffic lights with the sidebar, restores them '
-    'for the hover preview, and shows them again in top mode',
+    'macOS side mode shows the native traffic lights while a sidebar surface '
+    'owns them and hides them for the folded capsule',
     (tester) async {
       expect(debugDefaultTargetPlatformOverride, TargetPlatform.macOS);
       final calls = await pumpShell(tester);
       expect(find.byType(WorkspaceTabStrip), findsNothing);
       expect(find.byKey(_headerKey), findsOneWidget);
-      expect(calls.last, isTrue);
 
-      // Collapse the pinned sidebar: header and native buttons go away together.
+      List<MethodCall> visibility() =>
+          callsOf(calls, DesktopTrafficLights.method);
+      List<MethodCall> centers() =>
+          callsOf(calls, DesktopTrafficLights.centerMethod);
+
+      // The expanded sidebar header owns the native buttons: they are visible
+      // and AppKit is asked to align the close button at (26, 26).
+      expect(visibility().last.arguments, isTrue);
+      expect(centers().last.arguments, _center);
+      expect(centers().map((call) => call.arguments).toSet(), {_center});
+
+      // Collapsing the pinned sidebar hands the controls to the floating
+      // capsule: the native buttons hide and AppKit gets its placement back.
       await tester.tap(find.byKey(_toggleKey));
       await settleWorkspace(tester);
       expect(find.byKey(_headerKey), findsNothing);
-      expect(calls.last, isFalse);
+      expect(visibility().last.arguments, isFalse);
+      expect(centers().last.arguments, isNull);
 
-      // Edge hover preview brings the sidebar surface back, so do the lights.
+      // Edge hover preview brings the sidebar surface — and with it the native
+      // buttons and the aligned center — back.
       final hotZone = find.byKey(const ValueKey('bookshelf-edge-hot-zone'));
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
@@ -170,40 +189,105 @@ void main() {
       await mouse.moveTo(Offset(rect.left + rect.width * 0.75, 450));
       await tester.pump();
       expect(find.byKey(_previewKey), findsNothing);
-      expect(calls.last, isFalse);
       await tester.pump(AppMotion.fast);
       expect(find.byKey(_previewKey), findsOneWidget);
-      expect(calls.last, isTrue);
+      expect(visibility().last.arguments, isTrue);
+      expect(centers().last.arguments, _center);
 
-      // Leaving the panel hides the preview after the grace period.
+      // Leaving the panel hides the preview and the buttons again.
       await mouse.moveTo(const Offset(1200, 700));
       await tester.pump();
       await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
       expect(find.byKey(_previewKey), findsNothing);
-      expect(calls.last, isFalse);
+      expect(visibility().last.arguments, isFalse);
+      expect(centers().last.arguments, isNull);
 
-      // Switching back to the top tab bar restores the native buttons even
-      // though the sidebar stays collapsed.
+      // Switching back to the top tab bar shows the native buttons in AppKit's
+      // own placement even though the sidebar stays collapsed.
       await setPosition(tester, 'top');
       expect(find.byType(WorkspaceTabStrip), findsOneWidget);
-      expect(calls.last, isTrue);
+      expect(visibility().last.arguments, isTrue);
+      expect(centers().last.arguments, isNull);
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
   testWidgets(
-    'macOS side mode starts hidden when the sidebar is collapsed and keeps '
-    'top mode visible regardless of sidebar state',
+    'macOS side mode starts hidden with a collapsed sidebar and keeps the top '
+    'form visible regardless of sidebar state',
     (tester) async {
       expect(debugDefaultTargetPlatformOverride, TargetPlatform.macOS);
       final calls = await pumpShell(tester, bookshelfExpanded: false);
       expect(find.byKey(_headerKey), findsNothing);
-      expect(calls.last, isFalse);
+      expect(
+        callsOf(calls, DesktopTrafficLights.method).last.arguments,
+        isFalse,
+      );
+      // No sidebar header ever mounted, so no center was requested.
+      expect(callsOf(calls, DesktopTrafficLights.centerMethod), isEmpty);
 
       await setPosition(tester, 'top');
-      expect(calls.last, isTrue);
+      expect(
+        callsOf(calls, DesktopTrafficLights.method).last.arguments,
+        isTrue,
+      );
       expect(find.byType(WorkspaceTabStrip), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'macOS immersive reading hides the native traffic lights and restores '
+    'them with the sidebar header when immersive ends',
+    (tester) async {
+      expect(debugDefaultTargetPlatformOverride, TargetPlatform.macOS);
+      late DesktopChromeController chrome;
+      final calls = await pumpShell(
+        tester,
+        onChrome: (controller) => chrome = controller,
+      );
+      expect(find.byKey(_headerKey), findsOneWidget);
+      expect(
+        callsOf(calls, DesktopTrafficLights.method).last.arguments,
+        isTrue,
+      );
+      expect(
+        callsOf(calls, DesktopTrafficLights.centerMethod).last.arguments,
+        _center,
+      );
+
+      chrome.setReaderActions(
+        const DesktopReaderActions(
+          openSettings: _noop,
+          openChapters: _noop,
+          toggleThumbnails: _noop,
+          immersive: true,
+        ),
+      );
+      await settleWorkspace(tester);
+      expect(find.byKey(_headerKey), findsNothing);
+      expect(
+        callsOf(calls, DesktopTrafficLights.method).last.arguments,
+        isFalse,
+      );
+      expect(
+        callsOf(calls, DesktopTrafficLights.centerMethod).last.arguments,
+        isNull,
+      );
+
+      chrome.setReaderActions(null);
+      await settleWorkspace(tester);
+      expect(find.byKey(_headerKey), findsOneWidget);
+      expect(
+        callsOf(calls, DesktopTrafficLights.method).last.arguments,
+        isTrue,
+      );
+      expect(
+        callsOf(calls, DesktopTrafficLights.centerMethod).last.arguments,
+        _center,
+      );
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),

@@ -12,7 +12,7 @@ import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_next/features/favorites/favorite_actions.dart';
 import 'package:venera_next/features/favorites/favorites_constants.dart';
-import 'package:venera_next/components/favorite_display.dart';
+import 'package:venera_next/features/favorites/favorites_header_controls.dart';
 import 'package:venera_next/design_system/breakpoints.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/res.dart';
@@ -148,7 +148,7 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
           child: Text(widget.data.title),
         ),
         actions: [
-          const FavoriteDisplayButton(),
+          const FavoritesDisplaySwitch(),
           Tooltip(
             message: "Refresh".tl,
             child: IconButton(
@@ -570,7 +570,7 @@ class _FavoriteFolder extends StatelessWidget {
       leadingSliver: SliverAppbar(
         title: Text(title),
         actions: [
-          const FavoriteDisplayButton(),
+          const FavoritesDisplaySwitch(),
           MenuButton(
             entries: [
               MenuEntry(
