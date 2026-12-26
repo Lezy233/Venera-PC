@@ -21,6 +21,7 @@ const _clusterKey = DesktopFloatingNavCluster.clusterKey;
 const _toggleKey = DesktopFloatingNavCluster.toggleKey;
 const _backKey = DesktopFloatingNavCluster.backKey;
 const _forwardKey = DesktopFloatingNavCluster.forwardKey;
+const _refreshKey = DesktopFloatingNavCluster.refreshKey;
 const _headerKey = ValueKey('desktop-sidebar-header');
 const _previewKey = ValueKey('bookshelf-hover-preview');
 const _contentKey = ValueKey('floating-nav-content');
@@ -210,8 +211,8 @@ void main() {
 
   for (final platform in const [TargetPlatform.macOS, TargetPlatform.linux]) {
     testWidgets(
-      '${platform.name} folded side tab bar keeps the switch, back and forward '
-      'in a floating capsule that overlays the content',
+      '${platform.name} folded side tab bar keeps the switch, back, forward '
+      'and refresh in a floating capsule that overlays the content',
       (tester) async {
         final harness = await pumpWorkspace(tester);
 
@@ -225,10 +226,12 @@ void main() {
         expect(find.byKey(_toggleKey), findsOneWidget);
         expect(find.byKey(_backKey), findsOneWidget);
         expect(find.byKey(_forwardKey), findsOneWidget);
+        expect(find.byKey(_refreshKey), findsOneWidget);
         // Exactly one copy of each control exists while folded.
         expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
         expect(find.byTooltip('Back'), findsOneWidget);
         expect(find.byTooltip('Go forward'), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsOneWidget);
 
         // Pill geometry and surface (`design-spec.md` §4).
         final cube = tester.getRect(find.byKey(_clusterKey));
@@ -236,14 +239,15 @@ void main() {
         expect(cube.top, AppSpacing.sm);
         expect(cube.height, AppSizes.floatingNavHeight);
         expect(cube.width, AppSizes.floatingNavWidth);
-        expect(cube.width, 3 * AppSizes.navControlWidth + AppSpacing.xs * 2);
-        expect(AppSizes.floatingNavWidth, 128);
+        expect(cube.width, 4 * AppSizes.navControlWidth + AppSpacing.xs * 2);
+        expect(AppSizes.floatingNavWidth, 168);
 
-        // All three controls share one 40×36 hit target and one center line.
+        // All four controls share one 40×36 hit target and one center line.
         final controls = [
           find.byKey(_toggleKey),
           find.byKey(_backKey),
           find.byKey(_forwardKey),
+          find.byKey(_refreshKey),
         ];
         for (final control in controls) {
           expect(
@@ -259,6 +263,10 @@ void main() {
         expect(
           tester.getCenter(find.byKey(_toggleKey)).dy,
           tester.getCenter(find.byKey(_forwardKey)).dy,
+        );
+        expect(
+          tester.getCenter(find.byKey(_toggleKey)).dy,
+          tester.getCenter(find.byKey(_refreshKey)).dy,
         );
         final scheme = Theme.of(
           tester.element(find.byKey(_clusterKey)),
@@ -291,7 +299,7 @@ void main() {
           tester.getSize(find.byKey(_probeKey)).width,
           AppSizes.floatingNavLeadingInset,
         );
-        expect(AppSizes.floatingNavLeadingInset, 136);
+        expect(AppSizes.floatingNavLeadingInset, 176);
         expect(
           tester
               .widget<FloatingNavScope>(
@@ -327,9 +335,14 @@ void main() {
           headerControl(const ValueKey('sidebar-header-forward')),
           findsOneWidget,
         );
+        expect(
+          headerControl(const ValueKey('sidebar-header-refresh')),
+          findsOneWidget,
+        );
         expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
         expect(find.byTooltip('Back'), findsOneWidget);
         expect(find.byTooltip('Go forward'), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsOneWidget);
         expect(contentTop(tester), 0);
         expect(tester.getSize(find.byKey(_probeKey)).width, 0);
 
@@ -398,6 +411,87 @@ void main() {
       tester.widget<Icon>(find.byIcon(Icons.arrow_forward)).color,
       scheme.disabledForeground,
     );
+    // The refresh control keeps its slot too while no page registers a
+    // refresh handler (`design-spec.md` §4).
+    expect(find.byKey(_refreshKey), findsOneWidget);
+    final refresh = tester.widget<IconButton>(find.byKey(_refreshKey));
+    expect(refresh.onPressed, isNull);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.refresh)).color,
+      scheme.disabledForeground,
+    );
+    expect(
+      tester.getSize(find.byKey(_refreshKey)),
+      const Size(AppSizes.navControlWidth, AppSizes.floatingNavHeight),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the refresh control fires its host callback only while '
+      'enabled', (tester) async {
+    var refreshes = 0;
+    final chrome = DesktopChromeController()
+      ..setBookshelf(toggle: _noop, expanded: true)
+      ..setNavigationAvailability(canGoBack: true, canForward: true);
+    addTearDown(chrome.dispose);
+
+    Future<void> pump({required bool enabled}) => tester.pumpWidget(
+      DesktopChromeScope(
+        controller: chrome,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                height: AppSizes.floatingNavHeight,
+                child: DesktopWorkspaceNavControls(
+                  onRefresh: enabled ? () => refreshes++ : null,
+                  refreshEnabled: enabled,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    IconButton refreshButton() => tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.refresh),
+        matching: find.byType(IconButton),
+      ),
+    );
+
+    await pump(enabled: false);
+    final scheme = Theme.of(
+      tester.element(find.byTooltip('Refresh')),
+    ).colorScheme;
+    expect(refreshButton().onPressed, isNull);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.refresh)).color,
+      scheme.disabledForeground,
+    );
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pump();
+    expect(refreshes, 0);
+
+    await pump(enabled: true);
+    expect(refreshButton().onPressed, isNotNull);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.refresh)).color,
+      isNot(scheme.disabledForeground),
+    );
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pump();
+    expect(refreshes, 1);
+
+    // Keyboard focus reaches the refresh control and Enter triggers it.
+    final refreshFocus = Focus.of(tester.element(find.byIcon(Icons.refresh)));
+    refreshFocus.requestFocus();
+    await tester.pump();
+    expect(refreshFocus.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(refreshes, 2);
     expect(tester.takeException(), isNull);
   });
 
@@ -430,6 +524,7 @@ void main() {
     expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
     expect(find.byTooltip('Go forward'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsOneWidget);
     await tester.pump(AppMotion.normal);
     expect(contentTop(tester), 0);
     expect(tester.getSize(find.byKey(_probeKey)).width, 0);
@@ -521,7 +616,7 @@ void main() {
         )
         .yieldedWidth;
     expect(yielded, AppSizes.floatingNavLeadingInset);
-    expect(AppSizes.floatingNavLeadingInset, 136);
+    expect(AppSizes.floatingNavLeadingInset, 176);
     final title = tester.getRect(find.text('Book'));
     final chapter = tester.getRect(find.text('Chapter 1'));
     final settings = tester.getRect(find.byIcon(Icons.settings));
@@ -616,7 +711,7 @@ void main() {
   testWidgets('a pane that starts past the capsule yields only its overlap', (
     tester,
   ) async {
-    // The capsule covers `[0, 136]` of the content's leading edge, so a pane
+    // The capsule covers `[0, 176]` of the content's leading edge, so a pane
     // further right yields the rest of that band and nothing more
     // (`design-spec.md` §4).
     for (final (offset, inset) in <(double, double)>[

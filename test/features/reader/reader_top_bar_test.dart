@@ -122,7 +122,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the visible capsule makes the tool row yield 136 and keeps '
+  testWidgets('the visible capsule makes the tool row yield 176 and keeps '
       'title and tools on the capsule row', (tester) async {
     final host = _Host(
       providesPageBack: true,
@@ -139,7 +139,7 @@ void main() {
     );
 
     expect(_yieldedWidth(tester), AppSizes.floatingNavLeadingInset);
-    expect(AppSizes.floatingNavLeadingInset, 136);
+    expect(AppSizes.floatingNavLeadingInset, 176);
     expect(_inTopBar(find.byType(BackButton)), findsNothing);
     // The blank band still drags the window while the capsule shares the row.
     expect(
@@ -153,10 +153,10 @@ void main() {
     final title = tester.getRect(find.text('Book'));
     final chapter = tester.getRect(find.text('Chapter 1'));
     final settings = tester.getRect(find.byIcon(Icons.settings));
-    // The capsule occupies the leading 136 of the row; the title starts after
+    // The capsule occupies the leading 176 of the row; the title starts after
     // it and the trailing tools stay to the title's right.
-    expect(title.left, greaterThanOrEqualTo(band.left + 136));
-    expect(chapter.left, greaterThanOrEqualTo(band.left + 136));
+    expect(title.left, greaterThanOrEqualTo(band.left + 176));
+    expect(chapter.left, greaterThanOrEqualTo(band.left + 176));
     expect(settings.left, greaterThan(title.left));
     expect(settings.left, greaterThan(chapter.left));
     expect(settings.right, lessThanOrEqualTo(band.right));
@@ -185,7 +185,7 @@ void main() {
     final title = tester.getRect(find.text('Book'));
     expect(_yieldedWidth(tester), 0);
     expect(title.left, greaterThanOrEqualTo(band.left));
-    expect(title.left, lessThan(band.left + 136));
+    expect(title.left, lessThan(band.left + 176));
     expect(_inTopBar(find.byType(BackButton)), findsNothing);
     expect(tester.takeException(), isNull);
   });

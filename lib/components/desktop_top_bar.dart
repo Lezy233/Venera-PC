@@ -15,10 +15,10 @@ import 'desktop_chrome.dart';
 import 'desktop_traffic_lights.dart';
 import 'floating_nav_scope.dart';
 
-/// Geometry every sidebar switch / back / forward control shares: one
-/// [AppSizes.navControlWidth] × [AppSizes.floatingNavHeight] hit target with
-/// an [AppSizes.shellIconSize] icon on its center. The tap-target padding is
-/// dropped so the three controls keep the same vertical center in both the
+/// Geometry every sidebar switch / back / forward / refresh control shares:
+/// one [AppSizes.navControlWidth] × [AppSizes.floatingNavHeight] hit target
+/// with an [AppSizes.shellIconSize] icon on its center. The tap-target padding
+/// is dropped so the four controls keep the same vertical center in both the
 /// sidebar header and the folded capsule (`design-spec.md` §4, §7.1).
 final ButtonStyle _navControlStyle = IconButton.styleFrom(
   padding: EdgeInsets.zero,
@@ -116,26 +116,42 @@ class _DesktopBookshelfToggleState extends State<DesktopBookshelfToggle> {
   }
 }
 
-/// Sidebar switch plus history controls, shared by the side tab bar's sidebar
-/// header and the floating nav capsule that stands in for it while the
-/// sidebar surface is folded (`design-spec.md` §4, §7.1).
+/// Sidebar switch, history controls and the page refresh control, shared by
+/// the side tab bar's sidebar header and the floating nav capsule that stands
+/// in for it while the sidebar surface is folded (`design-spec.md` §4, §7.1).
 ///
-/// All three controls are [AppSizes.navControlWidth] ×
+/// All four controls are [AppSizes.navControlWidth] ×
 /// [AppSizes.floatingNavHeight] (40×36) hit targets with an
-/// [AppSizes.shellIconSize] (18) icon on one vertical center. Back and forward
-/// stay mounted while unavailable so the row keeps a stable layout instead of
-/// letting the remaining buttons shift.
+/// [AppSizes.shellIconSize] (18) icon on one vertical center. Back, forward
+/// and refresh stay mounted while unavailable so the row keeps a stable layout
+/// instead of letting the remaining buttons shift.
+///
+/// The refresh control is a placeholder until the workspace refresh channel
+/// registers a handler for the active tab's topmost route: it stays disabled
+/// unless the host passes both [onRefresh] and [refreshEnabled].
 class DesktopWorkspaceNavControls extends StatelessWidget {
   const DesktopWorkspaceNavControls({
     super.key,
     this.toggleKey,
     this.backKey,
     this.forwardKey,
+    this.refreshKey,
+    this.onRefresh,
+    this.refreshEnabled = false,
   });
 
   final Key? toggleKey;
   final Key? backKey;
   final Key? forwardKey;
+  final Key? refreshKey;
+
+  /// Reloads the active tab's topmost route. `null` keeps the refresh control
+  /// disabled in its slot.
+  final VoidCallback? onRefresh;
+
+  /// Whether the active page accepts a refresh right now: a page without a
+  /// registered handler, or a refresh already running, disables the control.
+  final bool refreshEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -143,6 +159,8 @@ class DesktopWorkspaceNavControls extends StatelessWidget {
     if (chrome == null) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     final forward = chrome.workspaceActions?.forward;
+    final refresh = onRefresh;
+    final canRefresh = refreshEnabled && refresh != null;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -171,21 +189,33 @@ class DesktopWorkspaceNavControls extends StatelessWidget {
             color: chrome.canForward ? null : scheme.disabledForeground,
           ),
         ),
+        IconButton(
+          key: refreshKey,
+          tooltip: 'Refresh'.tl,
+          style: _navControlStyle,
+          iconSize: AppSizes.shellIconSize,
+          onPressed: canRefresh ? refresh : null,
+          icon: Icon(
+            Icons.refresh,
+            size: AppSizes.shellIconSize,
+            color: canRefresh ? null : scheme.disabledForeground,
+          ),
+        ),
       ],
     );
   }
 }
 
-/// Floating nav capsule that keeps the sidebar switch and history controls in
-/// the content's top-left corner while the side tab bar hides every sidebar
-/// surface (`design-spec.md` §4, §7.1).
+/// Floating nav capsule that keeps the sidebar switch, history controls and the
+/// page refresh control in the content's top-left corner while the side tab bar
+/// hides every sidebar surface (`design-spec.md` §4, §7.1).
 ///
 /// A `contentSurfaceHigh` pill of exactly [AppSizes.floatingNavHeight] with a
 /// 1px `shellBorder` and [AppShadows.floating]. It is an overlay: the
 /// surrounding workspace MUST NOT reserve a band for it, and page headers
 /// yield [AppSizes.floatingNavLeadingInset] on their leading side instead
-/// (see `FloatingNavScope`). The blank area around the three controls drags
-/// the window; the controls themselves keep priority.
+/// (see `FloatingNavScope`). The blank area around the four controls drags the
+/// window; the controls themselves keep priority.
 class DesktopFloatingNavCluster extends StatelessWidget {
   const DesktopFloatingNavCluster({super.key});
 
@@ -193,6 +223,7 @@ class DesktopFloatingNavCluster extends StatelessWidget {
   static const ValueKey<String> toggleKey = ValueKey('floating-nav-toggle');
   static const ValueKey<String> backKey = ValueKey('floating-nav-back');
   static const ValueKey<String> forwardKey = ValueKey('floating-nav-forward');
+  static const ValueKey<String> refreshKey = ValueKey('floating-nav-refresh');
 
   @override
   Widget build(BuildContext context) {
@@ -225,6 +256,7 @@ class DesktopFloatingNavCluster extends StatelessWidget {
                 toggleKey: toggleKey,
                 backKey: backKey,
                 forwardKey: forwardKey,
+                refreshKey: refreshKey,
               ),
             ),
           ],
@@ -339,6 +371,7 @@ class _DesktopSidebarHeaderState extends State<DesktopSidebarHeader> {
             toggleKey: ValueKey('sidebar-header-toggle'),
             backKey: ValueKey('sidebar-header-back'),
             forwardKey: ValueKey('sidebar-header-forward'),
+            refreshKey: ValueKey('sidebar-header-refresh'),
           ),
           const Expanded(
             child: DragToMoveArea(

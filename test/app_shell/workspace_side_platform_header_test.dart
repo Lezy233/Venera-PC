@@ -33,10 +33,12 @@ const _previewKey = ValueKey('bookshelf-hover-preview');
 const _toggleKey = ValueKey('sidebar-header-toggle');
 const _backKey = ValueKey('sidebar-header-back');
 const _forwardKey = ValueKey('sidebar-header-forward');
+const _refreshKey = ValueKey('sidebar-header-refresh');
 const _floatingClusterKey = DesktopFloatingNavCluster.clusterKey;
 const _floatingToggleKey = DesktopFloatingNavCluster.toggleKey;
 const _floatingBackKey = DesktopFloatingNavCluster.backKey;
 const _floatingForwardKey = DesktopFloatingNavCluster.forwardKey;
+const _floatingRefreshKey = DesktopFloatingNavCluster.refreshKey;
 
 void main() {
   App.dataPath = App.cachePath = Directory.systemTemp.path;
@@ -213,7 +215,7 @@ void main() {
     );
     expect(AppSizes.trafficLightSize, 12);
     expect(AppSizes.trafficLightLeadingInset, 12);
-    for (final key in const [_toggleKey, _backKey, _forwardKey]) {
+    for (final key in const [_toggleKey, _backKey, _forwardKey, _refreshKey]) {
       expect(tester.getCenter(headerControl(key)).dy, center);
     }
 
@@ -315,9 +317,11 @@ void main() {
         expect(headerControl(_toggleKey), findsOneWidget);
         expect(headerControl(_backKey), findsOneWidget);
         expect(headerControl(_forwardKey), findsOneWidget);
+        expect(headerControl(_refreshKey), findsOneWidget);
         expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
         expect(find.byTooltip('Back'), findsOneWidget);
         expect(find.byTooltip('Go forward'), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsOneWidget);
 
         // The header's remaining blank area stays a drag region.
         final headerDragAreas = find.descendant(
@@ -383,9 +387,11 @@ void main() {
         expect(find.byKey(_floatingToggleKey), findsOneWidget);
         expect(find.byKey(_floatingBackKey), findsOneWidget);
         expect(find.byKey(_floatingForwardKey), findsOneWidget);
+        expect(find.byKey(_floatingRefreshKey), findsOneWidget);
         expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
         expect(find.byTooltip('Back'), findsOneWidget);
         expect(find.byTooltip('Go forward'), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsOneWidget);
         // The folded capsule never draws window buttons of its own.
         expect(
           find.byKey(const ValueKey('sidebar-traffic-lights-slot')),
@@ -413,6 +419,7 @@ void main() {
         expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
         expect(find.byTooltip('Back'), findsOneWidget);
         expect(find.byTooltip('Go forward'), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsOneWidget);
         final previewHeader = find.descendant(
           of: preview,
           matching: find.byKey(_headerKey),
@@ -428,6 +435,10 @@ void main() {
         );
         expect(
           find.descendant(of: previewHeader, matching: find.byKey(_forwardKey)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: previewHeader, matching: find.byKey(_refreshKey)),
           findsOneWidget,
         );
         expect(
@@ -464,6 +475,7 @@ void main() {
         expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
         expect(find.byTooltip('Back'), findsOneWidget);
         expect(find.byTooltip('Go forward'), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsOneWidget);
         expect(
           find.byKey(const ValueKey('sidebar-traffic-lights-slot')),
           findsNothing,
@@ -548,7 +560,8 @@ void main() {
       final toggle = headerControl(_toggleKey);
       final back = headerControl(_backKey);
       final forward = headerControl(_forwardKey);
-      for (final control in [toggle, back, forward]) {
+      final refresh = headerControl(_refreshKey);
+      for (final control in [toggle, back, forward, refresh]) {
         expect(control, findsOneWidget);
         expect(
           tester.getSize(control),
@@ -562,6 +575,7 @@ void main() {
       expect(center - headerRect.top, DesktopSidebarHeader.controlCenterY);
       expect(tester.getCenter(back).dy, center);
       expect(tester.getCenter(forward).dy, center);
+      expect(tester.getCenter(refresh).dy, center);
       expectNativeTrafficLightsSlot(
         tester,
         header: find.byKey(_headerKey),

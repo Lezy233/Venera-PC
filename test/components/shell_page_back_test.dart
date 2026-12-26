@@ -190,7 +190,7 @@ void main() {
   }
 
   // The capsule shares the header's row instead of reserving a band above it
-  // (`design-spec.md` §4, §7.1): the header yields 136 on its leading side
+  // (`design-spec.md` §4, §7.1): the header yields 176 on its leading side
   // while the capsule is visible and nothing at all when it is not.
   final insetFinder = find.byType(FloatingNavLeadingYield);
   final dragAreaFinder = find.byKey(FloatingNavScope.headerDragAreaKey);
@@ -221,7 +221,7 @@ void main() {
 
       expect(insetFinder, findsOneWidget);
       expect(yieldedWidth(tester), AppSizes.floatingNavLeadingInset);
-      expect(AppSizes.floatingNavLeadingInset, 136);
+      expect(AppSizes.floatingNavLeadingInset, 176);
       expect(dragAreaFinder, findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -272,7 +272,7 @@ void main() {
     final title = tester.getRect(find.text('Detail'));
     final more = tester.getRect(find.byIcon(Icons.more_horiz));
     // Everything starts after the yield and stays on the same horizontal row.
-    expect(leading.left, greaterThanOrEqualTo(band.left + 136));
+    expect(leading.left, greaterThanOrEqualTo(band.left + 176));
     expect(title.left, greaterThan(leading.right));
     expect(more.left, greaterThan(title.right));
     expect(leading.center.dy, title.center.dy);
@@ -285,7 +285,7 @@ void main() {
     final host = _Host(providesPageBack: true, floatingNav: true);
     addTearDown(host.dispose);
 
-    // The capsule covers `[0, 136]` of the content's leading edge, so a header
+    // The capsule covers `[0, 176]` of the content's leading edge, so a header
     // whose pane starts past that band overlaps none of it
     // (`design-spec.md` §4).
     Future<void> pumpAtOffset(double offset) async {
@@ -453,7 +453,7 @@ void main() {
     await tester.pumpWidget(host.wrap(tabStrip(avoidFloatingNav: true)));
     await tester.pumpAndSettle();
 
-    expect(AppSizes.floatingNavLeadingInset, 136);
+    expect(AppSizes.floatingNavLeadingInset, 176);
     expect(
       tester.getRect(find.text('Explore')).left,
       greaterThanOrEqualTo(AppSizes.floatingNavLeadingInset),
@@ -490,5 +490,42 @@ void main() {
       lessThan(AppSizes.floatingNavLeadingInset),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a narrow header converges the capsule yield instead of '
+      'overflowing', (tester) async {
+    final host = _Host(providesPageBack: true, floatingNav: true);
+    addTearDown(host.dispose);
+
+    // A nested panel that cannot spare the whole 176 inset keeps the width its
+    // own content needs and yields only the rest, so the row never overflows
+    // because of the capsule (`design-spec.md` §4, exception E-17).
+    Future<double> yieldIn240(double rowWidth) async {
+      await tester.pumpWidget(
+        host.wrap(
+          Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 240,
+                child: FloatingNavLeadingYield(
+                  inset: AppSizes.floatingNavLeadingInset,
+                  child: SizedBox(width: rowWidth, height: 36),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      return yieldedWidth(tester);
+    }
+
+    // 100 needed of 240 leaves 140 to yield — less than the 176 asked for.
+    expect(AppSizes.floatingNavLeadingInset, 176);
+    expect(await yieldIn240(100), 140);
+    // A row that needs the whole width yields nothing at all.
+    expect(await yieldIn240(240), 0);
+    expect(await yieldIn240(300), 0);
   });
 }

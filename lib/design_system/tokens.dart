@@ -68,7 +68,13 @@ abstract final class AppSizes {
   static const double comicPreviewWidth = 640;
   static const double comicSelectionHandleSize = 44;
   static const double comicPreviewCoverHeight = 200;
-  static const double bookshelfWidth = 224;
+
+  /// Width of the bookshelf sidebar column. The floating panel keeps an
+  /// [AppSpacing.sm] inset on both sides, so the panel itself is 240 wide —
+  /// exactly what the macOS side tab bar header needs on its one row: the
+  /// [macTrafficLightsWidth] native button slot, one [AppSpacing.md] gap and
+  /// the four [navControlWidth] navigation controls. See `design-spec.md` §4.
+  static const double bookshelfWidth = 256;
   static const double sidebarEdgeHotZoneWidth = 16;
   static const double workspaceToolbarHeight = 48;
   static const double workspaceTabWidth = 216;
@@ -106,21 +112,22 @@ abstract final class AppSizes {
   /// See `design-spec.md` §4.
   static const double trafficLightLeadingInset = 12;
 
-  /// Height of the floating sidebar-switch / back / forward capsule that
-  /// stays in the content's top-left corner while the side tab bar's sidebar
-  /// surface is folded. See `design-spec.md` §4, §7.1.
+  /// Height of the floating sidebar-switch / back / forward / refresh capsule
+  /// that stays in the content's top-left corner while the side tab bar's
+  /// sidebar surface is folded. See `design-spec.md` §4, §7.1.
   static const double floatingNavHeight = 36;
 
-  /// Hit width every sidebar switch / back / forward control gets, both in the
-  /// sidebar header and in the folded floating nav capsule.
+  /// Hit width every sidebar switch / back / forward / refresh control gets,
+  /// both in the sidebar header and in the folded floating nav capsule.
   /// See `design-spec.md` §4, §7.1.
   static const double navControlWidth = 40;
 
-  /// Width of the folded floating nav capsule: three [navControlWidth]
-  /// controls plus one [AppSpacing.xs] gap between each pair.
+  /// Width of the folded floating nav capsule: one [navControlWidth] per
+  /// sidebar switch / back / forward / refresh control plus the capsule's
+  /// [AppSpacing.xs] padding on each side.
   /// See `design-spec.md` §4, §7.1.
   static const double floatingNavWidth =
-      navControlWidth * 3 + AppSpacing.xs * 2;
+      navControlWidth * 4 + AppSpacing.xs * 2;
 
   /// Leading inset a page header yields while the floating nav capsule is on
   /// screen: [floatingNavWidth] plus one [AppSpacing.sm] gap.

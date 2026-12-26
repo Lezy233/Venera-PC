@@ -232,9 +232,9 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      // The capsule occupies the leading 136 of the row.
+      // The capsule occupies the leading 176 of the row.
       final capsuleRight = AppSpacing.sm + AppSizes.floatingNavWidth;
-      expect(AppSizes.floatingNavLeadingInset, 136);
+      expect(AppSizes.floatingNavLeadingInset, 176);
       final title = tester.getRect(find.text('Settings'));
       expect(title.left, greaterThanOrEqualTo(capsuleRight));
       if (hasBack) {

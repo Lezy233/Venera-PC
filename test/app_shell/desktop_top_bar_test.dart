@@ -53,6 +53,7 @@ void main() {
       expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
       expect(find.byTooltip('Back'), findsOneWidget);
       expect(find.byTooltip('Go forward'), findsOneWidget);
+      expect(find.byTooltip('Refresh'), findsOneWidget);
 
       // The chrome callbacks stay registered for the View menu and the
       // Ctrl+B / Ctrl+Shift+B shortcuts.
@@ -207,13 +208,15 @@ void main() {
       final toggle = find.byTooltip('Toggle bookshelf');
       final back = find.byTooltip('Back');
       final forward = find.byTooltip('Go forward');
+      final refresh = find.byTooltip('Refresh');
       expect(toggle, findsOneWidget);
       expect(back, findsOneWidget);
       expect(forward, findsOneWidget);
+      expect(refresh, findsOneWidget);
 
       // Every control is one `navControlWidth` × `floatingNavHeight` target
       // (`design-spec.md` §4, §7.1).
-      for (final control in [toggle, back, forward]) {
+      for (final control in [toggle, back, forward, refresh]) {
         expect(
           tester.getSize(control),
           const Size(AppSizes.navControlWidth, AppSizes.floatingNavHeight),
@@ -230,8 +233,23 @@ void main() {
       final toggleCenter = tester.getCenter(toggle).dy;
       expect(tester.getCenter(back).dy, toggleCenter);
       expect(tester.getCenter(forward).dy, toggleCenter);
+      expect(tester.getCenter(refresh).dy, toggleCenter);
 
-      // One icon size for all three controls.
+      // Row order: sidebar switch, back, forward, refresh.
+      expect(
+        tester.getCenter(back).dx,
+        tester.getCenter(toggle).dx + AppSizes.navControlWidth,
+      );
+      expect(
+        tester.getCenter(forward).dx,
+        tester.getCenter(back).dx + AppSizes.navControlWidth,
+      );
+      expect(
+        tester.getCenter(refresh).dx,
+        tester.getCenter(forward).dx + AppSizes.navControlWidth,
+      );
+
+      // One icon size for all four controls.
       expect(
         tester.widget<Icon>(find.byIcon(Icons.view_sidebar_outlined)).size,
         AppSizes.shellIconSize,
@@ -242,6 +260,10 @@ void main() {
       );
       expect(
         tester.widget<Icon>(find.byIcon(Icons.arrow_forward)).size,
+        AppSizes.shellIconSize,
+      );
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.refresh)).size,
         AppSizes.shellIconSize,
       );
       expect(AppSizes.shellIconSize, 18);
@@ -314,6 +336,17 @@ void main() {
       expect(backs, 0);
       expect(forwards, 0);
       expect(tester.getSize(find.byTooltip('Back')), const Size(40, 36));
+
+      // No page registered a refresh handler, so the fourth control keeps its
+      // slot and reads as disabled (`design-spec.md` §4).
+      expect(buttonFor(Icons.refresh).onPressed, isNull);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.refresh)).color,
+        scheme.disabledForeground,
+      );
+      expect(tester.getSize(find.byTooltip('Refresh')), const Size(40, 36));
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pump();
 
       // Keyboard focus reaches the sidebar switch and Enter activates it.
       final toggleButton = buttonFor(Icons.view_sidebar_outlined);
@@ -438,12 +471,13 @@ void main() {
       final toggle = find.byKey(const ValueKey('sidebar-header-toggle'));
       final back = find.byKey(const ValueKey('sidebar-header-back'));
       final forward = find.byKey(const ValueKey('sidebar-header-forward'));
+      final refresh = find.byKey(const ValueKey('sidebar-header-refresh'));
       expect(
         tester.getRect(toggle).left - headerRect.left,
         DesktopSidebarHeader.macOSNavControlsLeading,
       );
       expect(tester.getRect(toggle).left - slotRect.right, AppSpacing.md);
-      for (final control in [toggle, back, forward]) {
+      for (final control in [toggle, back, forward, refresh]) {
         expect(control, findsOneWidget);
         expect(tester.getSize(control), const Size(40, 36));
       }
@@ -453,9 +487,11 @@ void main() {
       expect(center - headerRect.top, DesktopSidebarHeader.controlCenterY);
       expect(tester.getCenter(back).dy, center);
       expect(tester.getCenter(forward).dy, center);
+      expect(tester.getCenter(refresh).dy, center);
       expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
       expect(find.byTooltip('Back'), findsOneWidget);
       expect(find.byTooltip('Go forward'), findsOneWidget);
+      expect(find.byTooltip('Refresh'), findsOneWidget);
       // The slot plus the trailing blank area — nothing else drags the window.
       expect(
         find.descendant(
