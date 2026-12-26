@@ -28,6 +28,7 @@ void main() {
     ValueChanged<WorkspaceRouteRecord>? onOpenBackground,
     VoidCallback? onNewTab,
     VoidCallback? onOpenSettings,
+    bool settingsOpen = false,
     ValueChanged<String>? onActivate,
     ValueChanged<String>? onClose,
     ValueChanged<(int, int)>? onReorder,
@@ -61,6 +62,7 @@ void main() {
                   },
                   newTab: () => onNewTab?.call(),
                   onOpenSettings: () => onOpenSettings?.call(),
+                  settingsOpen: settingsOpen,
                   reorder: (oldIndex, newIndex) {
                     onReorder?.call((oldIndex, newIndex));
                     setState(() => record.reorder(oldIndex, newIndex));
@@ -305,20 +307,75 @@ void main() {
       // Settings sits at the bottom-left corner of the sidebar.
       expect(listRect.bottom - settingsRect.bottom, lessThanOrEqualTo(16));
       expect(settingsRect.left - listRect.left, lessThanOrEqualTo(16));
-      final settingsIcon = tester.getRect(
-        find.descendant(
-          of: settingsButton,
-          matching: find.byIcon(Icons.settings_outlined),
-        ),
+
+      // The settings entry is the same square icon button as the fixed
+      // entries: no text label, same hit height, icon size and color.
+      final settingsIcon = find.descendant(
+        of: settingsButton,
+        matching: find.byIcon(Icons.settings_outlined),
       );
-      final settingsLabel = tester.getRect(
+      expect(settingsIcon, findsOneWidget);
+      expect(
         find.descendant(of: settingsButton, matching: find.text('Settings')),
+        findsNothing,
       );
-      expect(settingsIcon.right, lessThanOrEqualTo(settingsLabel.left));
+      expect(settingsRect.height, firstEntry.height);
+      expect(settingsRect.width, settingsRect.height);
+      final scheme = Theme.of(tester.element(settingsButton)).colorScheme;
+      final settingsWidget = tester.widget<IconButton>(settingsButton);
+      final entryWidget = tester.widget<IconButton>(
+        find.byKey(const ValueKey('vertical-tab-entry-search')),
+      );
+      expect(
+        tester.widget<Icon>(settingsIcon).size,
+        tester
+            .widget<Icon>(
+              find.descendant(
+                of: find.byKey(const ValueKey('vertical-tab-entry-search')),
+                matching: find.byType(Icon),
+              ),
+            )
+            .size,
+      );
+      expect(tester.widget<Icon>(settingsIcon).size, AppSizes.shellIconSize);
+      expect(settingsWidget.color, scheme.shellForeground);
+      expect(entryWidget.color, scheme.shellForeground);
+      expect(settingsWidget.style?.shape, entryWidget.style?.shape);
+      // Unselected until the settings fixed page opens.
+      expect(settingsWidget.isSelected, isFalse);
 
       await tester.tap(settingsButton);
       await tester.pumpAndSettle();
       expect(settingsCalls, ['settings']);
+    },
+  );
+
+  testWidgets(
+    'settings button shows the selected state while settings is open',
+    (tester) async {
+      await pumpList(
+        tester,
+        titles: const ['One'],
+        activeTitle: 'One',
+        settingsOpen: true,
+      );
+      final button = find.byKey(const ValueKey('vertical-tab-settings'));
+      final widget = tester.widget<IconButton>(button);
+      final scheme = Theme.of(tester.element(button)).colorScheme;
+      expect(widget.isSelected, isTrue);
+      expect(
+        widget.style?.backgroundColor?.resolve({WidgetState.selected}),
+        scheme.accentContainer.withValues(alpha: AppOpacity.selectedContainer),
+      );
+      // The fixed entries above keep their plain, unselected appearance.
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byKey(const ValueKey('vertical-tab-entry-search')),
+            )
+            .isSelected,
+        isNull,
+      );
     },
   );
 

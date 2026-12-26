@@ -26,6 +26,7 @@ class VerticalTabList extends StatefulWidget {
     required this.newTab,
     required this.onOpenSettings,
     required this.reorder,
+    this.settingsOpen = false,
     this.visited = const <String>{},
     this.openBackground,
   });
@@ -34,6 +35,10 @@ class VerticalTabList extends StatefulWidget {
   final ValueChanged<String> activate, close;
   final VoidCallback newTab;
   final VoidCallback onOpenSettings;
+
+  /// Whether the workspace settings fixed page is open, which shows the
+  /// settings button in its selected state.
+  final bool settingsOpen;
   final Set<String> visited;
   final void Function(int oldIndex, int newIndex) reorder;
   final void Function(WorkspaceRouteRecord route, {bool activateNow})?
@@ -235,21 +240,24 @@ class _VerticalTabListState extends State<VerticalTabList> {
     );
   }
 
+  /// The settings entry in the bottom-left corner. It is the same square icon
+  /// button as the five fixed entries at the top — no text label — and shows
+  /// the selected accent block while the settings fixed page is open.
+  /// See `design-spec.md` §4 and `openspec/changes/fixed-settings-page`.
   Widget _settingsButton(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      padding: const EdgeInsets.all(AppSpacing.xs),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: Tooltip(
-          message: 'Settings'.tl,
-          child: TextButton.icon(
+        child: SizedBox.square(
+          dimension: AppSizes.bookshelfItemHeight,
+          child: _sidebarIconButton(
+            context,
             key: const ValueKey('vertical-tab-settings'),
+            tooltip: 'Settings'.tl,
+            icon: Icons.settings_outlined,
+            selected: widget.settingsOpen,
             onPressed: widget.onOpenSettings,
-            icon: const Icon(
-              Icons.settings_outlined,
-              size: AppSizes.shellIconSize,
-            ),
-            label: Text('Settings'.tl),
           ),
         ),
       ),
@@ -257,7 +265,6 @@ class _VerticalTabListState extends State<VerticalTabList> {
   }
 
   Widget _fixedEntryBar(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.xs),
       child: SizedBox(
@@ -266,22 +273,52 @@ class _VerticalTabListState extends State<VerticalTabList> {
           children: [
             for (final (kind, icon, label) in _fixedEntries)
               Expanded(
-                child: IconButton(
+                child: _sidebarIconButton(
+                  context,
                   key: ValueKey('vertical-tab-entry-${kind.name}'),
                   tooltip: label.tl,
-                  color: scheme.shellForeground,
+                  icon: icon,
                   onPressed: widget.openBackground == null
                       ? null
                       : () => widget.openBackground!(
                           WorkspaceRouteRecord(kind: kind),
                           activateNow: true,
                         ),
-                  icon: Icon(icon, size: AppSizes.shellIconSize),
                 ),
               ),
           ],
         ),
       ),
+    );
+  }
+
+  /// One sidebar icon entry: the five fixed entries and the settings button
+  /// share this builder, so hit area, icon size, foreground color, hover/focus
+  /// feedback and the selected accent block cannot drift apart between them.
+  Widget _sidebarIconButton(
+    BuildContext context, {
+    required Key key,
+    required String tooltip,
+    required IconData icon,
+    bool? selected,
+    required VoidCallback? onPressed,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      key: key,
+      tooltip: tooltip,
+      color: scheme.shellForeground,
+      isSelected: selected,
+      style: IconButton.styleFrom(
+        backgroundColor: (selected ?? false)
+            ? scheme.accentContainer.withValues(
+                alpha: AppOpacity.selectedContainer,
+              )
+            : null,
+        shape: appSuperellipse(radius: AppRadius.md),
+      ),
+      onPressed: onPressed,
+      icon: Icon(icon, size: AppSizes.shellIconSize),
     );
   }
 }

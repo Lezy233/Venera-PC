@@ -14,6 +14,7 @@ import 'package:venera_next/foundation/navigation_admission.dart';
 import 'package:venera_next/foundation/selection_operation.dart';
 import 'package:venera_next/foundation/trackpad_swipe.dart';
 import 'package:venera_next/foundation/translations.dart';
+import 'package:venera_next/features/settings/settings.dart';
 import 'package:venera_next/routing/app_navigation.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
@@ -40,11 +41,20 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
   final _shellKey = GlobalKey<NaviPaneState>();
   final _unusedNavigator = GlobalKey<NavigatorState>();
   final _unusedObserver = NaviObserver();
+
+  /// Nested navigator of the settings fixed page: compact settings pushes
+  /// their category page inside the fixed layer, never into a tab.
+  final _settingsNavigator = GlobalKey<NavigatorState>();
+
+  /// Whether the settings fixed page covers the tab area. Session-only: it is
+  /// never written to a [WorkspaceTabRecord] and never persisted.
+  bool _settingsOpen = false;
+  bool get settingsOpen => _settingsOpen;
   DesktopChromeController? _chrome;
   DesktopChromeController? _boundChrome;
   late final ValueChanged<int> _navigateCallback = _navigateRoot;
   late final VoidCallback _backCallback = back;
-  late final VoidCallback _openSettings = _showSettings;
+  late final VoidCallback _openSettings = openSettings;
   late final VoidCallback _openSearch = _showSearch;
   late final WidgetBuilder _workspaceTabsBuilder = _buildWorkspaceTabs;
   late final WidgetBuilder _sideTitleBarBuilder = _buildSideTitleBar;
@@ -72,8 +82,43 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
   bool get hasSideTabBar =>
       _tabBarPosition == WorkspacePreferences.tabBarPositionSide;
 
-  void _showSettings() =>
-      openCurrent(WorkspaceRouteRecord(kind: WorkspacePageKind.settings));
+  /// Settings is a workspace-level fixed page: it covers the tab stack
+  /// instead of entering a tab's route history, so the active tab keeps its
+  /// title, its stack and its live view state. The sidebar button, the
+  /// `Settings…` menu entry and `app.openSettings` all come through here.
+  /// See `openspec/changes/fixed-settings-page` and `design-spec.md` §4.
+  void openSettings() {
+    if (_settingsOpen) return;
+    final tab = _tabs[record.activeId];
+    tab?.bindings[tab.activeRouteRecord?.id]?.rememberFocus();
+    setState(() => _settingsOpen = true);
+    _scheduleSync();
+  }
+
+  /// Closes the fixed page without touching the tab stack underneath it.
+  void _dismissSettings() {
+    if (!_settingsOpen) return;
+    setState(() => _settingsOpen = false);
+    _scheduleSync();
+  }
+
+  /// Closes the fixed page and hands focus back to the tab page it covered.
+  void _closeSettings() {
+    if (!_settingsOpen) return;
+    _dismissSettings();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _settingsOpen) return;
+      final tab = _tabs[record.activeId];
+      tab?.bindings[tab.activeRouteRecord?.id]?.restoreFocus();
+    });
+  }
+
+  /// True while a modal route — a settings floating panel or a dialog — sits
+  /// on the root navigator above the workspace. The shell back never reaches
+  /// under it; the panel owns its own Escape/close handling.
+  bool get _modalAboveWorkspace =>
+      appNavigation.rootNavigatorKey.currentState?.canPop() ?? false;
+
   void _showSearch() =>
       openCurrent(WorkspaceRouteRecord(kind: WorkspacePageKind.search));
   late final DesktopWorkspaceActions _workspaceActions =
@@ -141,6 +186,19 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
       );
     }
     record = restored;
+    // Older shells pushed settings into a tab's route stack. Settings is now a
+    // workspace fixed page, so a restored `settings` route is dropped and the
+    // tab returns to its nearest restorable parent page; a stack that only
+    // held settings falls back to the favorites root.
+    // See `openspec/changes/fixed-settings-page`.
+    for (final tab in record.tabs) {
+      tab.routes.removeWhere(
+        (route) => route.kind == WorkspacePageKind.settings,
+      );
+      if (tab.routes.isEmpty) {
+        tab.routes.add(WorkspaceRouteRecord(kind: WorkspacePageKind.favorites));
+      }
+    }
     if (record.tabs.any((tab) => tab.restoreParent)) {
       recoveryMessage =
           'Temporary pages were not restored. Returned to their previous pages.'
@@ -206,7 +264,12 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     if (chrome == null) return;
     final tab = _tabs[record.activeId];
     final local = tab?.chrome;
-    final favorites = tab?.record.current.kind == WorkspacePageKind.favorites;
+    // The settings fixed page is not a tab page: while it covers the stack the
+    // favorites page underneath is not the visible one, so its shell controls
+    // and its search target stay off.
+    final favorites =
+        !_settingsOpen &&
+        tab?.record.current.kind == WorkspacePageKind.favorites;
     local?.setFavoritesActive(favorites);
     if (!identical(_boundChrome, chrome)) {
       _boundChrome?.setWorkspaceActions(null);
@@ -269,7 +332,10 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     if (chrome == null) return;
     final tab = _tabs[record.activeId];
     chrome.setNavigationAvailability(
-      canGoBack: tab?.navigator.currentState?.canPop() ?? false,
+      // The fixed settings page closes on the shell back, so it is something
+      // to go back from even when the tab sits on its root page.
+      canGoBack:
+          _settingsOpen || (tab?.navigator.currentState?.canPop() ?? false),
       canForward: tab?.forward.isNotEmpty ?? false,
     );
   }
@@ -278,6 +344,9 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
   /// open and no tab is being dragged.
   bool _trackpadSwipeEnabled() {
     final chrome = _chrome;
+    // The settings fixed page is not a tab route: a swipe may not navigate the
+    // stack it covers.
+    if (_settingsOpen) return false;
     if (chrome == null || !(chrome.canGoBack || chrome.canForward)) {
       return false;
     }
@@ -360,6 +429,9 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     if (rememberPrevious) {
       previous?.bindings[previous.record.current.id]?.rememberFocus();
     }
+    // Activating a tab — including the fixed entries and "new tab", which all
+    // end up here — leaves the settings fixed page for the tab's own page.
+    _settingsOpen = false;
     _capture();
     record.activate(id);
     final tab = _tabs[id]!;
@@ -417,6 +489,8 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
   }
 
   void openCurrent(WorkspaceRouteRecord page) {
+    // Navigating the shell leaves the settings fixed page first.
+    _dismissSettings();
     final tab = _tabs[record.activeId];
     if (tab == null) {
       openBackground(page, activateNow: true);
@@ -430,6 +504,19 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
   }
 
   void back() {
+    if (_settingsOpen) {
+      // A settings floating panel or a dialog owns the topmost surface; the
+      // shell back neither closes it nor the page underneath it.
+      if (_modalAboveWorkspace) return;
+      final settings = _settingsNavigator.currentState;
+      if (settings != null && settings.canPop()) {
+        // Compact settings host their category page inside the fixed layer.
+        unawaited(settings.maybePop());
+        return;
+      }
+      _closeSettings();
+      return;
+    }
     final tab = _tabs[record.activeId];
     final navigator = tab?.navigator.currentState;
     if (tab == null ||
@@ -460,6 +547,8 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
       return;
     }
     final target = tab.forward.last;
+    // Forward navigates the tab stack, so it leaves the settings fixed page.
+    _dismissSettings();
     // The push below is the only one allowed to keep the forward stack.
     tab.pushingForward = true;
     try {
@@ -518,6 +607,35 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     }
   }
 
+  /// The workspace-level settings page rendered above the tab stack. It owns a
+  /// nested navigator so compact settings pushes stay inside the fixed page
+  /// instead of leaving the shell; third-level panels still go to the root
+  /// navigator through [SettingsPage.openEditor].
+  Widget _buildSettingsPage(BuildContext context) {
+    final tab = _tabs[record.activeId];
+    final page = Material(
+      color: Theme.of(context).colorScheme.contentSurface,
+      child: Navigator(
+        key: _settingsNavigator,
+        routeTraversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
+        onGenerateRoute: (settings) => AppPageRoute(
+          settings: settings,
+          builder: (_) => const SettingsPage(),
+        ),
+      ),
+    );
+    final chrome = tab?.chrome ?? _chrome;
+    if (chrome == null) return page;
+    // Like every tab page, the settings page sits under the shell's page-back
+    // scope, so compact settings keep their single back source. See
+    // `design-spec.md` §7.1 and exception E-12.
+    return DesktopChromeScope(
+      controller: chrome,
+      providesPageBack: true,
+      child: page,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Workspace feedback/empty states sit outside the individual page routes.
@@ -555,60 +673,87 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
             Expanded(
               child: Stack(
                 children: [
-                  for (final tab in _tabs.values)
-                    if (tab.mountedOnce)
-                      Positioned.fill(
-                        key: ValueKey(tab.record.id),
-                        child: Offstage(
-                          offstage: tab.record.id != record.activeId,
-                          child: TickerMode(
-                            enabled: tab.record.id == record.activeId,
-                            child: ExcludeFocus(
-                              excluding: tab.record.id != record.activeId,
-                              child: SelectionTasksScope(
-                                registry: tab.tasks,
-                                child: DesktopChromeScope(
-                                  controller: tab.chrome,
-                                  // The workspace top bar (or the vertical
-                                  // sidebar header) owns back/forward for the
-                                  // pages of this tab, so they drop their own
-                                  // back button. See `design-spec.md` §7.1.
-                                  providesPageBack: true,
-                                  child: HeroControllerScope(
-                                    controller: tab.heroes,
-                                    child: Navigator(
-                                      key: tab.navigator,
-                                      observers: [tab.observer],
-                                      routeTraversalEdgeBehavior:
-                                          TraversalEdgeBehavior.parentScope,
-                                      onGenerateInitialRoutes: (_, _) => [
-                                        for (final route
-                                            in List<WorkspaceRouteRecord>.of(
-                                              tab.record.routes,
-                                            ))
-                                          tab.route(route),
-                                      ],
-                                      onGenerateRoute: (_) => null,
+                  Positioned.fill(
+                    // The tab pages stay mounted under the settings fixed page
+                    // so scroll, selection and saved view state survive it;
+                    // only interaction is withheld while it covers them.
+                    child: IgnorePointer(
+                      ignoring: _settingsOpen,
+                      child: ExcludeFocus(
+                        excluding: _settingsOpen,
+                        child: Stack(
+                          children: [
+                            for (final tab in _tabs.values)
+                              if (tab.mountedOnce)
+                                Positioned.fill(
+                                  key: ValueKey(tab.record.id),
+                                  child: Offstage(
+                                    offstage: tab.record.id != record.activeId,
+                                    child: TickerMode(
+                                      enabled: tab.record.id == record.activeId,
+                                      child: ExcludeFocus(
+                                        excluding:
+                                            tab.record.id != record.activeId,
+                                        child: SelectionTasksScope(
+                                          registry: tab.tasks,
+                                          child: DesktopChromeScope(
+                                            controller: tab.chrome,
+                                            // The workspace top bar (or the
+                                            // vertical sidebar header) owns
+                                            // back/forward for the pages of
+                                            // this tab, so they drop their own
+                                            // back button.
+                                            // See `design-spec.md` §7.1.
+                                            providesPageBack: true,
+                                            child: HeroControllerScope(
+                                              controller: tab.heroes,
+                                              child: Navigator(
+                                                key: tab.navigator,
+                                                observers: [tab.observer],
+                                                routeTraversalEdgeBehavior:
+                                                    TraversalEdgeBehavior
+                                                        .parentScope,
+                                                onGenerateInitialRoutes:
+                                                    (_, _) => [
+                                                      for (final route
+                                                          in List<
+                                                            WorkspaceRouteRecord
+                                                          >.of(
+                                                            tab.record.routes,
+                                                          ))
+                                                        tab.route(route),
+                                                    ],
+                                                onGenerateRoute: (_) => null,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
+                            if (record.activeId == null)
+                              Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text('No tabs open'.tl),
+                                    TextButton(
+                                      onPressed: newTab,
+                                      child: Text('Open favorites'.tl),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ),
+                          ],
                         ),
                       ),
-                  if (record.activeId == null)
-                    Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('No tabs open'.tl),
-                          TextButton(
-                            onPressed: newTab,
-                            child: Text('Open favorites'.tl),
-                          ),
-                        ],
-                      ),
+                    ),
+                  ),
+                  if (_settingsOpen)
+                    Positioned.fill(
+                      key: const ValueKey('workspace-settings-page'),
+                      child: _buildSettingsPage(context),
                     ),
                 ],
               ),
@@ -633,6 +778,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
                 close: close,
                 newTab: newTab,
                 onOpenSettings: _openSettings,
+                settingsOpen: _settingsOpen,
                 visited: {
                   for (final tab in _tabs.values)
                     if (tab.mountedOnce) tab.record.id,
@@ -658,9 +804,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
           PaneActionEntry(
             label: 'Settings'.tl,
             icon: Icons.settings_outlined,
-            onTap: () => openCurrent(
-              WorkspaceRouteRecord(kind: WorkspacePageKind.settings),
-            ),
+            onTap: _openSettings,
           ),
         ],
         pageBuilder: (_) => const SizedBox(),

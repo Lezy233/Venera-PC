@@ -15,9 +15,13 @@ import 'package:venera_next/foundation/workspace_record.dart';
 
 import '../components/sidebar_presentation_test.dart' show settleSidebarWork;
 
-/// Minimal desktop workspace host. The active tab starts on a real settings
-/// page; every further page is a tracked [AppPageRoute] with a lightweight
-/// builder so the navigation model is exercised without loading feature data.
+/// Minimal desktop workspace host. The active tab starts on a real page; every
+/// further page is a tracked [AppPageRoute] with a lightweight builder so the
+/// navigation model is exercised without loading feature data.
+///
+/// Settings is no longer a restorable tab route (`workspace/fixed-settings`),
+/// so the root record uses a category page and the settings kind stays only as
+/// a tracked record the tests push and restore themselves.
 class _WorkspaceHarness {
   _WorkspaceHarness({
     required this.tester,
@@ -31,7 +35,7 @@ class _WorkspaceHarness {
   final DesktopWorkspaceState host;
   final DesktopChromeController chrome;
 
-  /// The active tab's navigator, captured from the root settings page.
+  /// The active tab's navigator, captured from the root category page.
   final NavigatorState navigator;
   final String rootId;
 
@@ -39,7 +43,7 @@ class _WorkspaceHarness {
       host.record.active!.routes.map((record) => record.id).toList();
 
   /// Restored (forwarded) pages are real routes, so a settings page mounts per
-  /// restored record; the root settings page is always mounted.
+  /// restored settings record; pushed test pages never mount one.
   int get mountedSettingsPages =>
       find.byType(SettingsPage, skipOffstage: false).evaluate().length;
 
@@ -97,7 +101,7 @@ Future<_WorkspaceHarness> _mountWorkspace(WidgetTester tester) async {
   App.dataPath = App.cachePath = directory.path;
   appdata.settings['language'] = 'en-US';
   appdata.implicitData.clear();
-  final root = WorkspaceRouteRecord(kind: WorkspacePageKind.settings);
+  final root = WorkspaceRouteRecord(kind: WorkspacePageKind.categories);
   final tab = WorkspaceTabRecord(routes: [root]);
   appdata.implicitData[WorkspaceStore.key] = WorkspaceRecord(
     directory: directory.path,
@@ -136,7 +140,7 @@ Future<_WorkspaceHarness> _mountWorkspace(WidgetTester tester) async {
   final host = tester.state<DesktopWorkspaceState>(
     find.byType(DesktopWorkspace),
   );
-  final navigator = Navigator.of(tester.element(find.byType(SettingsPage)));
+  final navigator = Navigator.of(tester.element(find.byType(CategoriesPage)));
   return _WorkspaceHarness(
     tester: tester,
     host: host,
@@ -159,7 +163,7 @@ void main() {
       );
       final c = await harness.pushPage('page-c');
       expect(harness.stack, [harness.rootId, b.id, c.id]);
-      expect(harness.mountedSettingsPages, 1);
+      expect(harness.mountedSettingsPages, 0);
       expect(find.byType(ExplorePage, skipOffstage: false), findsNothing);
       expect(harness.chrome.canGoBack, isTrue);
       expect(harness.chrome.canForward, isFalse);
@@ -190,7 +194,7 @@ void main() {
       await harness.forward();
       expect(harness.stack, [harness.rootId, b.id, c.id]);
       expect(find.byType(ExplorePage, skipOffstage: false), findsOneWidget);
-      expect(harness.mountedSettingsPages, 2);
+      expect(harness.mountedSettingsPages, 1);
       expect(harness.chrome.canGoBack, isTrue);
       expect(harness.chrome.canForward, isFalse);
       expect(tester.takeException(), isNull);
@@ -299,7 +303,7 @@ void main() {
 
       await harness.forward();
       expect(harness.stack, [harness.rootId, b.id, c.id]);
-      expect(harness.mountedSettingsPages, 2);
+      expect(harness.mountedSettingsPages, 1);
       expect(harness.chrome.canForward, isFalse);
       expect(tester.takeException(), isNull);
     },
@@ -335,7 +339,7 @@ void main() {
       expect(harness.chrome.canForward, isTrue);
       await harness.forward();
       expect(harness.stack, [harness.rootId, b.id]);
-      expect(harness.mountedSettingsPages, 2);
+      expect(harness.mountedSettingsPages, 1);
       expect(find.text('page-c'), findsNothing);
       expect(tester.takeException(), isNull);
     },

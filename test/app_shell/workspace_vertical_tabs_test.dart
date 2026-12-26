@@ -769,16 +769,29 @@ void main() {
         ),
         findsOneWidget,
       );
-      final settingsIcon = tester.getRect(
-        find.descendant(
-          of: _settingsButton,
-          matching: find.byIcon(Icons.settings_outlined),
-        ),
-      );
-      final settingsLabel = tester.getRect(
+      // The same square icon button as the five fixed entries: no text label,
+      // the same hit height, icon size and foreground color.
+      expect(_settingsButton, findsOneWidget);
+      expect(
         find.descendant(of: _settingsButton, matching: find.text('Settings')),
+        findsNothing,
       );
-      expect(settingsIcon.right, lessThanOrEqualTo(settingsLabel.left));
+      expect(settingsRect.height, entryRects.first.height);
+      expect(settingsRect.width, settingsRect.height);
+      final settingsIcon = tester.widget<Icon>(
+        find.descendant(of: _settingsButton, matching: find.byType(Icon)),
+      );
+      final entryIcon = tester.widget<Icon>(
+        find.descendant(of: _entry('search'), matching: find.byType(Icon)),
+      );
+      expect(settingsIcon.size, AppSizes.shellIconSize);
+      expect(settingsIcon.size, entryIcon.size);
+      final scheme = Theme.of(tester.element(_settingsButton)).colorScheme;
+      final settingsButton = tester.widget<IconButton>(_settingsButton);
+      final entryButton = tester.widget<IconButton>(_entry('search'));
+      expect(settingsButton.color, scheme.shellForeground);
+      expect(entryButton.color, scheme.shellForeground);
+      expect(settingsButton.style?.shape, entryButton.style?.shape);
 
       // A fixed entry and settings are keyboard focusable and activate with
       // Enter.
@@ -793,22 +806,38 @@ void main() {
       );
 
       final activeId = workspace.record.activeId;
-      final stackLength = workspace.record.active!.routes.length;
+      final stacksBefore = _routeStacks(workspace);
+      final titlesBefore = [
+        for (final tab in workspace.record.tabs) workspaceTitle(tab.current),
+      ];
       await _focusEntry(tester, _settingsButton);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await settle(tester);
+      // Settings is a workspace fixed page: the tab keeps its identity, its
+      // route stack and its title, and the sidebar button reads as selected.
       expect(workspace.record.activeId, activeId);
-      expect(workspace.record.active!.routes, hasLength(stackLength + 1));
-      expect(workspace.record.active!.current.kind, WorkspacePageKind.settings);
+      expect(_routeStacks(workspace), stacksBefore);
+      expect([
+        for (final tab in workspace.record.tabs) workspaceTitle(tab.current),
+      ], titlesBefore);
+      expect(workspace.settingsOpen, isTrue);
       expect(find.byType(SettingsPage), findsOneWidget);
+      expect(tester.widget<IconButton>(_settingsButton).isSelected, isTrue);
 
-      // Pointer activation on the settings button uses the same path.
+      // The workspace back closes the fixed page instead of popping the tab.
       workspace.back();
       await settle(tester);
+      expect(workspace.settingsOpen, isFalse);
+      expect(find.byType(SettingsPage), findsNothing);
+      expect(tester.widget<IconButton>(_settingsButton).isSelected, isFalse);
+      expect(_routeStacks(workspace), stacksBefore);
+
+      // Pointer activation on the settings button uses the same path.
       await tester.tap(_settingsButton.hitTestable());
       await settle(tester);
+      expect(workspace.settingsOpen, isTrue);
       expect(workspace.record.activeId, activeId);
-      expect(workspace.record.active!.current.kind, WorkspacePageKind.settings);
+      expect(_routeStacks(workspace), stacksBefore);
       expect(find.byType(SettingsPage), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
