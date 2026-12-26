@@ -9,12 +9,14 @@ import 'package:venera_next/components/loading.dart';
 import 'package:venera_next/components/navigation_bar.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
 import 'package:venera_next/components/scroll.dart';
+import 'package:venera_next/components/workspace_page_scope.dart';
 import 'package:venera_next/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_next/routing/app_navigation.dart';
 import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/foundation/global_state.dart';
+import 'package:venera_next/foundation/log.dart';
 import 'package:venera_next/foundation/res.dart';
 import 'package:venera_next/routing/page_jump_target.dart';
 import 'package:venera_next/routing/settings.dart';
@@ -30,7 +32,10 @@ class ExplorePage extends StatefulWidget {
 }
 
 class _ExplorePageState extends State<ExplorePage>
-    with TickerProviderStateMixin, AutomaticKeepAliveClientMixin<ExplorePage> {
+    with
+        TickerProviderStateMixin,
+        WorkspaceRefreshAction<ExplorePage>,
+        AutomaticKeepAliveClientMixin<ExplorePage> {
   late TabController controller;
 
   bool showFB = true;
@@ -90,6 +95,7 @@ class _ExplorePageState extends State<ExplorePage>
   void didChangeDependencies() {
     naviPane = NaviPane.of(context);
     super.didChangeDependencies();
+    publishWorkspaceRefresh(refreshCurrentPage);
   }
 
   @override
@@ -104,6 +110,20 @@ class _ExplorePageState extends State<ExplorePage>
     int page = controller.index;
     String currentPageId = pages[page];
     GlobalState.find<_SingleExplorePageState>(currentPageId).refresh();
+  }
+
+  /// The shell's refresh control: reloads the visible explore tab through the
+  /// same path as this page's own refresh button, without touching the tab
+  /// strip, its controller or the workspace route.
+  Future<void> refreshCurrentPage() async {
+    if (pages.isEmpty || controller.index >= pages.length) return;
+    try {
+      GlobalState.find<_SingleExplorePageState>(
+        pages[controller.index],
+      ).refresh();
+    } catch (error, stack) {
+      Log.error('Explore', 'Failed to refresh explore page: $error', stack);
+    }
   }
 
   Widget buildFAB() => Material(

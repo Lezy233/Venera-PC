@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/components/navigation_bar.dart';
 import 'package:venera_next/components/settings_save_state.dart';
@@ -9,6 +10,7 @@ import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/foundation/application_preferences.dart';
 import 'package:venera_next/foundation/global_preference_store.dart';
+import 'package:venera_next/foundation/log.dart';
 import 'package:venera_next/foundation/app_page_route.dart';
 import 'package:venera_next/foundation/navigation_admission.dart';
 import 'package:venera_next/foundation/selection_operation.dart';
@@ -130,7 +132,73 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
         previousTab: () => _cycle(-1),
         back: back,
         forward: forward,
+        refresh: refresh,
+        canRefresh: () => _chrome?.canRefresh ?? false,
       );
+
+  /// Whether a refresh is already running: a second call while the first one
+  /// has not settled is ignored (`openspec/changes/workspace-refresh-action`).
+  bool _refreshing = false;
+  bool _refreshPublishScheduled = false;
+
+  /// The active tab's topmost route reload action. Settings is a workspace
+  /// fixed page rather than a tab route, so while it covers the stack the page
+  /// underneath is not the visible one and offers no refresh; a popup route on
+  /// the tab's navigator leaves the tab without a topmost tracked route.
+  Future<void> Function()? get _activeRefreshHandler {
+    if (_settingsOpen || !mounted) return null;
+    final tab = _tabs[record.activeId];
+    if (tab == null) return null;
+    final page = tab.activeRouteRecord;
+    if (page == null) return null;
+    return tab.bindings[page.id]?.refresh;
+  }
+
+  /// Reloads the active tab's topmost page through that page's own loading
+  /// path. Refreshing is not navigation: the tab's route stack, its
+  /// forward/back history, the tab order, titles, the active tab and the
+  /// saved workspace record all stay as they are, and no tab is closed or
+  /// opened. A call while a refresh is still running is ignored.
+  Future<void> refresh() async {
+    if (_refreshing) return;
+    final handler = _activeRefreshHandler;
+    if (handler == null) return;
+    _refreshing = true;
+    _publishRefresh();
+    try {
+      await handler();
+    } catch (error, stack) {
+      Log.error('Workspace refresh', error, stack);
+    } finally {
+      _refreshing = false;
+      _publishRefresh();
+    }
+  }
+
+  /// Publishes the refresh availability of the active tab's topmost route to
+  /// the shell controls (sidebar header and folded capsule both read it).
+  void _publishRefresh() {
+    final chrome = _chrome;
+    if (chrome == null) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      // Page registrations land while the page builds; publish after the frame
+      // instead of marking the shell dirty mid-build.
+      if (_refreshPublishScheduled) return;
+      _refreshPublishScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _refreshPublishScheduled = false;
+        if (mounted) _publishRefresh();
+      });
+      return;
+    }
+    final handler = _activeRefreshHandler;
+    chrome.setRefresh(
+      refresh: handler == null ? null : refresh,
+      canRefresh: handler != null && !_refreshing,
+    );
+  }
+
   void _cycle(int direction) {
     if (record.tabs.isEmpty) return;
     final index = record.tabs.indexWhere((tab) => tab.id == record.activeId);
@@ -322,6 +390,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     );
     if (tab != null) appNavigation.mainNavigatorKey = tab.navigator;
     _refreshNavigationAvailability();
+    _publishRefresh();
   }
 
   /// Recomputes Back/Forward availability from the active tab only. It is
@@ -827,6 +896,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
     _chrome?.setRightSidebar(available: false, expanded: false);
     _chrome?.setFavoritesSearchQuery(null);
     _chrome?.setNavigationAvailability(canGoBack: false, canForward: false);
+    _chrome?.setRefresh(refresh: null);
     _chrome?.setSideTabBar(false);
     _chrome?.setWorkspaceTabs(builder: null, visible: false);
     DesktopChromeScope.setReaderActions(_chrome, null);
@@ -874,7 +944,11 @@ class _RuntimeTab {
   WorkspacePageBinding binding(WorkspaceRouteRecord record) =>
       bindings.putIfAbsent(
         record.id,
-        () => WorkspacePageBinding(record, owner._changed),
+        () => WorkspacePageBinding(
+          record,
+          owner._changed,
+          onRefreshChanged: owner._scheduleSync,
+        ),
       );
   Route<dynamic> route(WorkspaceRouteRecord record) => AppPageRoute(
     settings: RouteSettings(arguments: record),

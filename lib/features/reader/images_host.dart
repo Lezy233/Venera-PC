@@ -38,6 +38,7 @@ class ReaderImagesHost extends StatelessWidget {
     return ReaderImages(
       key: ValueKey(chapters.identity),
       imageWork: reader.imageWork,
+      reloadRequests: reader.contentReloadRequests,
       controller: reader.controller,
       beforeLoad: (scope) async {
         if (!current()) scope.cancel();

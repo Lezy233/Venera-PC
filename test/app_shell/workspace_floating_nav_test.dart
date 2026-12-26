@@ -495,6 +495,61 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'the folded capsule refreshes the active page through the chrome',
+    (tester) async {
+      final harness = await pumpWorkspace(tester);
+      expect(find.byKey(_clusterKey), findsOneWidget);
+      // No page has registered a reload handler yet.
+      expect(
+        tester.widget<IconButton>(find.byKey(_refreshKey)).onPressed,
+        isNull,
+      );
+
+      var refreshes = 0;
+      harness.chrome.setRefresh(refresh: () => refreshes++, canRefresh: true);
+      await tester.pumpAndSettle();
+      expect(find.byKey(_refreshKey), findsOneWidget);
+      expect(
+        tester.widget<IconButton>(find.byKey(_refreshKey)).onPressed,
+        isNotNull,
+      );
+
+      await tester.tap(find.byKey(_refreshKey));
+      await tester.pumpAndSettle();
+      expect(refreshes, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'the sidebar header refreshes the active page through the chrome',
+    (tester) async {
+      final harness = await pumpWorkspace(tester, expanded: true);
+      expect(find.byKey(_headerKey), findsOneWidget);
+      final refresh = headerControl(const ValueKey('sidebar-header-refresh'));
+      expect(tester.widget<IconButton>(refresh).onPressed, isNull);
+
+      var refreshes = 0;
+      harness.chrome.setRefresh(refresh: () => refreshes++, canRefresh: true);
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(refresh).onPressed, isNotNull);
+
+      await tester.tap(refresh);
+      await tester.pumpAndSettle();
+      expect(refreshes, 1);
+
+      // A running refresh disables the control in the header too.
+      harness.chrome.setRefresh(refresh: () => refreshes++, canRefresh: false);
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(refresh).onPressed, isNull);
+      await tester.tap(refresh);
+      await tester.pumpAndSettle();
+      expect(refreshes, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('the hover preview owns the controls and removes the capsule', (
     tester,
   ) async {

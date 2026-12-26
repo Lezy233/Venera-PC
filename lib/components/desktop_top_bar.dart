@@ -228,6 +228,7 @@ class DesktopFloatingNavCluster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final chrome = DesktopChromeScope.maybeOf(context);
     return DecoratedBox(
       key: clusterKey,
       decoration: appSurface(
@@ -236,7 +237,7 @@ class DesktopFloatingNavCluster extends StatelessWidget {
         side: BorderSide(color: scheme.shellBorder, width: AppSizes.hairline),
         shadows: AppShadows.floating(scheme),
       ),
-      child: const SizedBox(
+      child: SizedBox(
         width: AppSizes.floatingNavWidth,
         height: AppSizes.floatingNavHeight,
         child: Stack(
@@ -244,19 +245,21 @@ class DesktopFloatingNavCluster extends StatelessWidget {
             // Background layer: the capsule's own padding drags the window,
             // while the controls above are hit-tested first
             // (`design-spec.md` §4, §7.1).
-            Positioned.fill(
+            const Positioned.fill(
               child: DragToMoveArea(
                 key: FloatingNavScope.capsuleDragAreaKey,
                 child: SizedBox.expand(),
               ),
             ),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
               child: DesktopWorkspaceNavControls(
                 toggleKey: toggleKey,
                 backKey: backKey,
                 forwardKey: forwardKey,
                 refreshKey: refreshKey,
+                onRefresh: chrome?.refresh,
+                refreshEnabled: chrome?.canRefresh ?? false,
               ),
             ),
           ],
@@ -367,11 +370,13 @@ class _DesktopSidebarHeaderState extends State<DesktopSidebarHeader> {
           else
             const SizedBox(width: AppSpacing.sm),
           if (isMacOS) const SizedBox(width: AppSpacing.md),
-          const DesktopWorkspaceNavControls(
-            toggleKey: ValueKey('sidebar-header-toggle'),
-            backKey: ValueKey('sidebar-header-back'),
-            forwardKey: ValueKey('sidebar-header-forward'),
-            refreshKey: ValueKey('sidebar-header-refresh'),
+          DesktopWorkspaceNavControls(
+            toggleKey: const ValueKey('sidebar-header-toggle'),
+            backKey: const ValueKey('sidebar-header-back'),
+            forwardKey: const ValueKey('sidebar-header-forward'),
+            refreshKey: const ValueKey('sidebar-header-refresh'),
+            onRefresh: chrome.refresh,
+            refreshEnabled: chrome.canRefresh,
           ),
           const Expanded(
             child: DragToMoveArea(

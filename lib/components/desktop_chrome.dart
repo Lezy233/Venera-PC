@@ -48,9 +48,22 @@ class DesktopWorkspaceActions {
     required this.previousTab,
     required this.back,
     required this.forward,
+    this.refresh,
+    this.canRefresh = _neverRefreshes,
   });
   final VoidCallback newTab, closeTab, nextTab, previousTab, back, forward;
+
+  /// Reloads the active tab's topmost page. `null` when the shell around these
+  /// actions has no workspace refresh (`openspec/changes/workspace-refresh-action`).
+  final VoidCallback? refresh;
+
+  /// Whether the active page accepts a refresh right now: a page without a
+  /// registered reload handler, the settings fixed page and a refresh already
+  /// running all keep the control disabled.
+  final bool Function() canRefresh;
 }
+
+bool _neverRefreshes() => false;
 
 /// Shell-level state shared by the custom title bar, menus and shortcuts.
 /// Pages register their available sidebars/actions while they are mounted.
@@ -132,6 +145,8 @@ class DesktopChromeController extends ChangeNotifier {
   VoidCallback? _back;
   bool _canGoBack = false;
   bool _canForward = false;
+  VoidCallback? _refresh;
+  bool _canRefresh = false;
 
   bool get favoritesActive => _favoritesActive;
   bool get leftAvailable => _leftAvailable;
@@ -141,6 +156,22 @@ class DesktopChromeController extends ChangeNotifier {
   DesktopReaderActions? get readerActions => _readerActions;
   bool get canGoBack => _canGoBack;
   bool get canForward => _canForward;
+
+  /// Reloads the active tab's topmost page. `null` while that page has no
+  /// registered reload handler (the settings fixed page, a popup route or a
+  /// page without a reload), so the shell keeps the refresh control disabled.
+  VoidCallback? get refresh => _refresh;
+
+  /// Whether the shell's refresh control can fire right now: a page without a
+  /// handler, or a refresh that is still running, keeps it disabled.
+  bool get canRefresh => _canRefresh;
+
+  void setRefresh({VoidCallback? refresh, bool canRefresh = false}) {
+    if (refresh == _refresh && canRefresh == _canRefresh) return;
+    _refresh = refresh;
+    _canRefresh = canRefresh;
+    notifyListeners();
+  }
 
   void setFavoritesActive(bool value) {
     if (value == _favoritesActive) return;

@@ -27,20 +27,39 @@ bool shellProvidesPageBack(BuildContext context) =>
 
 /// One route's retained view state; never owns a business store or network cache.
 class WorkspacePageBinding extends ChangeNotifier {
-  WorkspacePageBinding(this.record, this.onChanged) {
+  WorkspacePageBinding(this.record, this.onChanged, {this.onRefreshChanged}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_disposed) _acceptsChanges = true;
     });
   }
   final WorkspaceRouteRecord record;
   final VoidCallback onChanged;
+
+  /// Called when this route's refresh action is published or withdrawn. It is
+  /// deliberately lighter than [onChanged]: refreshing a page is not a change
+  /// to the workspace record, so the owner only re-publishes shell state.
+  final VoidCallback? onRefreshChanged;
   final _captures = <String, Map<String, dynamic> Function()>{};
   final _focusTargets = <String, FocusNode>{};
   bool _active = false;
   bool _presentationActive = false;
   bool _acceptsChanges = false;
   bool _disposed = false;
+
+  Future<void> Function()? _refresh;
   bool get active => _active;
+
+  /// The reload action this route exposes to the shell's refresh control;
+  /// `null` keeps the control disabled. Only the active tab's topmost route is
+  /// consulted, so a covered route keeps its registration without being able
+  /// to answer the shell's refresh.
+  Future<void> Function()? get refresh => _refresh;
+
+  void setRefreshHandler(Future<void> Function()? handler) {
+    if (_refresh == handler) return;
+    _refresh = handler;
+    onRefreshChanged?.call();
+  }
 
   /// The foreground page may retain its chrome beneath a popup while its
   /// input and background work remain inactive.
@@ -157,6 +176,52 @@ mixin WorkspaceViewState<W extends StatefulWidget> on State<W> {
   @override
   void dispose() {
     _workspaceBinding?.detach(workspaceViewKey);
+    super.dispose();
+  }
+}
+
+/// Publishes the page's own reload as the shell's refresh action
+/// (`openspec/changes/workspace-refresh-action`).
+///
+/// The registration lives on the [WorkspacePageBinding] of the route the page
+/// belongs to. The shell only consults the active tab's topmost route, so a
+/// page covered by another route — or living in a background tab — keeps its
+/// registration without answering the refresh control, and the registration
+/// disappears when the page is disposed or its route leaves the stack.
+///
+/// Refreshing is not navigation: nothing here touches the route stack, the
+/// history, the tab order or the workspace record.
+mixin WorkspaceRefreshAction<T extends StatefulWidget> on State<T> {
+  WorkspacePageBinding? _refreshBinding;
+  Future<void> Function()? _publishedRefresh;
+
+  /// Publishes [handler] as this route's refresh action; `null` (or never
+  /// publishing) keeps the shell's refresh control disabled on this page.
+  @protected
+  void publishWorkspaceRefresh(Future<void> Function()? handler) {
+    final binding = _refreshBinding ?? WorkspacePageScope.read(context);
+    if (!identical(binding, _refreshBinding)) {
+      _withdrawRefresh();
+      _refreshBinding = binding;
+    }
+    _publishedRefresh = handler;
+    binding?.setRefreshHandler(handler);
+  }
+
+  /// Withdraws only this page's own registration: the binding may already be
+  /// answering for a nested page that published after it.
+  void _withdrawRefresh() {
+    final binding = _refreshBinding;
+    final handler = _publishedRefresh;
+    if (binding == null || handler == null) return;
+    if (binding.refresh == handler) binding.setRefreshHandler(null);
+  }
+
+  @override
+  void dispose() {
+    _withdrawRefresh();
+    _refreshBinding = null;
+    _publishedRefresh = null;
     super.dispose();
   }
 }

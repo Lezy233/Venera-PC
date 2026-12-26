@@ -6,7 +6,7 @@ import 'package:venera_next/features/favorites/favorites_scope.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_memory_info/flutter_memory_info.dart';
@@ -139,7 +139,8 @@ class ReaderState extends State<Reader>
     with
         ReaderImagePerPageHandler,
         WidgetsBindingObserver,
-        WorkspaceViewState<Reader>
+        WorkspaceViewState<Reader>,
+        WorkspaceRefreshAction<Reader>
     implements ShortcutTarget {
   bool _workspaceActive = true;
   bool _workspacePresentationActive = true;
@@ -182,6 +183,9 @@ class ReaderState extends State<Reader>
 
   void _bindWorkspaceActivity() {
     bindWorkspaceView();
+    // The reader, not the loading wrapper around it, owns the route's refresh:
+    // reloading the current chapter must leave the reader mounted.
+    publishWorkspaceRefresh(reloadCurrentChapter);
     final binding = WorkspacePageScope.watch(context);
     // ReaderWithLoading already obtained this metadata for reading. Reuse it
     // for the retained tab; a title must never start another details request.
@@ -249,6 +253,22 @@ class ReaderState extends State<Reader>
 
   void updateShell() {
     if (!_stateDisposed && mounted) _shellChanges.value++;
+  }
+
+  final _contentReloads = ValueNotifier<int>(0);
+
+  /// Requests from the shell's refresh control. [ReaderImages] listens to this
+  /// and restarts its own content attempt, so a reload never has to rebuild
+  /// the reader or write the workspace view.
+  ValueListenable<int> get contentReloadRequests => _contentReloads;
+
+  /// Reloads the current chapter through the reader's existing content path
+  /// (the same restart its error retry performs). The page-position strategy
+  /// stays the reader's own, and neither the reader nor the tab stack changes:
+  /// the route, its history and the workspace record are untouched.
+  Future<void> reloadCurrentChapter() async {
+    if (!mounted || _stateDisposed || _sessionFrozen || _session.isHeld) return;
+    _contentReloads.value++;
   }
 
   void onViewportChanged(ReaderImageViewController viewport, bool attached) {
@@ -2009,6 +2029,7 @@ class ReaderState extends State<Reader>
     disposeReaderWindow();
     _targetValidity.dispose();
     _shellChanges.dispose();
+    _contentReloads.dispose();
     _workspacePage?.unregisterFocus('reader-canvas', focusNode);
     _resumeWorkspaceImages?.call();
     _resumeWorkspaceImages = null;
