@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/gesture.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/appdata.dart';
@@ -376,15 +377,12 @@ class _ShortcutKeycap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(AppRadius.pill);
+    final shape = appPill();
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: appSurface(
         color: colors.contentSurfaceHigh,
-        borderRadius: radius,
-        border: Border.all(
-          color: colors.contentBorder,
-          width: AppSizes.hairline,
-        ),
+        radius: AppRadius.pill,
+        side: BorderSide(color: colors.contentBorder, width: AppSizes.hairline),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -394,7 +392,7 @@ class _ShortcutKeycap extends StatelessWidget {
           Flexible(
             child: ClickInkWell(
               onTap: onReplace,
-              borderRadius: radius,
+              customBorder: shape,
               splashFactory: NoSplash.splashFactory,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -414,7 +412,7 @@ class _ShortcutKeycap extends StatelessWidget {
             message: 'Remove shortcut'.tl,
             child: ClickInkWell(
               onTap: onRemove,
-              borderRadius: radius,
+              customBorder: shape,
               splashFactory: NoSplash.splashFactory,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(

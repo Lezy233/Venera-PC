@@ -1060,7 +1060,10 @@ class _ComicPageLoadingPlaceHolder extends StatelessWidget {
     }
 
     return Shimmer(
-      color: context.isDarkMode ? Colors.grey.shade700 : Colors.white,
+      // Theme highlight instead of hardcoded white/grey: `surfaceBright` is
+      // brighter than the placeholder `surfaceContainerLow` blocks in both
+      // light and dark schemes (`design-spec.md` §2).
+      color: context.colorScheme.surfaceBright,
       child: Column(
         children: [
           Appbar(title: Text(""), backgroundColor: context.colorScheme.surface),

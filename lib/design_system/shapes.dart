@@ -130,3 +130,29 @@ ShapeBorderClipper appShapeClipper({
     shape: appSuperellipseFrom(borderRadius ?? BorderRadius.circular(radius)),
   );
 }
+
+/// The superellipse outline of [rect] as a [Path].
+///
+/// For `CustomPainter`s that paint their own geometry (progress bars, scroll
+/// indicators) and therefore cannot take a [ShapeDecoration]: the path comes
+/// from [appSuperellipse], so the corners stay continuous rather than circular
+/// (`design-spec.md` §1). See also [appSuperellipseCapPath].
+Path appSuperellipsePath(Rect rect, {double radius = AppRadius.md}) {
+  return appSuperellipse(radius: radius).getOuterPath(rect);
+}
+
+/// A superellipse outline rounded on one vertical edge only.
+///
+/// The desktop scroll indicator keeps its trailing edge flush with the
+/// viewport, so only the [leading] edge (or the trailing one with
+/// `leading: false`) carries the corner radius. Passing [rect.width] as the
+/// radius fully rounds that end into a cap, matching the former `arcToPoint`
+/// D-shape with continuous corners.
+Path appSuperellipseCapPath(Rect rect, {bool leading = true}) {
+  final radius = Radius.circular(rect.width);
+  return appSuperellipseFrom(
+    leading
+        ? BorderRadius.horizontal(left: radius)
+        : BorderRadius.horizontal(right: radius),
+  ).getOuterPath(rect);
+}

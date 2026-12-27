@@ -121,10 +121,11 @@ const designAllowances = <DesignAllowance>[
   DesignAllowance(
     ruleId: 'raw_circular_radius',
     path: 'lib/design_system/shapes.dart',
-    maxMatches: 8,
+    maxMatches: 9,
     reason:
         '超椭圆辅助函数自身：RoundedSuperellipseBorder 的 borderRadius 参数类型就是 '
-        'BorderRadiusGeometry，这里是把圆弧半径转成超椭圆的唯一入口（design-spec §1）。',
+        'BorderRadiusGeometry，这里是把圆弧半径转成超椭圆的唯一入口（design-spec §1）；'
+        'appSuperellipsePath / appSuperellipseCapPath 也只把半径喂给超椭圆路径。',
   ),
   DesignAllowance(
     ruleId: 'raw_circular_radius',
@@ -168,14 +169,6 @@ const designAllowances = <DesignAllowance>[
   ),
   DesignAllowance(
     ruleId: 'raw_circular_radius',
-    path: 'lib/components/scroll.dart',
-    maxMatches: 2,
-    reason:
-        '滚动指示器 CustomPainter 用 arcToPoint 画圆弧端头（Canvas 路径无超椭圆 API）；'
-        '已登记 A-03，只登记不返工。',
-  ),
-  DesignAllowance(
-    ruleId: 'raw_circular_radius',
     path: 'lib/components/side_bar.dart',
     maxMatches: 1,
     reason: '作为 appSurface(borderRadius:) 的入参；off-scale 16 已由 E-05 登记。',
@@ -196,7 +189,7 @@ const designAllowances = <DesignAllowance>[
     ruleId: 'raw_circular_radius',
     path: 'lib/features/favorites/local_favorites_page.dart',
     maxMatches: 1,
-    reason: 'E-14：OutlineInputBorder 保留圆弧；off-scale 6 另登记为 A-04。',
+    reason: 'E-14：OutlineInputBorder 保留圆弧；半径已统一到 AppRadius.md（8）。',
   ),
   DesignAllowance(
     ruleId: 'raw_circular_radius',
@@ -213,18 +206,6 @@ const designAllowances = <DesignAllowance>[
   ),
   DesignAllowance(
     ruleId: 'raw_circular_radius',
-    path: 'lib/features/reader/chapter_swipe_indicator.dart',
-    maxMatches: 2,
-    reason: 'RRect.fromLTRBR + drawRRect 画进度条圆角；已登记 A-02，只登记不返工。',
-  ),
-  DesignAllowance(
-    ruleId: 'raw_circular_radius',
-    path: 'lib/features/settings/keyboard_shortcuts.dart',
-    maxMatches: 1,
-    reason: '键位胶囊 BoxDecoration(borderRadius:) 是真实圆弧；已登记 A-01，待迁移 appSurface。',
-  ),
-  DesignAllowance(
-    ruleId: 'raw_circular_radius',
     path: 'lib/features/settings/settings_page.dart',
     maxMatches: 1,
     reason: 'E-14：设置搜索框用 OutlineInputBorder，Flutter InputBorder 没有超椭圆变体。',
@@ -237,12 +218,10 @@ const designAllowances = <DesignAllowance>[
   ),
 
   // ---- rounded_rectangle_border -------------------------------------------
-  DesignAllowance(
-    ruleId: 'rounded_rectangle_border',
-    path: 'lib/features/comic_details/archive_download_dialog.dart',
-    maxMatches: 2,
-    reason: '归档下载对话框 ExpansionTile 的 shape/collapsedShape 仍为圆弧；已登记 A-05。',
-  ),
+  // `lib/features/comic_details/archive_download_dialog.dart` used to carry
+  // A-05 (ExpansionTile shape/collapsedShape with `RoundedRectangleBorder`);
+  // it now uses `appSuperellipse()`, so any new rounded-rectangle border there
+  // fails the gate.
 
   // ---- raw_rrect_clip ------------------------------------------------------
   DesignAllowance(
@@ -258,12 +237,6 @@ const designAllowances = <DesignAllowance>[
     path: 'lib/features/favorites/comic_reorder_page.dart',
     maxMatches: 1,
     reason: 'E-13：第三方拖拽代理类型锁定为 BoxDecoration?。',
-  ),
-  DesignAllowance(
-    ruleId: 'box_decoration_border_radius',
-    path: 'lib/features/settings/keyboard_shortcuts.dart',
-    maxMatches: 1,
-    reason: '键位胶囊自行绘制圆角；已登记 A-01，待迁移 appSurface。',
   ),
 
   // ---- elevation_shadow_nonzero -------------------------------------------
@@ -363,13 +336,6 @@ const designAllowances = <DesignAllowance>[
     path: 'lib/features/comic_details/archive_download_dialog.dart',
     maxMatches: 1,
     reason: '对话框遮罩回退值 Colors.black54；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/features/comic_details/comic_page.dart',
-    maxMatches: 1,
-    reason:
-        '详情 loading 占位的 Shimmer 高亮色 Colors.white / Colors.grey.shade700；已登记 A-08。',
   ),
   DesignAllowance(
     ruleId: 'bare_black_white_color',

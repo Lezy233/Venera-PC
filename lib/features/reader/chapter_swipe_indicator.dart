@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
@@ -82,22 +84,23 @@ class _ProgressPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
     final paint = Paint()
       ..color = backgroundColor
       ..style = PaintingStyle.fill;
-    canvas.drawRRect(
-      RRect.fromLTRBR(0, 0, size.width, size.height, Radius.circular(16)),
+    // Capsule ends (former `Radius.circular(16)` clamped to half the height)
+    // drawn as continuous superellipse paths (`design-spec.md` §1).
+    canvas.drawPath(
+      appSuperellipsePath(Offset.zero & size, radius: AppRadius.pill),
       paint,
     );
 
+    if (value <= 0) return;
     paint.color = color;
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-        0,
-        0,
-        size.width * value,
-        size.height,
-        Radius.circular(16),
+    canvas.drawPath(
+      appSuperellipsePath(
+        Rect.fromLTWH(0, 0, size.width * value, size.height),
+        radius: AppRadius.pill,
       ),
       paint,
     );

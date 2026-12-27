@@ -6,6 +6,7 @@ import 'package:venera_next/components/loading.dart';
 import 'package:venera_next/components/message.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/components/window_selection_task.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/features/comic_source/comic_source_api.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/log.dart';
@@ -316,12 +317,8 @@ class _ArchiveDownloadDialogState extends State<ArchiveDownloadDialog> {
             RadioListTile<int>(value: -1, title: Text("Normal".tl)),
             ExpansionTile(
               title: Text("Archive".tl),
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.zero,
-              ),
-              collapsedShape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.zero,
-              ),
+              shape: appSuperellipse(),
+              collapsedShape: appSuperellipse(),
               onExpansionChanged: (expanded) {
                 if (expanded && (archives == null || error != null)) retry();
               },
