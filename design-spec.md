@@ -1,6 +1,6 @@
 # Venera-PC 设计契约（design-spec）
 
-- 版本：v0.12（2026-12-27：设置改为工作区级固定页面且侧栏设置按钮统一为方形图标按钮；侧栏头部与悬浮胶囊新增第四键「刷新」并更新胶囊宽 168/避让 176；设计一致性不变式：loading/error/loaded 共享居中帧、壳层背景连续、拖拽代理/ Tooltip 使用超椭圆与壳层表面；原生红绿灯间距以系统实测为准）
+- 版本：v0.13（2026-12-27：清零设计审计 A-01–A-10 剩余项——圆角/自绘超椭圆路径、elevation→AppShadows/平面表面、裸黑白色迁移主题角色；墨水屏纯黑纯白与封面叠加记为 E-18/E-19；全部 ReorderableListView 使用共享超椭圆拖拽代理）
 - 状态：生效中。本文件是 Venera-PC 全部 UI 的唯一设计契约。
 - 代码 token：`lib/design_system/tokens.dart`、`lib/design_system/breakpoints.dart`
 - 维护规则：任何 UI 相关 change 的 proposal/design MUST 引用本文件对应章节；实现与本文件冲突时 MUST 先更新本文件再实现。代码中确有理由偏离契约的个案 MUST 登记到文末「例外清单」，否则视为违规。
@@ -283,3 +283,5 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | E-15 | `lib/features/settings/keyboard_shortcuts.dart` | 快捷键行高约 56px（40 紧凑按钮 + 16 上下内边距）；多键位（3+）或极窄时键位胶囊换行 | 保持图标按钮可点尺寸与多键位可读性的折中；单键位即单行 | 2026-12-19 |
 | E-16 | `lib/features/favorites/author_shelf_model.dart` / `favorites_repository.dart` | 旧作者栏三态与每作者顺序相关表/API 保留未删，但 UI 不再读写 | 数据兼容与避免删表迁移；新建作者视图仅用 `authorShelves()` 分组，旧表作为历史只读字段保留 | 2026-12-19 |
 | E-17 | `lib/components/floating_nav_scope.dart` `FloatingNavLeadingYield` | 窄容器（如收藏文件夹窄面板约 240 宽）头部按可用宽度收敛避让量，小于 `floatingNavLeadingInset`(176) | 避免窄面板头部溢出；宽页头仍让满 176 | 2026-12-27 |
+| E-18 | `lib/features/reader/eink_refresh.dart` | 墨水屏刷新使用硬编码纯黑/纯白 | 硬件全刷语义要求纯黑/纯白，不属于主题语义色 | 2026-12-27 |
+| E-19 | `lib/features/comic_widgets/comic_tile.dart` | 封面图之上的角标/文字使用纯白/纯黑及半透明黑遮罩 | 图片内容任意明暗，纯白/黑叠加保证角标与标题可读性，不随主题表面色变化 | 2026-12-27 |
