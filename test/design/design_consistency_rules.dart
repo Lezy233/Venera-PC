@@ -10,8 +10,8 @@ import 'design_consistency_scanner.dart';
 /// * a registered `design-spec.md` exception (E-05 / E-13 / E-14),
 /// * a radius that is only *fed into* a superellipse helper
 ///   (`appSuperellipseFrom` / `appSurface` / `appClipRRect`), or
-/// * a defect logged in `doc/design-audit-2026-12-27.md` and owned by T7:E or
-///   a follow-up change.
+/// * a defect logged in `doc/design-audit-2026-12-27.md` and owned by a
+///   follow-up change.
 ///
 /// New matches always fail — including a second match in a file that is
 /// already allowlisted, because every allowance carries its baseline count.
@@ -445,12 +445,10 @@ const designAllowances = <DesignAllowance>[
   ),
 
   // ---- reorderable_missing_proxy_decorator ---------------------------------
-  DesignAllowance(
-    ruleId: 'reorderable_missing_proxy_decorator',
-    path: 'lib/app_shell/workspace/vertical_tab_list.dart',
-    maxMatches: 1,
-    reason: 'D-03 已知缺陷（竖向标签拖拽代理为默认矩形 Material），由 T7:E 1.4 修复。',
-  ),
+  // `lib/app_shell/workspace/vertical_tab_list.dart` used to carry D-03 (default
+  // rectangular drag proxy); T7:E 1.4 fixed it with a custom `proxyDecorator`,
+  // so its allowance is gone — a second `ReorderableListView` added there now
+  // fails the gate.
   DesignAllowance(
     ruleId: 'reorderable_missing_proxy_decorator',
     path: 'lib/app_shell/workspace/workspace_tab_strip.dart',
@@ -471,10 +469,8 @@ const designAllowances = <DesignAllowance>[
   ),
 
   // ---- theme_missing_tooltip_theme ----------------------------------------
-  DesignAllowance(
-    ruleId: 'theme_missing_tooltip_theme',
-    path: 'lib/main.dart',
-    maxMatches: 1,
-    reason: 'D-04 已知缺陷（暗色 Tooltip 走框架默认白底），由 T7:E 1.4 修复。',
-  ),
+  // `lib/main.dart` used to carry D-04 (dark tooltips fell back to the
+  // framework's white bubble); T7:E 1.4 sets `tooltipTheme` from
+  // `appTooltipTheme` (`lib/design_system/theme.dart`), so any new `ThemeData`
+  // without a tooltip surface now fails the gate.
 ];

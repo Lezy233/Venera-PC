@@ -10,6 +10,71 @@ import 'package:venera_next/foundation/workspace_record.dart';
 import 'package:venera_next/foundation/workspace_tab_drag.dart';
 import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
 
+/// Horizontal inset of a vertical tab block inside its row. The drag proxy
+/// floats its surface at the same inset, so a lifted tab keeps the resting
+/// tab's geometry (`design-spec.md` §4 设计一致性不变式 ③).
+const double _tabHorizontalInset = AppSpacing.sm;
+
+/// Decorates the drag proxy of one vertical tab (`design-spec.md` §4 设计一致性
+/// 不变式 ③).
+///
+/// The framework's default proxy wraps the dragged item in a rectangular
+/// [Material] whose elevation animates 0 → 6: it paints an opaque block across
+/// the whole row and drops the tab's superellipse corners. Here the item keeps
+/// its own superellipse surface and an inset superellipse plate floats behind
+/// it — `contentSurfaceRaised` fill, 1px `shellBorder` and
+/// [AppShadows.floating] fading in with the lift animation — so a lifted tab
+/// reads as the same block, lifted.
+Widget _tabDragProxy(Widget child, int index, Animation<double> animation) {
+  return AnimatedBuilder(
+    animation: animation,
+    child: child,
+    builder: (context, child) {
+      final scheme = Theme.of(context).colorScheme;
+      final lift = Curves.easeOut.transform(animation.value);
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: _tabHorizontalInset,
+            right: _tabHorizontalInset,
+            top: 0,
+            bottom: 0,
+            child: DecoratedBox(
+              key: const ValueKey('vertical-tab-drag-proxy'),
+              decoration: appSurface(
+                color: scheme.contentSurfaceRaised,
+                radius: AppRadius.md,
+                side: BorderSide(
+                  color: scheme.shellBorder,
+                  width: AppSizes.hairline,
+                ),
+                shadows: _floatingShadows(scheme, lift),
+              ),
+            ),
+          ),
+          child!,
+        ],
+      );
+    },
+  );
+}
+
+/// [AppShadows.floating] scaled by the proxy's lift (0 = still resting on the
+/// list, 1 = fully lifted), so the shadow grows in with the drag animation
+/// instead of appearing at full strength on the first frame.
+List<BoxShadow>? _floatingShadows(ColorScheme scheme, double lift) {
+  if (lift <= 0) return null;
+  return [
+    for (final shadow in AppShadows.floating(scheme))
+      BoxShadow(
+        color: shadow.color.withValues(alpha: shadow.color.a * lift),
+        blurRadius: shadow.blurRadius * lift,
+        offset: shadow.offset * lift,
+      ),
+  ];
+}
+
 /// The vertical tab list shown in the bookshelf sidebar when the tab bar
 /// position is `side`.
 ///
@@ -186,6 +251,10 @@ class _VerticalTabListState extends State<VerticalTabList> {
                             scrollDirection: Axis.vertical,
                             buildDefaultDragHandles: false,
                             padding: EdgeInsets.zero,
+                            // Keep the tab's superellipse surface and shell
+                            // tokens while it is lifted instead of the
+                            // framework's rectangular default proxy.
+                            proxyDecorator: _tabDragProxy,
                             itemCount: record.tabs.length,
                             // ignore: deprecated_member_use
                             onReorder: (oldIndex, newIndex) {
@@ -381,7 +450,7 @@ class _VerticalTabState extends State<_VerticalTab> {
         : base;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(horizontal: _tabHorizontalInset),
       child: Semantics(
         selected: active,
         button: true,

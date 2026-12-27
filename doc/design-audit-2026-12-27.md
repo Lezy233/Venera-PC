@@ -1,9 +1,9 @@
 # 设计一致性审计缺陷清单（2026-12-27）
 
-- 变更：`openspec/changes/design-consistency-audit`（task 1.1 审计基础）
+- 变更：`openspec/changes/design-consistency-audit`（task 1.1 审计基础，T7:E 收口 1.2–1.5）
 - 契约：`design-spec.md` v0.12 §1（超椭圆圆角）、§2（token/禁止硬编码）、§2.4（默认平面阴影）、§4 设计一致性不变式 ①②③④
 - 状态：**待修** = 已确认、尚未修复；**已修** = 已修复并有回归断言；**例外候选** = 建议登记到 `design-spec.md` §8 例外清单
-- 本清单只登记不返工：产品缺陷修复由 T7:E（tasks 1.2–1.4）及后续 change 负责
+- T7:E（tasks 1.2–1.4）修掉 D-01 / D-02 / D-03 / D-04 与 N-01（四个矩阵条目全部翻为「已满足」）；A-01…A-10 仍为只登记不返工，由后续 change 负责
 
 ## 0. 审计入口
 
@@ -17,46 +17,52 @@
 
 矩阵条目与缺陷的对应关系：
 
-| 条目 id | 覆盖对象 | 状态 | 视口 | 关联缺陷 |
-|---|---|---|---|---|
-| `comic-details` | 漫画详情 loading / loaded | loading、loaded | compact、wide | D-02 |
-| `sidebar-vertical-tabs` | 侧栏悬浮面板 + 竖向标签列表 | pinned | wide | D-01 |
-| `vertical-tab-drag-proxy` | 竖向标签拖拽代理 | dragging | compact、wide | D-03 |
-| `tooltip` | 侧栏图标 Tooltip 气泡 | hover | compact、wide | D-04 |
+| 条目 id | 覆盖对象 | 状态 | 视口 | 关联缺陷 | 本轮结果（T7:E 后） |
+|---|---|---|---|---|---|
+| `comic-details` | 漫画详情 loading / loaded | loading、loaded | compact、wide | D-02 | 已满足 |
+| `sidebar-vertical-tabs` | 侧栏悬浮面板 + 竖向标签列表 | pinned | wide | D-01 | 已满足 |
+| `vertical-tab-drag-proxy` | 竖向标签拖拽代理 | dragging | compact、wide | D-03 | 已满足 |
+| `tooltip` | 侧栏图标 Tooltip 气泡 | hover | compact、wide | D-04 | 已满足 |
 
 已知缺陷**不**用断言钉死当前错误值：条目只测量并登记 `violated` 现状（报告里显示「仍存在 / 已满足」），修复后报告自动翻转而测试保持通过；断言只覆盖「现在与修复后都必须成立」的不变式。
 
-静态门禁当前基线：89 处匹配，全部登记在 `test/design/design_consistency_rules.dart` 的 `designAllowances`（含原因）。文件内匹配数超过基线即失败，低于基线则由「白名单没有过期条目」用例要求同步清理。
+静态门禁当前基线：53 条白名单、共 86 处匹配（T7:E 修掉 D-03 / D-04 后各删除一条白名单，`lib/main.dart` 与 `lib/app_shell/workspace/vertical_tab_list.dart` 已不再有匹配），全部登记在 `test/design/design_consistency_rules.dart` 的 `designAllowances`（含原因）。文件内匹配数超过基线即失败，低于基线则由「白名单没有过期条目」用例要求同步清理。
 
 ## 1. 背景层级（壳层 / 内容表面连续）
 
 ### D-01 深色侧栏悬浮面板外 8px 纯黑缝隙
 
-- 状态：**待修**（T7:E task 1.3）
-- 涉及文件：`lib/components/bookshelf_workspace.dart`（`_sidebarPanel` 的 `Padding(EdgeInsets.all(AppSpacing.sm))`；`_buildLayers` 根 `Stack` 未绘制背景）
+- 状态：**已修**（T7:E task 1.3）
+- 涉及文件：`lib/components/bookshelf_workspace.dart`（`build()` 根 `ColoredBox(key: 'bookshelf-workspace-background', color: contentSurface)` 覆盖整块工作区）、`lib/app_shell/workspace/desktop_workspace.dart`（工作区根 `Material` 改为 `contentSurface`）
 - 现象：侧栏是四面内嵌 8px 的悬浮面板，面板外的 8px 缝隙没有 Flutter 侧背景，直接透出原生窗口底色（深色下近纯黑），与内容区底色割裂。
-- 验证方式：矩阵条目 `sidebar-vertical-tabs`（wide × light/dark，state=pinned）采样缝隙像素 `gapColor` 与内容表面 `expectedContentSurface`；修复后两者应相等（`contentSurface` 连续）。另见 N-01。
-- 当前实测（`build/design_audit/report.md`）：`gapColor = #00000000`（未绘制，透明），内容表面 dark `#ff0f1114` / light `#ffffffff`；light 下同样是透明缝隙，只是窗口底色恰好接近浅色而不如深色明显。
+- 修复：workspace/shell 根显式绘制连续 `contentSurface` 背景；面板仍是 `contentSurfaceRaised` + 1px `shellBorder` + `AppShadows.floating` 的悬浮卡，层次不变。
+- 验证方式：矩阵条目 `sidebar-vertical-tabs`（wide × light/dark，state=pinned）采样缝隙像素 `gapColor` 与内容表面 `expectedContentSurface`；两者相等即连续。另见 N-01。
+- 实测（T7:E 后，`build/design_audit/report.md`）：`gapColor = #ff0f1114` == dark 内容表面（修复前 `#00000000` 透明）；light `gapColor = #ffffffff` == light 内容表面。矩阵结果 **已满足**（修复前「仍存在」）。
+- 回归断言：`test/app_shell/bookshelf_sidebar_panel_test.dart` 断言根背景 token == `contentSurface` 且覆盖整块工作区（light/dark 两格）。
 
 ## 2. 默认样式漏网（框架默认形状 / 阴影 / 颜色）
 
 ### D-03 竖向标签拖拽代理为默认矩形 Material
 
-- 状态：**待修**（T7:E task 1.4）
-- 涉及文件：`lib/app_shell/workspace/vertical_tab_list.dart`（`ReorderableListView.builder` 未提供 `proxyDecorator`）
+- 状态：**已修**（T7:E task 1.4）
+- 涉及文件：`lib/app_shell/workspace/vertical_tab_list.dart`（`ReorderableListView.builder` 提供 `proxyDecorator: _tabDragProxy`）
 - 现象：拖起标签时框架默认代理是 `Material(elevation: 0→6)`，无 `shape`，即矩形块 + 默认阴影，源条目的超椭圆形状丢失。
-- 验证方式：矩阵条目 `vertical-tab-drag-proxy`（state=dragging）读取拖拽代理 `Material` 的 `shape`/`elevation`/`color`；修复后代理应保留超椭圆形状与壳层表面。
-- 门禁：规则 `reorderable_missing_proxy_decorator`（白名单条目指向本缺陷）。
-- 当前实测：代理 `Material shape=null(矩形默认)`、`elevation≈5.78`（0→6 动画中），源条目本身是 `RoundedSuperellipseBorder`（断言已覆盖）。
+- 修复：自定义代理保留源条目自身的超椭圆 Material，并在其后叠一块同几何的超椭圆浮起表面（`ValueKey('vertical-tab-drag-proxy')`：`contentSurfaceRaised` 底色、`AppRadius.md` 超椭圆、1px `shellBorder`、`AppShadows.floating` 随拖起动画淡入）；不再产生任何 `elevation > 0` 的 Material。
+- 验证方式：矩阵条目 `vertical-tab-drag-proxy`（state=dragging）断言代理表面为 `RoundedSuperellipseBorder` + `contentSurfaceRaised` + `shellBorder`，并登记是否仍有 elevation 代理 Material。
+- 门禁：规则 `reorderable_missing_proxy_decorator`；本文件的白名单已删除（再缺代理即失败）。
+- 实测（T7:E 后）：框架默认 elevation 代理 0 处；代理表面 `RoundedSuperellipseBorder`，dark `#ff191c1f` / light `#fff3f3f8`（`contentSurfaceRaised`）。矩阵结果 **已满足**（修复前「仍存在」：`shape=null`、`elevation≈5.78`）。
+- 回归断言：`test/app_shell/vertical_tab_list_test.dart`（拖起后无 elevation Material、代理为超椭圆 + 壳层表面 + 浮起阴影）。
 
 ### D-04 暗色 Tooltip 为默认白底气泡
 
-- 状态：**待修**（T7:E task 1.4）
-- 涉及文件：`lib/main.dart`（`ThemeData` 未设置 `tooltipTheme`）；气泡实现见 Flutter `Tooltip` 默认装饰（暗色 `Colors.white.withOpacity(0.9)` + `BorderRadius.circular(4)`）
+- 状态：**已修**（T7:E task 1.4）
+- 涉及文件：`lib/main.dart`（`ThemeData.tooltipTheme`）、`lib/design_system/theme.dart`（共享的 `appTooltipTheme`）
 - 现象：暗色主题下悬浮提示是白色气泡 + 圆弧圆角，未走壳层表面 token。
+- 修复：`tooltipTheme` 用 `contentSurfaceHigh` 底、`AppRadius.sm` 超椭圆、1px `shellBorder`、`AppShadows.floating`、`shellForeground` 文字（字体族跟随 `ThemeData`），padding 走 `AppSpacing`；审计 harness 与 `lib/main.dart` 共用同一构造。
 - 验证方式：矩阵条目 `tooltip`（state=hover）读取气泡 `DecoratedBox` 的底色/圆角并采样像素；修复后应命中壳层表面 token（`contentSurfaceHigh` / `contentSurfaceRaised` / `shellSurface`）。
-- 门禁：规则 `theme_missing_tooltip_theme`（白名单条目指向本缺陷）。
-- 当前实测：dark 气泡底色 `#e6ffffff`（白，alpha 0.9）、light `#e6616161`，圆角 `BorderRadius.circular(4.0)`（框架默认，圆弧）。
+- 门禁：规则 `theme_missing_tooltip_theme`；`lib/main.dart` 的白名单已删除（再出现无 `tooltipTheme` 的 `ThemeData` 即失败）。
+- 实测（T7:E 后）：dark 气泡底色 `#ff282a2e`（`contentSurfaceHigh`）、light `#ffe7e8ed`，圆角 `RoundedSuperellipseBorder`（半径 `AppRadius.sm`）。矩阵结果 **已满足**（修复前「仍存在」：dark `#e6ffffff` 白底 + 圆弧 4）。
+- 回归断言：`test/design_system/tooltip_theme_test.dart`（light/dark 主题字段与真实气泡渲染）。
 
 ### A-01 键位胶囊仍用 `BoxDecoration(borderRadius:)` 圆弧
 
@@ -112,9 +118,11 @@
 
 ### A-09 其余 `ReorderableListView` 缺少 `proxyDecorator`
 
-- 状态：**待修**（T7:E task 1.4 的审计范围）
+- 状态：**待修**（T7:E task 1.4 已审计完范围，不在本 change 返工）
 - 涉及文件：`lib/app_shell/workspace/workspace_tab_strip.dart`（横向标签条）、`lib/features/favorites/folder_order_dialog.dart`、`lib/features/settings/reader_presets.dart`
-- 验证方式：规则 `reorderable_missing_proxy_decorator`；可在矩阵中追加对应条目（`design_audit_manifest.dart`）。
+- 验证方式：规则 `reorderable_missing_proxy_decorator`（三条白名单仍在，逐条写明原因）；可在矩阵中追加对应条目（`design_audit_manifest.dart`）。
+- 审计结论（T7:E 1.4）：三处拖拽代理都走框架默认 `Material(elevation: 0→6)`，形状是矩形，与 D-03 同因；竖向标签已用 `lib/app_shell/workspace/vertical_tab_list.dart` 的 `_tabDragProxy` 修复，横向标签条与两个排序对话框可在后续 change 复用同一做法（`contentSurfaceRaised` + `AppRadius.md` 超椭圆 + `shellBorder` + `AppShadows.floating`）。
+- 另核对的拖拽/浮层（T7:E 1.4）：`lib/features/favorites/comic_reorder_page.dart` 与 `lib/features/settings/setting_components.dart` 用第三方 `ReorderableBuilder`，其 `dragChildBoxDecoration` 类型锁定为 `BoxDecoration?`（E-13 已登记，无法传超椭圆）；`lib/components/gesture.dart` 的 hover 浮起是 `PhysicalShape` + `appShapeClipper` 超椭圆（保留白名单）；锚定菜单 `lib/components/menu.dart`、`lib/components/flyout.dart`、设置第三层浮动面板 `lib/features/settings/settings_panel.dart` 均已是超椭圆 + `contentSurfaceRaised`/`shellBorder`/浮起阴影，颜色走 token；`lib/components/menu.dart` 的 `elevation: 8` 仍登记在 A-06。
 
 ### A-10 裸 `Colors.black` / `Colors.white` 共 38 处
 
@@ -127,21 +135,24 @@
 
 ### D-02 漫画详情 loading 满宽 → loaded 居中跳变
 
-- 状态：**待修**（T7:E task 1.2）
-- 涉及文件：`lib/features/comic_details/comic_page.dart`（`buildLoading()` → `_ComicPageLoadingPlaceHolder` 为满宽 `Column`；`buildContent()` 用 `SliverPadding(horizontal: detailsContentHorizontalInset(width))` 限宽 960 居中）
+- 状态：**已修**（T7:E task 1.2）
+- 涉及文件：`lib/features/comic_details/comic_page.dart`（新增 `DetailsContentFrame`；`buildLoading()` 与 `buildError()` 都套在同一内容帧里）
 - 现象：宽视口下加载占位铺满整宽，数据到达后内容收缩到居中 960 列，出现横向跳变。
+- 修复：loading / error / loaded 共用同一水平帧——loaded 用 `SliverPadding(horizontal: detailsContentHorizontalInset(width))`（滚动条留在窗格右缘），loading 与 error 用 `DetailsContentFrame`（同一个 `detailsContentHorizontalInset`）；占位的页头、封面、标题块与操作按钮落在最终几何上。
 - 验证方式：矩阵条目 `comic-details`（compact/wide × light/dark，state=loading/loaded）记录 `loadingFrameLeft/Right` 与 `loadedFrameLeft/Right`；宽视口下两者应一致。已断言的不变式：loaded 内容列落在 `detailsContentHorizontalInset(width) ± 16` 内、滚动视口保持整宽。
-- 当前实测：wide（1400）loading 内容帧 `[0, 1400]` vs loaded 内容帧 `[220, 1180]`（跳变 220px）；compact（700）两者都是 `[0, 700]`，不跳变。
-- 备注：审计范围内其它自定义 `buildLoading`/`buildError` 页面本轮未逐一渲染，后续可按 manifest 追加条目。
+- 实测（T7:E 后）：wide（1400）loading `[220, 1180]` == loaded `[220, 1180]`（修复前 `[0, 1400]` vs `[220, 1180]`）；compact（700）两者都是 `[0, 700]`。矩阵结果 **已满足**（修复前「仍存在」）。
+- 回归断言：`test/features/comic_details/details_wide_layout_test.dart` 在 1400 / 1200 / 960 / 700 四个视口断言 loading 占位帧 == loaded 内容帧（含占位页头与封面左缘），并断言 error 页同帧（1400 / 700）。
+- 其它 `buildLoading`/`buildError` 审计（T7:E 1.2 补充）：全库只有 `ComicPage` 重写了 `buildLoading`/`buildError`；`LoadingState` / `MultiPageLoadingState` 的默认 loading 是居中 spinner（没有内容列，不存在横向帧跳变），`explore_page.dart`（`MultiPageLoadingState`）与 `ReaderWithLoading`（`LoadingState`）均用默认 spinner，`ReaderWithLoading.buildContent` 的阅读器本体不限宽，无需内容帧。设置页虽把内容限宽 800（`settingsContentHorizontalInset`），但它的 loading/error 走默认居中 spinner，同样不跳变；后续若给设置页加自定义占位，按 `DetailsContentFrame` 同法共帧。
 
 ## 4. 原生壳层
 
 ### N-01 原生窗口底色未被 Flutter 根容器覆盖（与 D-01 同源）
 
-- 状态：**待修**（随 T7:E task 1.3 一并处理）
-- 涉及文件：`lib/components/bookshelf_workspace.dart`（根 `Stack`）、`lib/components/navigation_bar.dart`（`BookshelfWorkspace` 的生产挂载点）
+- 状态：**已修**（随 T7:E task 1.3 一并处理）
+- 涉及文件：`lib/components/bookshelf_workspace.dart`（`build()` 根 `ColoredBox` 绘制 `contentSurface`）、`lib/app_shell/workspace/desktop_workspace.dart`（工作区根 `Material` 用 `contentSurface`）、`lib/components/navigation_bar.dart`（`BookshelfWorkspace` 的生产挂载点）
 - 现象：侧栏面板外的缝隙露出的不是 Flutter 绘制的颜色，而是原生窗口底色（Linux/Windows 窗口默认底色，深色下近纯黑）。
-- 验证方式：矩阵条目 `sidebar-vertical-tabs` 的 `gapColor`（未覆盖时采样为透明/近黑）；修复方式是在 workspace/shell 根容器显式绘制 `contentSurface`。
+- 修复：shell 根容器先画一层 `contentSurface`（`lib/main.dart` 的 `Material(color: Colors.transparent)` 仍保留给 Linux 虚拟窗口外框/圆角用），缝隙不再依赖窗口底色。
+- 验证方式：矩阵条目 `sidebar-vertical-tabs` 的 `gapColor`（修复后 == `contentSurface`，见 D-01 实测）。
 
 ### 本轮未发现新的原生壳层问题
 

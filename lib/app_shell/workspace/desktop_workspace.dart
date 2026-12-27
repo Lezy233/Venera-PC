@@ -715,7 +715,10 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
       onBack: back,
       onForward: forward,
       child: Material(
-        color: Theme.of(context).colorScheme.shellSurface,
+        // The workspace root keeps one continuous content background under the
+        // pages and the sidebar panel's inset gap; the top bar paints the
+        // shell surface on top of it (`design-spec.md` §4 不变式 ②).
+        color: Theme.of(context).colorScheme.contentSurface,
         child: Column(
           children: [
             if (recoveryMessage != null)

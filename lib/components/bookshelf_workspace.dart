@@ -523,29 +523,38 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
     overlayFocus.traversalEdgeBehavior = compact
         ? TraversalEdgeBehavior.closedLoop
         : TraversalEdgeBehavior.parentScope;
-    return Focus(
-      canRequestFocus: false,
-      onKeyEvent: (_, event) {
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.escape) {
-          if (compact && overlay) {
-            _closeOverlay();
-            return KeyEventResult.handled;
+    // The workspace root paints a continuous content background. The floating
+    // sidebar panel is inset by [AppSpacing.sm] on all four sides, so without
+    // it the gap around the panel shows whatever sits behind the app — on
+    // Linux a transparent window surface, i.e. a near-black ring in the dark
+    // theme. See `design-spec.md` §4 设计一致性不变式 ②.
+    return ColoredBox(
+      key: const ValueKey('bookshelf-workspace-background'),
+      color: Theme.of(context).colorScheme.contentSurface,
+      child: Focus(
+        canRequestFocus: false,
+        onKeyEvent: (_, event) {
+          if (event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.escape) {
+            if (compact && overlay) {
+              _closeOverlay();
+              return KeyEventResult.handled;
+            }
+            // Escape belongs to the preview only while it is visible; other
+            // global Escape semantics (dialogs, overlays) never reach this node
+            // because their focus lives above this subtree.
+            if (_previewVisible) {
+              _dismissPreview();
+              return KeyEventResult.handled;
+            }
           }
-          // Escape belongs to the preview only while it is visible; other
-          // global Escape semantics (dialogs, overlays) never reach this node
-          // because their focus lives above this subtree.
-          if (_previewVisible) {
-            _dismissPreview();
-            return KeyEventResult.handled;
-          }
-        }
-        return KeyEventResult.ignored;
-      },
-      child: withSettingsSaveFailureFeedback(
-        AnimatedBuilder(
-          animation: _sidebarReveal,
-          builder: (context, _) => _buildLayers(context),
+          return KeyEventResult.ignored;
+        },
+        child: withSettingsSaveFailureFeedback(
+          AnimatedBuilder(
+            animation: _sidebarReveal,
+            builder: (context, _) => _buildLayers(context),
+          ),
         ),
       ),
     );

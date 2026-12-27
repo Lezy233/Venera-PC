@@ -6,6 +6,7 @@ import 'package:flex_seed_scheme/flex_seed_scheme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_next/design_system/theme.dart';
 
 /// 设计一致性状态矩阵审计的运行骨架（`design-system/design-consistency`
 /// 规格的「设计一致性审计工具与门禁」）。
@@ -302,14 +303,21 @@ class AuditContext {
 
   /// The theme the audited frame is rendered with: the same seed/tones the
   /// app builds in `lib/main.dart`, minus window-specific font fallbacks.
-  ThemeData get theme => ThemeData(
-    colorScheme: SeedColorScheme.fromSeeds(
+  ThemeData get theme {
+    final scheme = SeedColorScheme.fromSeeds(
       primaryKey: Colors.blue,
       brightness: brightness,
       tones: FlexTones.vividBackground(brightness),
-    ),
-    splashFactory: NoSplash.splashFactory,
-  );
+    );
+    return ThemeData(
+      colorScheme: scheme,
+      splashFactory: NoSplash.splashFactory,
+      // The app's own tooltip surface (`lib/main.dart`), so a tooltip entry
+      // audits what the shell actually renders rather than the framework's
+      // default white dark-theme bubble.
+      tooltipTheme: appTooltipTheme(scheme: scheme),
+    );
+  }
 
   ColorScheme get colorScheme => theme.colorScheme;
 

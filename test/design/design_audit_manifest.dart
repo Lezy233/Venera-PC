@@ -138,11 +138,18 @@ Future<void> _auditComicDetails(AuditContext ctx) async {
       child: HistoryScope(
         manager: history,
         child: ctx.app(
-          home: ComicPage(
-            id: 'audit-1',
-            sourceKey: source.key,
-            cover: '',
-            title: 'Audit details',
+          // The shell paints `contentSurface` under every page, and the
+          // loading placeholder takes its text style from that Material;
+          // without it the audit frame would show the harness's transparent
+          // backdrop and the framework's debug text style.
+          home: Material(
+            color: ctx.colorScheme.contentSurface,
+            child: ComicPage(
+              id: 'audit-1',
+              sourceKey: source.key,
+              cover: '',
+              title: 'Audit details',
+            ),
           ),
         ),
       ),
@@ -352,13 +359,37 @@ Future<void> _auditDragProxy(AuditContext ctx) async {
       for (final proxy in proxies) describeColor(proxy.color),
     ]);
 
+    // 不变式：拖起后的代理自身就是一块超椭圆表面——`contentSurfaceRaised`
+    // 底色 + `shellBorder` 描边，(design-spec §4 ③)。
+    final surface = find.byKey(const ValueKey('vertical-tab-drag-proxy'));
+    expect(surface, findsOneWidget, reason: '拖拽代理应渲染超椭圆浮起表面');
+    final decoration = tester.widget<DecoratedBox>(surface).decoration;
+    final plate = decoration is ShapeDecoration ? decoration : null;
+    final shape = plate?.shape;
+    final superellipse = shape is RoundedSuperellipseBorder ? shape : null;
+    ctx.record('proxySurface', decoration.runtimeType.toString());
+    ctx.record('proxySurfaceShape', shape?.runtimeType.toString() ?? 'null');
+    ctx.record(
+      'proxySurfaceBorderRadius',
+      superellipse?.borderRadius.toString() ?? 'null',
+    );
+    ctx.record('proxySurfaceColor', describeColor(plate?.color));
+    expect(superellipse, isNotNull, reason: '拖拽代理必须保留超椭圆形状，不得回落到默认矩形代理');
+    expect(superellipse!.borderRadius, BorderRadius.circular(AppRadius.md));
+    expect(superellipse.side.color, ctx.colorScheme.shellBorder);
+    expect(plate?.color, ctx.colorScheme.contentSurfaceRaised);
+
     final rectangular = proxies.any((proxy) => proxy.shape == null);
+    final defaultProxy = proxies.isEmpty
+        ? '框架默认 elevation Material 代理 0 处'
+        : '拖拽代理 Material shape=${proxies.map((proxy) => proxy.shape?.runtimeType.toString() ?? 'null(矩形默认)').join(',')}'
+              '，elevation=${proxies.map((proxy) => proxy.elevation).join(',')}';
     ctx.recordDefect(
       'D-03',
       violated: rectangular,
       detail:
-          '拖拽代理 Material shape=${proxies.map((proxy) => proxy.shape?.runtimeType.toString() ?? 'null(矩形默认)').join(',')}'
-          '，elevation=${proxies.map((proxy) => proxy.elevation).join(',')}',
+          '$defaultProxy；超椭圆浮起表面 ${shape?.runtimeType.toString() ?? 'null'}'
+          '（${describeColor(plate?.color)}）',
     );
     expect(tester.takeException(), isNull);
   });
@@ -404,11 +435,18 @@ Future<void> _auditTooltip(AuditContext ctx) async {
     final decoration = tester.widget<DecoratedBox>(bubble).decoration;
     final rect = ctx.rectOf(bubble);
     final box = decoration is BoxDecoration ? decoration : null;
-    final bubbleColor = box?.color;
+    final surface = decoration is ShapeDecoration ? decoration : null;
+    final bubbleColor = box?.color ?? surface?.color;
+    final shape = surface?.shape;
+    final superellipse = shape is RoundedSuperellipseBorder ? shape : null;
     ctx.record('tooltipDecoration', decoration.runtimeType.toString());
     ctx.record('tooltipRect', describeRect(rect));
     ctx.record('tooltipColor', describeColor(bubbleColor));
-    ctx.record('tooltipBorderRadius', box?.borderRadius?.toString());
+    ctx.record('tooltipShape', shape?.runtimeType.toString() ?? 'null');
+    ctx.record(
+      'tooltipBorderRadius',
+      (box?.borderRadius ?? superellipse?.borderRadius)?.toString(),
+    );
     ctx.record(
       'tooltipSampledColor',
       describeColor(
@@ -416,9 +454,15 @@ Future<void> _auditTooltip(AuditContext ctx) async {
       ),
     );
 
-    // 不变式：气泡落在视口内。
+    // 不变式：气泡落在视口内，圆角是超椭圆而不是框架默认的圆弧圆角。
     expect(rect.top, greaterThanOrEqualTo(0));
     expect(rect.bottom, lessThanOrEqualTo(ctx.viewport.size.height));
+    expect(
+      superellipse,
+      isNotNull,
+      reason: 'Tooltip 气泡圆角必须是超椭圆（design-spec §4 ③）',
+    );
+    expect(superellipse!.side.color, ctx.colorScheme.shellBorder);
 
     final scheme = ctx.colorScheme;
     final shellTokens = <Color>{
@@ -436,7 +480,7 @@ Future<void> _auditTooltip(AuditContext ctx) async {
       violated: !usesShellToken || lightInDark,
       detail:
           '气泡底色 ${describeColor(bubbleColor)}'
-          '（${ctx.brightness.name}，圆角 ${box?.borderRadius}）',
+          '（${ctx.brightness.name}，圆角 ${shape?.runtimeType.toString() ?? box?.borderRadius}）',
     );
 
     await gesture.removePointer();

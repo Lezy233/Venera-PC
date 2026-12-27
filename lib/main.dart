@@ -18,6 +18,7 @@ import 'package:venera_next/features/follow_updates/follow_updates.dart';
 import 'package:venera_next/app_runtime/background_sync.dart';
 import 'package:venera_next/app_runtime/interactive_platform_bindings.dart';
 import 'package:venera_next/app_runtime/window_placement.dart';
+import 'package:venera_next/design_system/theme.dart';
 import 'package:venera_next/foundation/global_preference_store.dart';
 import 'package:venera_next/foundation/application_preferences.dart';
 import 'dart:async';
@@ -303,20 +304,29 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         'sans-serif',
       ];
     }
+    final colorScheme = SeedColorScheme.fromSeeds(
+      primaryKey: primary,
+      secondaryKey: secondary,
+      tertiaryKey: tertiary,
+      brightness: brightness,
+      tones: FlexTones.vividBackground(brightness),
+    );
     return ThemeData(
-      colorScheme: SeedColorScheme.fromSeeds(
-        primaryKey: primary,
-        secondaryKey: secondary,
-        tertiaryKey: tertiary,
-        brightness: brightness,
-        tones: FlexTones.vividBackground(brightness),
-      ),
+      colorScheme: colorScheme,
       fontFamily: font,
       fontFamilyFallback: fallback,
       // Desktop pointer interaction must not play the Material touch ripple;
       // hover/pressed feedback stays on the widget's own overlay colors
       // (`design-spec.md` §2.3, §7.1).
       splashFactory: NoSplash.splashFactory,
+      // Tooltips are shell overlays: surface/border/foreground tokens and
+      // superellipse corners instead of the framework's white dark-theme
+      // bubble (`design-spec.md` §4 设计一致性不变式 ③).
+      tooltipTheme: appTooltipTheme(
+        scheme: colorScheme,
+        fontFamily: font,
+        fontFamilyFallback: fallback,
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ButtonStyle(
           mouseCursor: WidgetStatePropertyAll(SystemMouseCursors.click),

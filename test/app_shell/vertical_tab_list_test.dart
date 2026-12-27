@@ -649,4 +649,59 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('a lifted tab floats a superellipse plate instead of the default '
+      'rectangular proxy', (tester) async {
+    final record = await pumpList(tester, activeTitle: 'One');
+    final row = tabFor(record, 0);
+    final scheme = Theme.of(tester.element(row)).colorScheme;
+
+    final gesture = await tester.startGesture(tester.getCenter(row));
+    await tester.pump();
+    for (var step = 0; step < 10; step++) {
+      await gesture.moveBy(const Offset(0, 6));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // The framework's default proxy is a rectangular `Material` whose
+    // elevation animates 0 → 6 (`design-spec.md` §4 不变式 ③).
+    expect(
+      tester
+          .widgetList<Material>(find.byType(Material))
+          .where((material) => material.elevation > 0),
+      isEmpty,
+      reason: '拖动代理不得再用框架默认的 elevation Material',
+    );
+
+    final proxy = find.byKey(const ValueKey('vertical-tab-drag-proxy'));
+    expect(proxy, findsOneWidget);
+    final decoration =
+        tester.widget<DecoratedBox>(proxy).decoration as ShapeDecoration;
+    expect(decoration.color, scheme.contentSurfaceRaised);
+    expect(decoration.shape, isA<RoundedSuperellipseBorder>());
+    final shape = decoration.shape as RoundedSuperellipseBorder;
+    expect(shape.borderRadius, BorderRadius.circular(AppRadius.md));
+    expect(
+      shape.side,
+      BorderSide(color: scheme.shellBorder, width: AppSizes.hairline),
+    );
+    // The lift animation has finished, so the floating shadow is at full
+    // strength and the plate keeps the resting tab block's geometry.
+    expect(
+      decoration.shadows?.first.blurRadius,
+      AppShadows.floating(scheme).first.blurRadius,
+    );
+    expect(
+      tester.getRect(proxy).left -
+          tester.getRect(find.byType(VerticalTabList)).left,
+      AppSpacing.sm,
+    );
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(proxy, findsNothing);
+    expect(workspaceTabDragActive.value, isFalse);
+    expect(tester.takeException(), isNull);
+  });
 }
