@@ -144,8 +144,8 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | `AppSizes.authIconSize` | 36 | 认证页图标 |
 | `AppSizes.floatingNavHeight` | 36 | 折叠侧栏悬浮导航胶囊高度 |
 | `AppSizes.navControlWidth` | 40 | 侧栏头部/胶囊内导航控件统一命中宽度 |
-| `AppSizes.floatingNavWidth` | 128 | 折叠侧栏悬浮导航胶囊宽度（3×navControlWidth + 2×xs） |
-| `AppSizes.floatingNavLeadingInset` | 136 | 胶囊可见时页面头部左侧避让宽度（floatingNavWidth + sm） |
+| `AppSizes.floatingNavWidth` | 168 | 折叠侧栏悬浮导航胶囊宽度（4×navControlWidth + 2×xs） |
+| `AppSizes.floatingNavLeadingInset` | 176 | 胶囊可见时页面头部左侧避让宽度（floatingNavWidth + sm） |
 
 ## 3. 断点
 
@@ -282,4 +282,4 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | E-14 | `lib/features/reader/brightness.dart`（compact 分支）、`lib/components/*`/`lib/features/**` 的 `InputDecoration` 边框 | 阅读器亮度 compact 面板仍用 `SwitchListTile`；文本输入框 `OutlineInputBorder` 保留圆弧；单边/无圆角 `BoxDecoration` 分割线保留 | compact 面板不在设置控件列语义内；Flutter `InputBorder` 无超椭圆变体；单边线无圆角不产生圆弧 | 2026-12-19 |
 | E-15 | `lib/features/settings/keyboard_shortcuts.dart` | 快捷键行高约 56px（40 紧凑按钮 + 16 上下内边距）；多键位（3+）或极窄时键位胶囊换行 | 保持图标按钮可点尺寸与多键位可读性的折中；单键位即单行 | 2026-12-19 |
 | E-16 | `lib/features/favorites/author_shelf_model.dart` / `favorites_repository.dart` | 旧作者栏三态与每作者顺序相关表/API 保留未删，但 UI 不再读写 | 数据兼容与避免删表迁移；新建作者视图仅用 `authorShelves()` 分组，旧表作为历史只读字段保留 | 2026-12-19 |
-| E-17 | `lib/components/floating_nav_scope.dart` `FloatingNavLeadingYield` | 窄容器（如约 292 宽收藏文件夹栏）头部按可用宽度收敛避让量，小于 `floatingNavLeadingInset`(136) | 避免窄面板头部溢出；宽页头仍让满 136 | 2026-12-20 |
+| E-17 | `lib/components/floating_nav_scope.dart` `FloatingNavLeadingYield` | 窄容器（如收藏文件夹窄面板约 240 宽）头部按可用宽度收敛避让量，小于 `floatingNavLeadingInset`(176) | 避免窄面板头部溢出；宽页头仍让满 176 | 2026-12-27 |
