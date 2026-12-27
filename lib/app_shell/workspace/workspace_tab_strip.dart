@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/drag_proxy.dart';
 import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/translations.dart';
@@ -162,6 +163,17 @@ class WorkspaceTabStrip extends StatelessWidget {
                               scrollDirection: Axis.horizontal,
                               buildDefaultDragHandles: false,
                               padding: EdgeInsets.zero,
+                              // A lifted tab keeps the shell's superellipse
+                              // surface instead of the framework's
+                              // rectangular elevation proxy; the tab paints
+                              // its own rectangular fill, so the proxy also
+                              // clips it to the plate's outline.
+                              proxyDecorator: appDragProxy(
+                                surfaceKey: const ValueKey(
+                                  'workspace-tab-drag-proxy',
+                                ),
+                                clipChild: true,
+                              ),
                               itemCount: record.tabs.length,
                               footer: _ComicDropTarget(
                                 index: record.tabs.length,

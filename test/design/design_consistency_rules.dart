@@ -292,28 +292,11 @@ const designAllowances = <DesignAllowance>[
   ),
 
   // ---- reorderable_missing_proxy_decorator ---------------------------------
-  // `lib/app_shell/workspace/vertical_tab_list.dart` used to carry D-03 (default
-  // rectangular drag proxy); T7:E 1.4 fixed it with a custom `proxyDecorator`,
-  // so its allowance is gone — a second `ReorderableListView` added there now
-  // fails the gate.
-  DesignAllowance(
-    ruleId: 'reorderable_missing_proxy_decorator',
-    path: 'lib/app_shell/workspace/workspace_tab_strip.dart',
-    maxMatches: 1,
-    reason: '横向标签条同一缺陷；已登记 A-09（1.4 审计范围）。',
-  ),
-  DesignAllowance(
-    ruleId: 'reorderable_missing_proxy_decorator',
-    path: 'lib/features/favorites/folder_order_dialog.dart',
-    maxMatches: 1,
-    reason: '收藏文件夹排序对话框同一缺陷；已登记 A-09。',
-  ),
-  DesignAllowance(
-    ruleId: 'reorderable_missing_proxy_decorator',
-    path: 'lib/features/settings/reader_presets.dart',
-    maxMatches: 1,
-    reason: '阅读模式方案排序同一缺陷；已登记 A-09。',
-  ),
+  // D-03 (`lib/app_shell/workspace/vertical_tab_list.dart`) and A-09
+  // (`workspace_tab_strip.dart`, `folder_order_dialog.dart`,
+  // `reader_presets.dart`) are closed: every `ReorderableListView` now passes
+  // the shared `appDragProxy` (`lib/design_system/drag_proxy.dart`), so no
+  // allowance is left and a list without a proxy decorator fails the gate.
 
   // ---- theme_missing_tooltip_theme ----------------------------------------
   // `lib/main.dart` used to carry D-04 (dark tooltips fell back to the

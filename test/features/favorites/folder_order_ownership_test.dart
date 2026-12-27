@@ -10,6 +10,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/components/window_selection_task.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/favorites/folder_order_dialog.dart';
 import 'package:venera_next/features/favorites/favorite_models.dart';
 import 'package:venera_next/features/favorites/favorites_manager.dart';
@@ -871,6 +872,65 @@ void main() {
         beforeComic.toJson(),
       );
       expect(database.findLinked('B'), ('synthetic-source', 'source-folder'));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'a lifted folder row floats a superellipse shell plate instead of the '
+    'default rectangular proxy',
+    (tester) async {
+      final host = _Host();
+      await host.mount(tester);
+      final result = host.open();
+      await pumpSidebar(tester);
+
+      // Desktop platforms drag from the framework's default handle, mobile
+      // ones long-press the whole row.
+      final handles = find.byIcon(Icons.drag_handle);
+      final start = handles.evaluate().isNotEmpty
+          ? handles.first
+          : find.text('A');
+      final gesture = await tester.startGesture(tester.getCenter(start));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      for (var step = 0; step < 10; step++) {
+        await gesture.moveBy(const Offset(0, 6));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // The framework's default proxy is a rectangular `Material` whose
+      // elevation animates 0 → 6 (`design-spec.md` §4 不变式 ③).
+      expect(
+        tester
+            .widgetList<Material>(find.byType(Material))
+            .where((material) => material.elevation > 0),
+        isEmpty,
+        reason: '拖动代理不得再用框架默认的 elevation Material',
+      );
+
+      final proxy = find.byKey(const ValueKey('folder-order-drag-proxy'));
+      expect(proxy, findsOneWidget);
+      final scheme = Theme.of(tester.element(proxy)).colorScheme;
+      final decoration =
+          tester.widget<DecoratedBox>(proxy).decoration as ShapeDecoration;
+      expect(decoration.color, scheme.contentSurfaceRaised);
+      final shape = decoration.shape as RoundedSuperellipseBorder;
+      expect(shape.borderRadius, BorderRadius.circular(AppRadius.md));
+      expect(
+        shape.side,
+        BorderSide(color: scheme.shellBorder, width: AppSizes.hairline),
+      );
+      expect(
+        decoration.shadows?.first.blurRadius,
+        AppShadows.floating(scheme).first.blurRadius,
+      );
+
+      await gesture.up();
+      await pumpSidebar(tester);
+      host.navigator.pop();
+      await settleSidebarWork(tester, () => result);
       expect(tester.takeException(), isNull);
     },
   );

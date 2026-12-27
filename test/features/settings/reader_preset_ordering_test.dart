@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/components/select.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/settings/reader_presets.dart';
 import 'package:venera_next/features/reader/brightness.dart';
 import 'package:venera_next/features/reader/quick_settings_panel.dart';
@@ -134,6 +135,71 @@ void main() {
             .onPressed,
         isNull,
       );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'a lifted preset row floats a superellipse shell plate instead of the '
+    'default rectangular proxy',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ReaderPresetManagement(
+            store: store,
+            onApplied: (_, _) => fail('sorting must not apply'),
+          ),
+        ),
+      );
+      final handle = find.byKey(const ValueKey('preset-drag-C'));
+      final gesture = await tester.startGesture(
+        tester.getCenter(handle),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump(const Duration(milliseconds: 100));
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // The framework's default proxy is a rectangular `Material` whose
+      // elevation animates 0 → 6 (`design-spec.md` §4 不变式 ③).
+      expect(
+        tester
+            .widgetList<Material>(find.byType(Material))
+            .where((material) => material.elevation > 0),
+        isEmpty,
+        reason: '拖动代理不得再用框架默认的 elevation Material',
+      );
+
+      final proxy = find.byKey(const ValueKey('reader-preset-drag-proxy'));
+      expect(proxy, findsOneWidget);
+      final scheme = Theme.of(tester.element(proxy)).colorScheme;
+      final decoration =
+          tester.widget<DecoratedBox>(proxy).decoration as ShapeDecoration;
+      expect(decoration.color, scheme.contentSurfaceRaised);
+      final shape = decoration.shape as RoundedSuperellipseBorder;
+      expect(shape.borderRadius, BorderRadius.circular(AppRadius.md));
+      expect(
+        shape.side,
+        BorderSide(color: scheme.shellBorder, width: AppSizes.hairline),
+      );
+      expect(
+        decoration.shadows?.first.blurRadius,
+        AppShadows.floating(scheme).first.blurRadius,
+      );
+      // The plate hugs the row inside the item's own vertical padding.
+      final row = tester.getRect(find.byKey(const ValueKey('C')));
+      final plate = tester.getRect(proxy);
+      expect(plate.top - row.top, AppSpacing.sm);
+      expect(row.bottom - plate.bottom, AppSpacing.sm);
+
+      await gesture.moveBy(const Offset(0, -40));
+      await tester.pump(const Duration(milliseconds: 100));
+      await gesture.up();
+      await drain(tester);
+      expect(proxy, findsNothing);
+      expect(store.list.map((p) => p.id), ['A', 'B', 'C']);
       await tester.pumpWidget(const SizedBox());
     },
   );

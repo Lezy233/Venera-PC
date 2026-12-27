@@ -4,7 +4,7 @@
 - 契约：`design-spec.md` v0.13 §1（超椭圆圆角）、§2（token/禁止硬编码）、§2.4（默认平面阴影）、§4 设计一致性不变式 ①②③④、§8 例外清单（含 E-18/E-19）
 - 状态：**待修** = 已确认、尚未修复；**已修** = 已修复并有回归断言；**例外候选** = 建议登记到 `design-spec.md` §8 例外清单
 - T7:E（tasks 1.2–1.4）修掉 D-01 / D-02 / D-03 / D-04 与 N-01（四个矩阵条目全部翻为「已满足」）
-- T8:A（`design-audit-cleanup` 1.1）修掉 A-01 / A-02 / A-03 / A-04 / A-05 / A-08；T8:B（1.2）修掉 A-06 / A-10 并把 A-07 / A-10 的墨水屏纯黑纯白、封面图叠加登记为 `design-spec.md` §8 的 E-18 / E-19；A-09 由 T8:C（1.3）负责，收口（1.4）再统一刷新 A-01–A-05/A-08 的条目状态
+- T8:A（`design-audit-cleanup` 1.1）修掉 A-01 / A-02 / A-03 / A-04 / A-05 / A-08；T8:B（1.2）修掉 A-06 / A-10 并把 A-07 / A-10 的墨水屏纯黑纯白、封面图叠加登记为 `design-spec.md` §8 的 E-18 / E-19；T8:C（1.3）抽出共享超椭圆拖拽代理并修掉 A-09（三处 `ReorderableListView` 全部改用 `lib/design_system/drag_proxy.dart` 的 `appDragProxy`）；收口（1.4）再统一刷新 A-01–A-05/A-08 的条目状态
 
 ## 0. 审计入口
 
@@ -23,13 +23,14 @@
 | `comic-details` | 漫画详情 loading / loaded | loading、loaded | compact、wide | D-02 | 已满足 |
 | `sidebar-vertical-tabs` | 侧栏悬浮面板 + 竖向标签列表 | pinned | wide | D-01 | 已满足 |
 | `vertical-tab-drag-proxy` | 竖向标签拖拽代理 | dragging | compact、wide | D-03 | 已满足 |
+| `horizontal-tab-drag-proxy` | 横向标签条拖拽代理（T8:C 新增） | dragging | compact、wide | A-09 | 已满足 |
 | `tooltip` | 侧栏图标 Tooltip 气泡 | hover | compact、wide | D-04 | 已满足 |
 
 已知缺陷**不**用断言钉死当前错误值：条目只测量并登记 `violated` 现状（报告里显示「仍存在 / 已满足」），修复后报告自动翻转而测试保持通过；断言只覆盖「现在与修复后都必须成立」的不变式。
 
-静态门禁当前基线：**23 条白名单、共 45 处匹配**，全部登记在 `test/design/design_consistency_rules.dart` 的 `designAllowances`（含原因）。文件内匹配数超过基线即失败，低于基线则由「白名单没有过期条目」用例要求同步清理。
+静态门禁当前基线：**20 条白名单、共 42 处匹配**，全部登记在 `test/design/design_consistency_rules.dart` 的 `designAllowances`（含原因）。文件内匹配数超过基线即失败，低于基线则由「白名单没有过期条目」用例要求同步清理。
 
-基线演变：53 条 / 86 处（T7:E 收口）→ 47 条 / 78 处（T8:A 1.1：删 `scroll` / `chapter_swipe_indicator` / `keyboard_shortcuts` ×2 / `archive_download_dialog` / `comic_page`，`shapes.dart` 超椭圆入口 8→9）→ 23 条 / 45 处（T8:B 1.2：删 A-06 的 6 条 elevation 白名单与 A-10 的 18 条裸黑白色白名单，`comic_tile.dart` 封面卡片投影改用 `colorScheme.shadow` 后 10→8）。剩余条目只有：超椭圆入参 / Flutter 与第三方锁定类型（`Scrollbar.radius`、`InputBorder`、`BoxDecoration?`）/ E-05 / E-13 / E-14 / 已登记例外的 E-18（4 处）与 E-19（8 处）、一条 `lib/components/gesture.dart` 的合法超椭圆 hover 浮起、以及 A-09 的三条拖拽代理（T8:C 负责）。
+基线演变：53 条 / 86 处（T7:E 收口）→ 47 条 / 78 处（T8:A 1.1：删 `scroll` / `chapter_swipe_indicator` / `keyboard_shortcuts` ×2 / `archive_download_dialog` / `comic_page`，`shapes.dart` 超椭圆入口 8→9）→ 23 条 / 45 处（T8:B 1.2：删 A-06 的 6 条 elevation 白名单与 A-10 的 18 条裸黑白色白名单，`comic_tile.dart` 封面卡片投影改用 `colorScheme.shadow` 后 10→8）→ 20 条 / 42 处（T8:C 1.3：删 A-09 的 3 条 `reorderable_missing_proxy_decorator` 白名单，横向标签条 / 收藏文件夹排序 / 阅读方案排序全部改用共享 `appDragProxy`）。剩余条目只有：超椭圆入参 / Flutter 与第三方锁定类型（`Scrollbar.radius`、`InputBorder`、`BoxDecoration?`）/ E-05 / E-13 / E-14 / 已登记例外的 E-18（4 处）与 E-19（8 处）、一条 `lib/components/gesture.dart` 的合法超椭圆 hover 浮起；`reorderable_missing_proxy_decorator` 归零。
 
 ## 1. 背景层级（壳层 / 内容表面连续）
 
@@ -123,9 +124,12 @@
 
 ### A-09 其余 `ReorderableListView` 缺少 `proxyDecorator`
 
-- 状态：**待修**（T7:E task 1.4 已审计完范围，不在本 change 返工）
-- 涉及文件：`lib/app_shell/workspace/workspace_tab_strip.dart`（横向标签条）、`lib/features/favorites/folder_order_dialog.dart`、`lib/features/settings/reader_presets.dart`
-- 验证方式：规则 `reorderable_missing_proxy_decorator`（三条白名单仍在，逐条写明原因）；可在矩阵中追加对应条目（`design_audit_manifest.dart`）。
+- 状态：**已修**（T8:C，`design-audit-cleanup` 1.3）
+- 涉及文件：`lib/app_shell/workspace/workspace_tab_strip.dart`（横向标签条）、`lib/features/favorites/folder_order_dialog.dart`、`lib/features/settings/reader_presets.dart`；共享代理 `lib/design_system/drag_proxy.dart`（新文件，已登记 `doc/architecture/dependency_baseline.json` 的 `ui_files`）；`lib/app_shell/workspace/vertical_tab_list.dart` 改用同一 helper（删除私有 `_tabDragProxy` / `_floatingShadows`，`vertical-tab-drag-proxy` key 与既有断言不变）
+- 修复：竖向标签的 `_tabDragProxy` 抽成共享 `appDragProxy`——条目保持自身表面，身后浮一块同几何的超椭圆浮起表面（`contentSurfaceRaised` 底色、`AppRadius.md` 超椭圆、1px `shellBorder`、`AppShadows.floating` 随 lift 淡入），参数化横向/纵向留白、圆角、表面 key 与 `clipChild`；代理只给条目一层透明 `Material`（elevation 0，代理构建在 overlay 里，条目需要 Material 祖先），不再产生任何 `elevation > 0` 的 Material。横向标签条（条目自身画矩形底色，另 `clipChild: true` 裁到同轮廓）、收藏文件夹排序、阅读方案排序（`verticalInset: AppSpacing.sm` 贴合条目自身纵向内边距）三处 `ReorderableListView` 全部提供 `proxyDecorator`，各自拖拽/重排/`onReorder(Item)` 语义与高亮不变。
+- 验证方式：规则 `reorderable_missing_proxy_decorator`（三条白名单已删，规则归零，再缺代理即失败）；矩阵条目 `horizontal-tab-drag-proxy`（state=dragging，compact/wide × light/dark）断言代理表面为 `RoundedSuperellipseBorder` + `contentSurfaceRaised` + `shellBorder`，并登记是否仍有 elevation 代理 Material。
+- 矩阵结果（T8:C 后）：`horizontal-tab-drag-proxy` 四格全部 **已满足**（框架默认 elevation 代理 0 处）。
+- 回归断言：`test/design_system/drag_proxy_test.dart`（共享 helper 的超椭圆/壳层表面/无 elevation Material、留白与圆角参数、阴影随 lift 淡入、`clipChild`）；`test/app_shell/workspace_tab_strip_test.dart`、`test/features/favorites/folder_order_ownership_test.dart`、`test/features/settings/reader_preset_ordering_test.dart` 各自拖起条目后断言代理为超椭圆 + 壳层表面 + 浮起阴影且树内无 `elevation > 0` 的 Material；`test/app_shell/vertical_tab_list_test.dart` 原有代理断言保持通过。
 - 审计结论（T7:E 1.4）：三处拖拽代理都走框架默认 `Material(elevation: 0→6)`，形状是矩形，与 D-03 同因；竖向标签已用 `lib/app_shell/workspace/vertical_tab_list.dart` 的 `_tabDragProxy` 修复，横向标签条与两个排序对话框可在后续 change 复用同一做法（`contentSurfaceRaised` + `AppRadius.md` 超椭圆 + `shellBorder` + `AppShadows.floating`）。
 - 另核对的拖拽/浮层（T7:E 1.4）：`lib/features/favorites/comic_reorder_page.dart` 与 `lib/features/settings/setting_components.dart` 用第三方 `ReorderableBuilder`，其 `dragChildBoxDecoration` 类型锁定为 `BoxDecoration?`（E-13 已登记，无法传超椭圆）；`lib/components/gesture.dart` 的 hover 浮起是 `PhysicalShape` + `appShapeClipper` 超椭圆（保留白名单）；锚定菜单 `lib/components/menu.dart`、`lib/components/flyout.dart`、设置第三层浮动面板 `lib/features/settings/settings_panel.dart` 均已是超椭圆 + `contentSurfaceRaised`/`shellBorder`/浮起阴影，颜色走 token；`lib/components/menu.dart` 的 `elevation: 8` 已由 T8:B（A-06）改为 0 elevation + `AppShadows.floating`。
 

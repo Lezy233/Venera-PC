@@ -6,6 +6,7 @@ import 'package:venera_next/components/button.dart';
 import 'package:venera_next/components/message.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
 import 'package:venera_next/components/window_selection_task.dart';
+import 'package:venera_next/design_system/drag_proxy.dart';
 import 'package:venera_next/design_system/theme.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/app_data_operations.dart';
@@ -149,6 +150,11 @@ Future<void> _sortFolders(BuildContext context) async {
                 ),
               ],
               body: ReorderableListView.builder(
+                // A lifted folder row keeps the shell's superellipse surface
+                // instead of the framework's rectangular elevation proxy.
+                proxyDecorator: appDragProxy(
+                  surfaceKey: const ValueKey('folder-order-drag-proxy'),
+                ),
                 onReorderItem: (oldIndex, newIndex) {
                   if (!canEdit(view)) return;
                   setState(() {

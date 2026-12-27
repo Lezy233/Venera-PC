@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shimmer_animation/shimmer_animation.dart';
 import 'package:venera_next/app_shell/workspace/vertical_tab_list.dart';
+import 'package:venera_next/app_shell/workspace/workspace_tab_strip.dart';
 import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/bookshelf_workspace.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
@@ -21,7 +22,6 @@ import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/foundation/res.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
-import 'package:venera_next/foundation/workspace_tab_drag.dart';
 
 import '../support/comic_source_fixture.dart';
 import 'design_audit_harness.dart';
@@ -399,6 +399,99 @@ Future<void> _auditDragProxy(AuditContext ctx) async {
   expect(workspaceTabDragActive.value, isFalse);
 }
 
+/// 横向标签条拖拽代理：拖起后的代理必须保持超椭圆形状与壳层表面
+/// （不变式 ③，A-09）。
+Future<void> _auditHorizontalTabDragProxy(AuditContext ctx) async {
+  final tester = ctx.tester;
+  final record = _auditRecord(const ['One', 'Two', 'Three']);
+  addTearDown(() async {
+    workspaceTabDragActive.value = false;
+    workspaceTabPointerOver.value = false;
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  final tabFinder = find.byKey(ValueKey(record.tabs.first.id));
+  late TestGesture gesture;
+
+  await ctx.step(AuditState.dragging.id, () async {
+    await ctx.pumpApp(
+      ctx.app(
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: WorkspaceTabStrip(
+            record: record,
+            activate: record.activate,
+            close: record.close,
+            newTab: () {},
+            visited: {for (final tab in record.tabs) tab.id},
+            reorder: record.reorder,
+          ),
+        ),
+      ),
+    );
+
+    gesture = await tester.startGesture(tester.getCenter(tabFinder));
+    await tester.pump();
+    for (var step = 0; step < 10; step++) {
+      await gesture.moveBy(const Offset(6, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pump(const Duration(milliseconds: 120));
+
+    final proxies = tester
+        .widgetList<Material>(find.byType(Material))
+        .where((material) => material.elevation > 0)
+        .toList();
+    ctx.record('proxyMaterialCount', proxies.length);
+    ctx.record('proxyElevations', [
+      for (final proxy in proxies) proxy.elevation,
+    ]);
+    ctx.record('proxyShapes', [
+      for (final proxy in proxies)
+        proxy.shape?.runtimeType.toString() ?? 'null(矩形默认)',
+    ]);
+
+    // 不变式：拖起后的代理自身就是一块超椭圆表面——`contentSurfaceRaised`
+    // 底色 + `shellBorder` 描边（design-spec §4 ③），与竖向标签共用
+    // `lib/design_system/drag_proxy.dart` 的同一代理。
+    final surface = find.byKey(const ValueKey('workspace-tab-drag-proxy'));
+    expect(surface, findsOneWidget, reason: '拖拽代理应渲染超椭圆浮起表面');
+    final decoration = tester.widget<DecoratedBox>(surface).decoration;
+    final plate = decoration is ShapeDecoration ? decoration : null;
+    final shape = plate?.shape;
+    final superellipse = shape is RoundedSuperellipseBorder ? shape : null;
+    ctx.record('proxySurface', decoration.runtimeType.toString());
+    ctx.record('proxySurfaceShape', shape?.runtimeType.toString() ?? 'null');
+    ctx.record(
+      'proxySurfaceBorderRadius',
+      superellipse?.borderRadius.toString() ?? 'null',
+    );
+    ctx.record('proxySurfaceColor', describeColor(plate?.color));
+    expect(superellipse, isNotNull, reason: '拖拽代理必须保留超椭圆形状，不得回落到默认矩形代理');
+    expect(superellipse!.borderRadius, BorderRadius.circular(AppRadius.md));
+    expect(superellipse.side.color, ctx.colorScheme.shellBorder);
+    expect(plate?.color, ctx.colorScheme.contentSurfaceRaised);
+
+    final rectangular = proxies.any((proxy) => proxy.shape == null);
+    final defaultProxy = proxies.isEmpty
+        ? '框架默认 elevation Material 代理 0 处'
+        : '拖拽代理 Material shape=${proxies.map((proxy) => proxy.shape?.runtimeType.toString() ?? 'null(矩形默认)').join(',')}'
+              '，elevation=${proxies.map((proxy) => proxy.elevation).join(',')}';
+    ctx.recordDefect(
+      'A-09',
+      violated: rectangular || proxies.isNotEmpty,
+      detail:
+          '$defaultProxy；超椭圆浮起表面 ${shape?.runtimeType.toString() ?? 'null'}'
+          '（${describeColor(plate?.color)}）',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  await gesture.up();
+  await tester.pumpAndSettle();
+  expect(workspaceTabDragActive.value, isFalse);
+}
+
 /// 暗色 Tooltip：气泡必须走主题壳层表面，暗色下不得是默认白底（不变式 ③）。
 Future<void> _auditTooltip(AuditContext ctx) async {
   final tester = ctx.tester;
@@ -519,6 +612,15 @@ const designAuditManifest = <AuditEntry>[
     states: <AuditState>[AuditState.dragging],
     viewports: <AuditViewport>[AuditViewport.compact, AuditViewport.wide],
     run: _auditDragProxy,
+  ),
+  AuditEntry(
+    id: 'horizontal-tab-drag-proxy',
+    title: '横向标签条拖拽代理',
+    file: 'lib/app_shell/workspace/workspace_tab_strip.dart',
+    defectIds: <String>['A-09'],
+    states: <AuditState>[AuditState.dragging],
+    viewports: <AuditViewport>[AuditViewport.compact, AuditViewport.wide],
+    run: _auditHorizontalTabDragProxy,
   ),
   AuditEntry(
     id: 'tooltip',
