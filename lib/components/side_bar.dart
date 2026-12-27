@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/window_selection_task.dart';
 import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/theme.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/app_page_route.dart';
 import 'package:venera_next/foundation/context.dart';
@@ -53,7 +54,13 @@ class SideBarRoute<T> extends PopupRoute<T> {
       (isOwnerActive?.call() ?? true);
 
   @override
-  Color? get barrierColor => showBarrier ? Colors.black54 : Colors.transparent;
+  Color? get barrierColor {
+    if (!showBarrier) return Colors.transparent;
+    // The barrier builds once the route is attached, so the navigator's
+    // context carries the theme the side bar dims the page with.
+    final navigator = this.navigator;
+    return navigator == null ? null : appBarrierColor(navigator.context);
+  }
 
   @override
   bool get barrierDismissible => dismissible;
@@ -127,23 +134,27 @@ class SideBarRoute<T> extends PopupRoute<T> {
     }
 
     final sideBarWidth = math.min(width, MediaQuery.of(context).size.width);
+    final shapeRadius = showSideBar
+        ? const BorderRadius.horizontal(left: Radius.circular(16))
+        : BorderRadius.zero;
 
     body = Container(
       decoration: appSurface(
-        borderRadius: showSideBar
-            ? const BorderRadius.horizontal(left: Radius.circular(16))
-            : BorderRadius.zero,
+        borderRadius: shapeRadius,
         color: Theme.of(context).colorScheme.surfaceTint,
-        shadows: context.brightness == ui.Brightness.dark
-            ? [
-                BoxShadow(
-                  color: Colors.white.withAlpha(50),
-                  blurRadius: 10,
-                  offset: Offset(0, 2),
-                ),
-              ]
-            : null,
       ),
+      // The page inside owns the side bar surface, so the dark-mode edge
+      // highlight paints over it (`design-spec.md` §2.4) with the 1px shell
+      // hairline instead of a white glow.
+      foregroundDecoration: context.isDarkMode
+          ? appSurface(
+              borderRadius: shapeRadius,
+              side: BorderSide(
+                color: context.colorScheme.shellBorder,
+                width: AppSizes.hairline,
+              ),
+            )
+          : null,
       clipBehavior: Clip.antiAlias,
       constraints: BoxConstraints(maxWidth: sideBarWidth),
       height: MediaQuery.of(context).size.height,

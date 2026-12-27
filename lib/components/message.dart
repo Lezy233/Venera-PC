@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/translations.dart';
@@ -100,38 +101,43 @@ class _ToastOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.inverseSurface,
-      shape: appSuperellipse(radius: 8),
-      elevation: 2,
-      textStyle: ts.withColor(Theme.of(context).colorScheme.onInverseSurface),
-      child: IconTheme(
-        data: IconThemeData(
-          color: Theme.of(context).colorScheme.onInverseSurface,
-        ),
-        child: IntrinsicWidth(
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.sizeOf(context).width - 32,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (toast.icon != null) toast.icon!.paddingRight(8),
-                Expanded(
-                  child: Text(
-                    toast.message,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      // The toast floats over the page: flat Material plus the shared
+      // superellipse shadow instead of a framework elevation
+      // (`design-spec.md` §2.4).
+      decoration: appSurface(radius: 8, shadows: AppShadows.floating(scheme)),
+      child: Material(
+        color: scheme.inverseSurface,
+        shape: appSuperellipse(radius: 8),
+        elevation: 0,
+        textStyle: ts.withColor(scheme.onInverseSurface),
+        child: IconTheme(
+          data: IconThemeData(color: scheme.onInverseSurface),
+          child: IntrinsicWidth(
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width - 32,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (toast.icon != null) toast.icon!.paddingRight(8),
+                  Expanded(
+                    child: Text(
+                      toast.message,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                if (toast.trailing != null) toast.trailing!.paddingLeft(8),
-              ],
+                  if (toast.trailing != null) toast.trailing!.paddingLeft(8),
+                ],
+              ),
             ),
           ),
         ),
@@ -570,33 +576,44 @@ class ContentDialog extends StatelessWidget {
         ],
       ),
     );
+    final scheme = context.colorScheme;
     return Dialog(
-      shape: appSuperellipse(
-        radius: 8,
-        side: context.brightness == Brightness.dark
-            ? BorderSide(color: context.colorScheme.outlineVariant)
-            : BorderSide.none,
-      ),
+      // The dialog surface, its superellipse outline and the floating shadow
+      // are painted by the content below, so the framework Material stays flat
+      // and transparent (`design-spec.md` §2.4). The shadow sits outside the
+      // Material and carries no color of its own, so ink inside the dialog
+      // (ListTile splashes) still reaches the surface.
+      elevation: 0,
+      backgroundColor: Colors.transparent,
       insetPadding: context.width < 400
           ? const EdgeInsets.symmetric(horizontal: 4)
           : const EdgeInsets.symmetric(horizontal: 16),
-      elevation: 2,
-      shadowColor: context.colorScheme.shadow,
-      backgroundColor: context.colorScheme.surface,
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 200),
-        alignment: Alignment.topCenter,
-        child: IntrinsicWidth(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: 600,
-              minWidth: math.min(400, context.width - 16),
-            ),
-            child: MediaQuery.removePadding(
-              removeTop: true,
-              removeBottom: true,
-              context: context,
-              child: content,
+      child: DecoratedBox(
+        decoration: appSurface(radius: 8, shadows: AppShadows.floating(scheme)),
+        child: Material(
+          color: scheme.surface,
+          shape: appSuperellipse(
+            radius: 8,
+            side: context.brightness == Brightness.dark
+                ? BorderSide(color: scheme.outlineVariant)
+                : BorderSide.none,
+          ),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            alignment: Alignment.topCenter,
+            child: IntrinsicWidth(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 600,
+                  minWidth: math.min(400, context.width - 16),
+                ),
+                child: MediaQuery.removePadding(
+                  removeTop: true,
+                  removeBottom: true,
+                  context: context,
+                  child: content,
+                ),
+              ),
             ),
           ),
         ),

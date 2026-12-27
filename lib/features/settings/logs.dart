@@ -120,6 +120,21 @@ class _LogsPageState extends State<LogsPage> {
         itemCount: logToShow.length,
         itemBuilder: (context, index) {
           index = logToShow.length - index - 1;
+          final colors = Theme.of(context).colorScheme;
+          // The level badge's surface and label travel together: error /
+          // warning / info each pair a container with its own "on" role, so
+          // the label stays readable in both themes (`design-spec.md` §2.6).
+          final badgeSurfaces = [
+            colors.error,
+            colors.errorContainer,
+            colors.primaryContainer,
+          ];
+          final badgeLabels = [
+            colors.onError,
+            colors.onErrorContainer,
+            colors.onPrimaryContainer,
+          ];
+          final level = logToShow[index].level.index;
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: SelectionArea(
@@ -130,9 +145,7 @@ class _LogsPageState extends State<LogsPage> {
                     children: [
                       Container(
                         decoration: appSurface(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
+                          color: colors.surfaceContainerHighest,
                           radius: 16,
                         ),
                         child: Padding(
@@ -143,22 +156,14 @@ class _LogsPageState extends State<LogsPage> {
                       const SizedBox(width: 3),
                       Container(
                         decoration: appSurface(
-                          color: [
-                            Theme.of(context).colorScheme.error,
-                            Theme.of(context).colorScheme.errorContainer,
-                            Theme.of(context).colorScheme.primaryContainer,
-                          ][logToShow[index].level.index],
+                          color: badgeSurfaces[level],
                           radius: 16,
                         ),
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(5, 0, 5, 1),
                           child: Text(
                             logToShow[index].level.name,
-                            style: TextStyle(
-                              color: logToShow[index].level.index == 0
-                                  ? Colors.white
-                                  : Colors.black,
-                            ),
+                            style: TextStyle(color: badgeLabels[level]),
                           ),
                         ),
                       ),

@@ -1,9 +1,10 @@
 # 设计一致性审计缺陷清单（2026-12-27）
 
-- 变更：`openspec/changes/design-consistency-audit`（task 1.1 审计基础，T7:E 收口 1.2–1.5）
-- 契约：`design-spec.md` v0.12 §1（超椭圆圆角）、§2（token/禁止硬编码）、§2.4（默认平面阴影）、§4 设计一致性不变式 ①②③④
+- 变更：`openspec/changes/design-consistency-audit`（task 1.1 审计基础，T7:E 收口 1.2–1.5）、`openspec/changes/design-audit-cleanup`（清零 A-01–A-10）
+- 契约：`design-spec.md` v0.13 §1（超椭圆圆角）、§2（token/禁止硬编码）、§2.4（默认平面阴影）、§4 设计一致性不变式 ①②③④、§8 例外清单（含 E-18/E-19）
 - 状态：**待修** = 已确认、尚未修复；**已修** = 已修复并有回归断言；**例外候选** = 建议登记到 `design-spec.md` §8 例外清单
-- T7:E（tasks 1.2–1.4）修掉 D-01 / D-02 / D-03 / D-04 与 N-01（四个矩阵条目全部翻为「已满足」）；A-01…A-10 仍为只登记不返工，由后续 change 负责
+- T7:E（tasks 1.2–1.4）修掉 D-01 / D-02 / D-03 / D-04 与 N-01（四个矩阵条目全部翻为「已满足」）
+- T8:A（`design-audit-cleanup` 1.1）修掉 A-01 / A-02 / A-03 / A-04 / A-05 / A-08；T8:B（1.2）修掉 A-06 / A-10 并把 A-07 / A-10 的墨水屏纯黑纯白、封面图叠加登记为 `design-spec.md` §8 的 E-18 / E-19；A-09 由 T8:C（1.3）负责，收口（1.4）再统一刷新 A-01–A-05/A-08 的条目状态
 
 ## 0. 审计入口
 
@@ -26,7 +27,9 @@
 
 已知缺陷**不**用断言钉死当前错误值：条目只测量并登记 `violated` 现状（报告里显示「仍存在 / 已满足」），修复后报告自动翻转而测试保持通过；断言只覆盖「现在与修复后都必须成立」的不变式。
 
-静态门禁当前基线：53 条白名单、共 86 处匹配（T7:E 修掉 D-03 / D-04 后各删除一条白名单，`lib/main.dart` 与 `lib/app_shell/workspace/vertical_tab_list.dart` 已不再有匹配），全部登记在 `test/design/design_consistency_rules.dart` 的 `designAllowances`（含原因）。文件内匹配数超过基线即失败，低于基线则由「白名单没有过期条目」用例要求同步清理。
+静态门禁当前基线：**23 条白名单、共 45 处匹配**，全部登记在 `test/design/design_consistency_rules.dart` 的 `designAllowances`（含原因）。文件内匹配数超过基线即失败，低于基线则由「白名单没有过期条目」用例要求同步清理。
+
+基线演变：53 条 / 86 处（T7:E 收口）→ 47 条 / 78 处（T8:A 1.1：删 `scroll` / `chapter_swipe_indicator` / `keyboard_shortcuts` ×2 / `archive_download_dialog` / `comic_page`，`shapes.dart` 超椭圆入口 8→9）→ 23 条 / 45 处（T8:B 1.2：删 A-06 的 6 条 elevation 白名单与 A-10 的 18 条裸黑白色白名单，`comic_tile.dart` 封面卡片投影改用 `colorScheme.shadow` 后 10→8）。剩余条目只有：超椭圆入参 / Flutter 与第三方锁定类型（`Scrollbar.radius`、`InputBorder`、`BoxDecoration?`）/ E-05 / E-13 / E-14 / 已登记例外的 E-18（4 处）与 E-19（8 处）、一条 `lib/components/gesture.dart` 的合法超椭圆 hover 浮起、以及 A-09 的三条拖拽代理（T8:C 负责）。
 
 ## 1. 背景层级（壳层 / 内容表面连续）
 
@@ -98,17 +101,19 @@
 
 ### A-06 非零 / 条件 `elevation` 阴影未走 `AppShadows.floating`
 
-- 状态：**待修**
+- 状态：**已修**（T8:B，`design-audit-cleanup` 1.2）
 - 涉及文件：`lib/components/menu.dart`（8）、`lib/components/message.dart`（2 × 2）、`lib/features/reader/brightness.dart`（8）、`lib/foundation/app_page_route.dart`（6）、`lib/components/appbar.dart`（`_scrolledUnder ? 2 : 0`、`shrinkOffset == 0 ? 0 : 2`）、`lib/features/reader/chapter_navigation_button.dart`（`visible ? 2 : 0`）
-- 验证方式：规则 `elevation_shadow_nonzero` / `elevation_shadow_unresolved`。
-- 备注：`lib/components/gesture.dart` 的 `PhysicalShape` + `appShapeClipper` hover 浮起形状已是超椭圆，保留在白名单中不算缺陷。
+- 修复：真正浮起的容器改 `Material(elevation: 0)` + 超椭圆 `appSurface(..., shadows: AppShadows.floating(scheme))`——锚定菜单（`AppRadius.sm`）、Toast（`AppRadius.sm`）、阅读器亮度面板（`AppRadius.md`）、章节导航按钮（原 16）、`ContentDialog`（`Dialog` 自身改 `backgroundColor: Colors.transparent` + `elevation: 0`，表面与投影交给内容外的 `appSurface`）；`lib/foundation/app_page_route.dart` 的 `PhysicalModel(elevation: 6)` 只贡献矩形硬裁剪，改为 `ClipRect(clipBehavior: Clip.hardEdge)`；两个带条件 elevation 的顶栏改为 0 elevation + 滚动后 1px `shellBorder`（`AppSizes.hairline`）分隔线（§2.4 默认平面）。圆角、表面色、内容与命中区均未变。
+- 验证方式：规则 `elevation_shadow_nonzero`（4 条白名单已删）/ `elevation_shadow_unresolved`（appbar 与章节导航 2 条白名单已删，只剩 `lib/components/gesture.dart` 一条合法例外）。
+- 回归断言：`test/design/flat_surface_tokens_test.dart` 渲染锚定菜单、Toast、阅读器亮度面板、章节导航按钮与 `ContentDialog`，断言树内没有 `elevation > 0` 的 `Material`，且存在承载 `AppShadows.floating(scheme)` 的超椭圆表面。
+- 备注：`lib/components/gesture.dart` 的 `PhysicalShape` + `appShapeClipper` hover 浮起形状已是超椭圆，阴影来自 Tween，保留在白名单中不算缺陷。
 
 ### A-07 墨水屏刷新硬编码纯黑 / 纯白
 
-- 状态：**例外候选**（建议登记 `design-spec.md` §8）
+- 状态：**例外**（E-18，`design-spec.md` v0.13 §8 已登记，T8:B）
 - 涉及文件：`lib/features/reader/eink_refresh.dart`（4 处）
-- 验证方式：规则 `bare_black_white_color`（白名单写明硬件语义）。
-- 备注：墨水屏全刷必须纯黑/纯白，不属于主题语义色；与 §2「禁止硬编码颜色」的意图不冲突，但需要在契约里显式登记。
+- 验证方式：规则 `bare_black_white_color`（白名单条目写明 E-18）。
+- 备注：墨水屏全刷必须纯黑/纯白，不属于主题语义色；与 §2「禁止硬编码颜色」的意图不冲突，已在契约例外清单显式登记，扫描白名单只保留这 4 处与 E-19 的 8 处。
 
 ### A-08 详情 loading 占位 Shimmer 高亮色硬编码
 
@@ -122,14 +127,20 @@
 - 涉及文件：`lib/app_shell/workspace/workspace_tab_strip.dart`（横向标签条）、`lib/features/favorites/folder_order_dialog.dart`、`lib/features/settings/reader_presets.dart`
 - 验证方式：规则 `reorderable_missing_proxy_decorator`（三条白名单仍在，逐条写明原因）；可在矩阵中追加对应条目（`design_audit_manifest.dart`）。
 - 审计结论（T7:E 1.4）：三处拖拽代理都走框架默认 `Material(elevation: 0→6)`，形状是矩形，与 D-03 同因；竖向标签已用 `lib/app_shell/workspace/vertical_tab_list.dart` 的 `_tabDragProxy` 修复，横向标签条与两个排序对话框可在后续 change 复用同一做法（`contentSurfaceRaised` + `AppRadius.md` 超椭圆 + `shellBorder` + `AppShadows.floating`）。
-- 另核对的拖拽/浮层（T7:E 1.4）：`lib/features/favorites/comic_reorder_page.dart` 与 `lib/features/settings/setting_components.dart` 用第三方 `ReorderableBuilder`，其 `dragChildBoxDecoration` 类型锁定为 `BoxDecoration?`（E-13 已登记，无法传超椭圆）；`lib/components/gesture.dart` 的 hover 浮起是 `PhysicalShape` + `appShapeClipper` 超椭圆（保留白名单）；锚定菜单 `lib/components/menu.dart`、`lib/components/flyout.dart`、设置第三层浮动面板 `lib/features/settings/settings_panel.dart` 均已是超椭圆 + `contentSurfaceRaised`/`shellBorder`/浮起阴影，颜色走 token；`lib/components/menu.dart` 的 `elevation: 8` 仍登记在 A-06。
+- 另核对的拖拽/浮层（T7:E 1.4）：`lib/features/favorites/comic_reorder_page.dart` 与 `lib/features/settings/setting_components.dart` 用第三方 `ReorderableBuilder`，其 `dragChildBoxDecoration` 类型锁定为 `BoxDecoration?`（E-13 已登记，无法传超椭圆）；`lib/components/gesture.dart` 的 hover 浮起是 `PhysicalShape` + `appShapeClipper` 超椭圆（保留白名单）；锚定菜单 `lib/components/menu.dart`、`lib/components/flyout.dart`、设置第三层浮动面板 `lib/features/settings/settings_panel.dart` 均已是超椭圆 + `contentSurfaceRaised`/`shellBorder`/浮起阴影，颜色走 token；`lib/components/menu.dart` 的 `elevation: 8` 已由 T8:B（A-06）改为 0 elevation + `AppShadows.floating`。
 
 ### A-10 裸 `Colors.black` / `Colors.white` 共 38 处
 
-- 状态：**待修**（E-02 / E-03 登记的内容区与共享组件迁移范围）
+- 状态：**已修**（T8:B，`design-audit-cleanup` 1.2）；只剩 E-18 / E-19 两处已登记例外
 - 涉及文件：`lib/components/{async_confirm_dialog,button,flyout,input_dialog,pop_up_widget,select_dialog,side_bar}.dart`、`lib/features/{comic_details/archive_download_dialog,comic_details/comic_page,comic_details/favorite,comic_widgets/comic_tile,favorites/favorite_actions,favorites/favorite_metadata_dialog,favorites/favorites_page,favorites/folder_order_dialog,reader/brightness,reader/eink_refresh,reader/image_selection,settings/logs,settings/setting_components,settings/settings_panel}.dart`
-- 验证方式：规则 `bare_black_white_color`（逐文件基线）。
-- 备注：多数是遮罩（`Colors.black54`）与封面图之上的白色角标/文字，语义上不适合主题表面色；迁移时应先区分「遮罩/图片叠加」与「主题表面」两类。
+- 修复（按语义分三类迁移）：
+  * 遮罩 / 对话框 barrier：`DialogTheme.barrierColor ?? Colors.black54`（8 处对话框）、`PopUpWidget` / `SideBarRoute` / `_SettingsPanelRoute` 的 route barrier 一律改 `appBarrierColor(context)`（`lib/design_system/theme.dart`：`colorScheme.scrim` @ 0.54，与 `Colors.black54` 同 alpha）；面板/侧栏/选区的变暗遮罩（`flyout`、`favorites_page` 的 0.36、`image_selection` 的 `withAlpha(50)`、阅读器亮度 `scrim.withValues(alpha: opacity)`）保留原 alpha/opacity 计算，只换 `colorScheme.scrim`。
+  * 阴影 / 压暗：`button.dart` hover 阴影 → `scheme.shadow` @0.1；`favorite.dart` 的 `Color.lerp(..., Colors.black, 0.2)` → `scheme.shadow`；第三方拖拽代理阴影 `Colors.black12` → `scheme.shadow.withValues(alpha: 0.12)`；`comic_tile.dart` 卡片投影 → `scheme.shadow` @0.2 / @0.16。
+  * 白色高光与徽标：`pop_up_widget.dart` / `side_bar.dart` 深色白色高光（`Colors.white.withAlpha(50)`）→ 1px `shellBorder`（`AppSizes.hairline`）前景描边，不再用白色发光；`logs.dart` 级别徽标文字按底色配 `onError` / `onErrorContainer` / `onPrimaryContainer`。
+- 保留（已登记例外）：`lib/features/reader/eink_refresh.dart` 4 处（**E-18** 墨水屏全刷纯黑/纯白）、`lib/features/comic_widgets/comic_tile.dart` 8 处（**E-19** 封面图之上的角标/文字与半透明黑遮罩；卡片自身投影已迁走）。
+- 验证方式：规则 `bare_black_white_color`（20 条白名单删到 2 条：`eink_refresh` 4 处、`comic_tile` 8 处，基线共 12 处）。
+- 回归断言：`test/design/flat_surface_tokens_test.dart` 用自定义 `scrim` 断言 `appBarrierColor` 与 `PopUpWidget` 的 route barrier 跟着主题（不再是 `Colors.black54`），并断言日志级别徽标文字取 `onError` / `onErrorContainer` / `onPrimaryContainer`。
+- 备注：`E-07` 里 `settings_panel.dart` 的 `Colors.black54` 依赖随本次迁移消失，E-07 只剩面板高度常量与标题栏高度两项。
 
 ## 3. 异步布局跳变
 

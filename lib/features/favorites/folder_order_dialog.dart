@@ -6,6 +6,7 @@ import 'package:venera_next/components/button.dart';
 import 'package:venera_next/components/message.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
 import 'package:venera_next/components/window_selection_task.dart';
+import 'package:venera_next/design_system/theme.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/app_data_operations.dart';
 import 'package:venera_next/foundation/context.dart';
@@ -110,7 +111,8 @@ Future<void> _sortFolders(BuildContext context) async {
                           to: navigator.context,
                         ),
                         barrierColor:
-                            DialogTheme.of(view).barrierColor ?? Colors.black54,
+                            DialogTheme.of(view).barrierColor ??
+                            appBarrierColor(view),
                         onDispose: () {
                           if (!helpEnded.isCompleted) helpEnded.complete();
                         },

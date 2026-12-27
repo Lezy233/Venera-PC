@@ -6,6 +6,7 @@ import 'package:venera_next/components/panel_host.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
 import 'package:venera_next/design_system/breakpoints.dart';
 import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/theme.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/navigation_admission.dart';
 import 'package:venera_next/foundation/translations.dart';
@@ -66,7 +67,12 @@ class _SettingsPanelRoute<T> extends PopupRoute<T> {
   Duration get transitionDuration => duration;
 
   @override
-  Color? get barrierColor => Colors.black54;
+  Color? get barrierColor {
+    // The barrier builds once the route is attached, so the navigator's
+    // context carries the theme the panel dims the page with.
+    final navigator = this.navigator;
+    return navigator == null ? null : appBarrierColor(navigator.context);
+  }
 
   @override
   bool get barrierDismissible => true;

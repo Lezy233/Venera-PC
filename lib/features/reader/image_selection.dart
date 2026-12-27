@@ -53,7 +53,7 @@ class _SelectImageOverlayContent extends StatelessWidget {
         onTap(details.globalPosition);
       },
       child: Container(
-        color: Colors.black.withAlpha(50),
+        color: context.colorScheme.scrim.withAlpha(50),
         child: Align(
           alignment: Alignment(0, -0.8),
           child: Container(

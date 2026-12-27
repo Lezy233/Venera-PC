@@ -10,6 +10,18 @@ import 'tokens.dart';
 /// only looks right because the app theme happens to style it must be styled
 /// here rather than in `lib/main.dart`.
 
+/// Opacity the modal barrier behind dialogs, panels and side bars has always
+/// had. Kept as a named value because the barrier used to be written as a bare
+/// `Colors.black54` in a dozen places.
+const double appBarrierOpacity = 0.54;
+
+/// Modal barrier color: the scheme's [ColorScheme.scrim] at
+/// [appBarrierOpacity], so dimming a dialog, panel or side bar follows the
+/// active theme instead of painting a hard-coded black
+/// (`design-spec.md` §2, §2.6).
+Color appBarrierColor(BuildContext context) =>
+    Theme.of(context).colorScheme.scrim.withValues(alpha: appBarrierOpacity);
+
 /// Tooltip surface for the whole app (`design-spec.md` §4 设计一致性不变式 ③).
 ///
 /// Without this the framework falls back to `Colors.white.withOpacity(0.9)`

@@ -1,17 +1,21 @@
 import 'design_consistency_scanner.dart';
 
 /// Decidable design-consistency rules and the explicit allowlist of existing
-/// matches (`design-spec.md` v0.12 §1, §2, §2.4, §4, §8 and the
+/// matches (`design-spec.md` v0.13 §1, §2, §2.4, §4, §8 and the
 /// `design-system/design-consistency` spec delta).
 ///
 /// The gate deliberately does NOT clean the repository: every existing match
 /// is either
 ///
-/// * a registered `design-spec.md` exception (E-05 / E-13 / E-14),
+/// * a registered `design-spec.md` exception (E-05 / E-13 / E-14 / E-18 /
+///   E-19),
 /// * a radius that is only *fed into* a superellipse helper
 ///   (`appSuperellipseFrom` / `appSurface` / `appClipRRect`), or
-/// * a defect logged in `doc/design-audit-2026-12-27.md` and owned by a
-///   follow-up change.
+/// * a Flutter/third-party API whose type admits no superellipse (for example
+///   `Scrollbar.radius`, `OutlineInputBorder`).
+///
+/// The audit defects (`doc/design-audit-2026-12-27.md` A-01–A-10) are all
+/// closed: no allowance is a deferred defect any more.
 ///
 /// New matches always fail — including a second match in a file that is
 /// already allowlisted, because every allowance carries its baseline count.
@@ -240,38 +244,18 @@ const designAllowances = <DesignAllowance>[
   ),
 
   // ---- elevation_shadow_nonzero -------------------------------------------
-  DesignAllowance(
-    ruleId: 'elevation_shadow_nonzero',
-    path: 'lib/components/menu.dart',
-    maxMatches: 1,
-    reason: '菜单浮层 Material(elevation: 8)；已登记 A-06（应改 AppShadows.floating）。',
-  ),
-  DesignAllowance(
-    ruleId: 'elevation_shadow_nonzero',
-    path: 'lib/components/message.dart',
-    maxMatches: 2,
-    reason: 'Toast 的 elevation: 2；已登记 A-06。',
-  ),
-  DesignAllowance(
-    ruleId: 'elevation_shadow_nonzero',
-    path: 'lib/features/reader/brightness.dart',
-    maxMatches: 1,
-    reason: '阅读器亮度面板 elevation: 8；已登记 A-06。',
-  ),
-  DesignAllowance(
-    ruleId: 'elevation_shadow_nonzero',
-    path: 'lib/foundation/app_page_route.dart',
-    maxMatches: 1,
-    reason: '路由转场 PhysicalModel(elevation: 6)；已登记 A-06。',
-  ),
+  // A-06 is closed (T8:B 1.2): `lib/components/menu.dart` (8),
+  // `lib/components/message.dart` (2 × 2), `lib/features/reader/brightness.dart`
+  // (8) and `lib/foundation/app_page_route.dart` (6) are flat
+  // `Material(elevation: 0)` over `AppShadows.floating` / `ClipRect`, so a
+  // non-zero elevation there — or anywhere else — now fails the gate.
 
   // ---- elevation_shadow_unresolved ----------------------------------------
-  DesignAllowance(
-    ruleId: 'elevation_shadow_unresolved',
-    path: 'lib/components/appbar.dart',
-    maxMatches: 2,
-    reason: '滚动后条件阴影（_scrolledUnder ? 2 : 0）；已登记 A-06。',
-  ),
+  // A-06 also closed the conditional elevations: `lib/components/appbar.dart`
+  // (`_scrolledUnder ? 2 : 0`, `shrinkOffset == 0 ? 0 : 2`) and
+  // `lib/features/reader/chapter_navigation_button.dart` (`visible ? 2 : 0`)
+  // now stay at 0 and separate themselves with a 1px shell hairline or
+  // `AppShadows.floating`.
   DesignAllowance(
     ruleId: 'elevation_shadow_unresolved',
     path: 'lib/components/gesture.dart',
@@ -280,134 +264,31 @@ const designAllowances = <DesignAllowance>[
         'PhysicalShape + appShapeClipper 的 hover 浮起：形状是超椭圆、阴影来自 Tween，'
         '不是框架默认矩形代理，保留。',
   ),
-  DesignAllowance(
-    ruleId: 'elevation_shadow_unresolved',
-    path: 'lib/features/reader/chapter_navigation_button.dart',
-    maxMatches: 1,
-    reason: '章节导航按钮 visible ? 2 : 0 条件阴影；已登记 A-06。',
-  ),
 
   // ---- bare_black_white_color ---------------------------------------------
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/components/async_confirm_dialog.dart',
-    maxMatches: 1,
-    reason: '对话框遮罩回退值 Colors.black54（DialogTheme 缺省时的兜底）；E-02/E-03 迁移范围。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/components/button.dart',
-    maxMatches: 1,
-    reason: '按钮 hover 阴影色 Colors.black.toOpacity(0.1)；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/components/flyout.dart',
-    maxMatches: 1,
-    reason: '浮层遮罩 Colors.black.toOpacity(...)；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/components/input_dialog.dart',
-    maxMatches: 1,
-    reason: '对话框遮罩回退值 Colors.black54；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/components/pop_up_widget.dart',
-    maxMatches: 2,
-    reason:
-        '面板遮罩 Colors.black54（E-07 同一类别）与分隔高光 Colors.white.withAlpha(50)；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/components/select_dialog.dart',
-    maxMatches: 1,
-    reason: '对话框遮罩回退值 Colors.black54；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/components/side_bar.dart',
-    maxMatches: 2,
-    reason: '侧栏遮罩 Colors.black54 与深色阴影 Colors.white.withAlpha(50)；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/features/comic_details/archive_download_dialog.dart',
-    maxMatches: 1,
-    reason: '对话框遮罩回退值 Colors.black54；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/features/comic_details/favorite.dart',
-    maxMatches: 2,
-    reason: '收藏按钮 hover 色用 Color.lerp 压暗到 Colors.black；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/features/comic_widgets/comic_tile.dart',
-    maxMatches: 10,
-    reason: '封面图之上的角标/文字必须用纯白才可读（图片内容不属于主题表面）；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/features/favorites/favorite_actions.dart',
-    maxMatches: 2,
-    reason: '对话框遮罩回退值 Colors.black54；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/features/favorites/favorite_metadata_dialog.dart',
-    maxMatches: 1,
-    reason: '对话框遮罩回退值 Colors.black54；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/features/favorites/favorites_page.dart',
-    maxMatches: 1,
-    reason: '多选模式遮罩 Colors.black.toOpacity(0.36)；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/features/favorites/folder_order_dialog.dart',
-    maxMatches: 1,
-    reason: '对话框遮罩回退值 Colors.black54；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/features/reader/brightness.dart',
-    maxMatches: 1,
-    reason: '亮度遮罩语义就是「压暗到黑」，与主题表面无关；已登记 A-10。',
-  ),
+  // A-10 is closed (T8:B 1.2): every dimming layer, panel/side-bar scrim,
+  // dialog barrier, hover shadow, drag-proxy shadow, button press shadow and
+  // log badge now resolves through `ColorScheme` (`scrim` / `shadow` /
+  // `onError` / `onErrorContainer` / `onPrimaryContainer`) or the shell tokens,
+  // so a bare `Colors.black*` / `Colors.white*` in those files fails the gate.
+  //
+  // Only the two registered `design-spec.md` §8 exceptions remain.
   DesignAllowance(
     ruleId: 'bare_black_white_color',
     path: 'lib/features/reader/eink_refresh.dart',
     maxMatches: 4,
-    reason: '墨水屏硬件刷新必须纯黑/纯白（硬件语义，非主题色）；建议登记为 design-spec 例外，见 A-07。',
+    reason:
+        'E-18：墨水屏硬件全刷必须纯黑/纯白（硬件语义，不属于主题语义色）；'
+        'design-spec §8 已登记，见 A-07。',
   ),
   DesignAllowance(
     ruleId: 'bare_black_white_color',
-    path: 'lib/features/reader/image_selection.dart',
-    maxMatches: 1,
-    reason: '选区遮罩 Colors.black.withAlpha(50)；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/features/settings/logs.dart',
-    maxMatches: 2,
-    reason: '日志级别着色（白/黑高亮），属内容区历史实现；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/features/settings/setting_components.dart',
-    maxMatches: 1,
-    reason: '第三方 ReorderableBuilder 拖拽代理阴影 Colors.black12；已登记 A-10。',
-  ),
-  DesignAllowance(
-    ruleId: 'bare_black_white_color',
-    path: 'lib/features/settings/settings_panel.dart',
-    maxMatches: 1,
-    reason: 'E-07：面板遮罩 Colors.black54 已登记为 design-spec 例外。',
+    path: 'lib/features/comic_widgets/comic_tile.dart',
+    maxMatches: 8,
+    reason:
+        'E-19：封面图之上的角标/文字与半透明遮罩必须用纯白/黑才可读'
+        '（图片内容不属于主题表面）；design-spec §8 已登记，见 A-10。'
+        '卡片自身的投影已改用 colorScheme.shadow。',
   ),
 
   // ---- reorderable_missing_proxy_decorator ---------------------------------

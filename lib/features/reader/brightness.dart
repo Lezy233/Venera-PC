@@ -74,7 +74,9 @@ class ReaderBrightnessOverlay extends StatelessWidget {
     }
     return IgnorePointer(
       child: SizedBox.expand(
-        child: ColoredBox(color: Colors.black.withValues(alpha: opacity)),
+        child: ColoredBox(
+          color: Theme.of(context).colorScheme.scrim.withValues(alpha: opacity),
+        ),
       ),
     );
   }
@@ -237,28 +239,34 @@ class ReaderBrightnessPanel extends StatelessWidget {
                 MediaQuery.paddingOf(context).right -
                 32)
             .clamp(0.0, 360.0);
-    return Material(
-      elevation: 8,
-      color: Theme.of(context).colorScheme.surface,
-      shape: appSuperellipse(radius: 8),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: panelWidth,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ReaderBrightnessControl(
-                compact: true,
-                enabled: enabled,
-                brightness: brightness,
-                onEnabledChanged: onEnabledChanged,
-                onBrightnessChanged: onBrightnessChanged,
-                onBrightnessChangeEnd: onBrightnessChangeEnd,
-              ),
-              ?status,
-            ],
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      // The compact panel floats above the reader page: flat Material plus the
+      // shared superellipse shadow (`design-spec.md` §2.4).
+      decoration: appSurface(radius: 8, shadows: AppShadows.floating(scheme)),
+      child: Material(
+        elevation: 0,
+        color: scheme.surface,
+        shape: appSuperellipse(radius: 8),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: panelWidth,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ReaderBrightnessControl(
+                  compact: true,
+                  enabled: enabled,
+                  brightness: brightness,
+                  onEnabledChanged: onEnabledChanged,
+                  onBrightnessChanged: onBrightnessChanged,
+                  onBrightnessChangeEnd: onBrightnessChangeEnd,
+                ),
+                ?status,
+              ],
+            ),
           ),
         ),
       ),

@@ -454,7 +454,7 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
       barrierDismissible: true,
       fullscreenDialog: true,
       opaque: false,
-      barrierColor: Colors.black.toOpacity(0.36),
+      barrierColor: context.colorScheme.scrim.toOpacity(0.36),
       pageBuilder: (context, animation, secondary) {
         return Align(
           alignment: Alignment.centerLeft,

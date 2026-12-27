@@ -15,6 +15,7 @@ import 'package:venera_next/components/message.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
 import 'package:venera_next/components/select.dart';
 import 'package:venera_next/components/window_selection_task.dart';
+import 'package:venera_next/design_system/theme.dart';
 import 'package:venera_next/features/comic_source/comic_source_api.dart';
 import 'package:venera_next/network/request_scope.dart';
 import 'package:venera_next/foundation/app_data_operations.dart';
@@ -86,7 +87,8 @@ Future<void> _newFolder(
       dialog = ResourceDialogRoute<void>(
         context: context,
         themes: InheritedTheme.capture(from: context, to: navigator.context),
-        barrierColor: DialogTheme.of(context).barrierColor ?? Colors.black54,
+        barrierColor:
+            DialogTheme.of(context).barrierColor ?? appBarrierColor(context),
         onDispose: () {
           if (!disposed.isCompleted) disposed.complete();
         },
@@ -360,7 +362,8 @@ Future<void> _importNetworkFolder(
       route = ResourceDialogRoute<void>(
         context: context,
         themes: InheritedTheme.capture(from: context, to: navigator.context),
-        barrierColor: DialogTheme.of(context).barrierColor ?? Colors.black54,
+        barrierColor:
+            DialogTheme.of(context).barrierColor ?? appBarrierColor(context),
         onDispose: () {
           if (!disposed.isCompleted) disposed.complete();
         },

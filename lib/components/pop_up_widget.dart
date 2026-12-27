@@ -1,8 +1,7 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:venera_next/components/panel_host.dart';
 import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/theme.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/routing/app_navigation.dart';
@@ -27,7 +26,12 @@ class PopUpWidget<T> extends PopupRoute<T> {
   }
 
   @override
-  Color? get barrierColor => Colors.black54;
+  Color? get barrierColor {
+    // The barrier builds once the route is attached, so the navigator's
+    // context carries the theme the panel dims the page with.
+    final navigator = this.navigator;
+    return navigator == null ? null : appBarrierColor(navigator.context);
+  }
 
   @override
   bool get barrierDismissible => canDismiss?.call() ?? true;
@@ -51,18 +55,17 @@ class PopUpWidget<T> extends PopupRoute<T> {
     Widget body = PopupIndicatorWidget(
       route: this,
       child: Container(
-        decoration: showPopUp
+        // The page inside owns the panel surface, so the dark-mode edge
+        // highlight paints over it (`design-spec.md` §2.4) with the 1px shell
+        // hairline instead of a white glow.
+        decoration: showPopUp ? appSurface(radius: AppRadius.lg) : null,
+        foregroundDecoration: showPopUp && context.isDarkMode
             ? appSurface(
                 radius: AppRadius.lg,
-                shadows: context.brightness == ui.Brightness.dark
-                    ? [
-                        BoxShadow(
-                          color: Colors.white.withAlpha(50),
-                          blurRadius: 10,
-                          offset: Offset(0, 2),
-                        ),
-                      ]
-                    : null,
+                side: BorderSide(
+                  color: context.colorScheme.shellBorder,
+                  width: AppSizes.hairline,
+                ),
               )
             : null,
         clipBehavior: showPopUp ? Clip.antiAlias : Clip.none,

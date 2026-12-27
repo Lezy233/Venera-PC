@@ -7,6 +7,7 @@ import 'package:venera_next/components/message.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/components/window_selection_task.dart';
 import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/theme.dart';
 import 'package:venera_next/features/comic_source/comic_source_api.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/log.dart';
@@ -45,7 +46,8 @@ Future<ArchiveDownloadSelection?> showArchiveDownloadDialog({
       final dialog = route = ResourceDialogRoute<ArchiveDownloadSelection>(
         context: context,
         themes: InheritedTheme.capture(from: context, to: navigator.context),
-        barrierColor: DialogTheme.of(context).barrierColor ?? Colors.black54,
+        barrierColor:
+            DialogTheme.of(context).barrierColor ?? appBarrierColor(context),
         onDispose: finish,
         builder: (_) =>
             ArchiveDownloadDialog(downloader: downloader, comicId: comicId),

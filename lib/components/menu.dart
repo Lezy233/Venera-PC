@@ -361,72 +361,80 @@ class _MenuContentsState extends State<_MenuContents> {
         const SingleActivator(LogicalKeyboardKey.end): () =>
             _focus.last.requestFocus(),
       },
-      child: Material(
-        elevation: 8,
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        shape: appSuperellipse(radius: AppRadius.sm),
-        clipBehavior: Clip.antiAlias,
-        child: SingleChildScrollView(
-          controller: _scroll,
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < widget.entries.length; i++)
-                Builder(
-                  builder: (context) {
-                    final entry = widget.entries[i];
-                    return Semantics(
-                      button: true,
-                      child: InkWell(
-                        focusNode: _focus[i],
-                        autofocus: i == 0,
-                        onFocusChange: (focused) {
-                          if (focused) {
-                            Scrollable.ensureVisible(
-                              context,
-                              alignmentPolicy:
-                                  ScrollPositionAlignmentPolicy.explicit,
-                            );
-                          }
-                        },
-                        customBorder: appSuperellipse(radius: AppRadius.sm),
-                        onTap: () => widget.onSelect(entry),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (entry.icon != null) ...[
-                                  ExcludeSemantics(
-                                    child: Icon(
-                                      entry.icon,
-                                      size: 18,
-                                      color: entry.color,
+      child: DecoratedBox(
+        // Anchored menu: flat Material (no framework elevation) over an
+        // explicit superellipse surface shadow (`design-spec.md` §2.4).
+        decoration: appSurface(
+          radius: AppRadius.sm,
+          shadows: AppShadows.floating(Theme.of(context).colorScheme),
+        ),
+        child: Material(
+          elevation: 0,
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          shape: appSuperellipse(radius: AppRadius.sm),
+          clipBehavior: Clip.antiAlias,
+          child: SingleChildScrollView(
+            controller: _scroll,
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < widget.entries.length; i++)
+                  Builder(
+                    builder: (context) {
+                      final entry = widget.entries[i];
+                      return Semantics(
+                        button: true,
+                        child: InkWell(
+                          focusNode: _focus[i],
+                          autofocus: i == 0,
+                          onFocusChange: (focused) {
+                            if (focused) {
+                              Scrollable.ensureVisible(
+                                context,
+                                alignmentPolicy:
+                                    ScrollPositionAlignmentPolicy.explicit,
+                              );
+                            }
+                          },
+                          customBorder: appSuperellipse(radius: AppRadius.sm),
+                          onTap: () => widget.onSelect(entry),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (entry.icon != null) ...[
+                                    ExcludeSemantics(
+                                      child: Icon(
+                                        entry.icon,
+                                        size: 18,
+                                        color: entry.color,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                  ],
+                                  Expanded(
+                                    child: Text(
+                                      entry.text,
+                                      style: TextStyle(color: entry.color),
                                     ),
                                   ),
-                                  const SizedBox(width: 12),
                                 ],
-                                Expanded(
-                                  child: Text(
-                                    entry.text,
-                                    style: TextStyle(color: entry.color),
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
-                ),
-            ],
+                      );
+                    },
+                  ),
+              ],
+            ),
           ),
         ),
       ),
