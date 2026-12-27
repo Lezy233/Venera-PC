@@ -4,7 +4,7 @@
 - 契约：`design-spec.md` v0.13 §1（超椭圆圆角）、§2（token/禁止硬编码）、§2.4（默认平面阴影）、§4 设计一致性不变式 ①②③④、§8 例外清单（含 E-18/E-19）
 - 状态：**待修** = 已确认、尚未修复；**已修** = 已修复并有回归断言；**例外候选** = 建议登记到 `design-spec.md` §8 例外清单
 - T7:E（tasks 1.2–1.4）修掉 D-01 / D-02 / D-03 / D-04 与 N-01（四个矩阵条目全部翻为「已满足」）
-- T8:A（`design-audit-cleanup` 1.1）修掉 A-01 / A-02 / A-03 / A-04 / A-05 / A-08；T8:B（1.2）修掉 A-06 / A-10 并把 A-07 / A-10 的墨水屏纯黑纯白、封面图叠加登记为 `design-spec.md` §8 的 E-18 / E-19；T8:C（1.3）抽出共享超椭圆拖拽代理并修掉 A-09（三处 `ReorderableListView` 全部改用 `lib/design_system/drag_proxy.dart` 的 `appDragProxy`）；收口（1.4）再统一刷新 A-01–A-05/A-08 的条目状态
+- T8:A（`design-audit-cleanup` 1.1）修掉 A-01 / A-02 / A-03 / A-04 / A-05 / A-08；T8:B（1.2）修掉 A-06 / A-10 并把 A-07 / A-10 的墨水屏纯黑纯白、封面图叠加登记为 `design-spec.md` §8 的 E-18 / E-19；T8:C（1.3）抽出共享超椭圆拖拽代理并修掉 A-09（三处 `ReorderableListView` 全部改用 `lib/design_system/drag_proxy.dart` 的 `appDragProxy`）；收口（1.4）已统一刷新全部 A 条目状态、白名单收缩到仅合法例外/超椭圆入参（全量 6202 通过 / 150 跳过 / 0 失败）
 
 ## 0. 审计入口
 
@@ -70,35 +70,39 @@
 
 ### A-01 键位胶囊仍用 `BoxDecoration(borderRadius:)` 圆弧
 
-- 状态：**待修**（后续圆角迁移批次）
+- 状态：**已修**（T8:A，`design-audit-cleanup` 1.1）
 - 涉及文件：`lib/features/settings/keyboard_shortcuts.dart`
-- 验证方式：规则 `box_decoration_border_radius` + `raw_circular_radius`（白名单指向本条）。
-- 备注：与 A-04 同属「Flutter API 无超椭圆变体」之外的纯实现问题，可直接迁 `appSurface`。
+- 修复：键位胶囊改 `appSurface(radius: AppRadius.pill, side:)` 超椭圆，`ClickInkWell` 改用 `customBorder: appPill()`。
+- 验证方式：规则 `box_decoration_border_radius` + `raw_circular_radius` 白名单已删；`test/features/settings/keyboard_shortcuts_test.dart` 断言 `ShapeDecoration` + 超椭圆 pill。
+- 备注：与 A-04 不同，这是纯实现问题，已直接迁移。
 
 ### A-02 阅读器章节滑动指示器用 `RRect` 圆弧
 
-- 状态：**待修**
-- 涉及文件：`lib/features/reader/chapter_swipe_indicator.dart`（`RRect.fromLTRBR` + `canvas.drawRRect`）
-- 验证方式：规则 `raw_circular_radius`。
+- 状态：**已修**（T8:A，`design-audit-cleanup` 1.1）
+- 涉及文件：`lib/features/reader/chapter_swipe_indicator.dart`（`_ProgressPainter`）
+- 修复：`RRect.fromLTRBR`/`drawRRect` 改 `appSuperellipsePath(..., radius: AppRadius.pill)` + `drawPath`（`lib/design_system/shapes.dart` 新辅助）；保留进度宽度、胶囊端头与零尺寸提前返回。
+- 验证方式：规则 `raw_circular_radius` 白名单已删；`test/features/reader/chapter_swipe_indicator_test.dart` 覆盖胶囊端头/越界/零尺寸。
 
 ### A-03 滚动指示器 painter 用 `arcToPoint` 圆弧
 
-- 状态：**待修**
+- 状态：**已修**（T8:A，`design-audit-cleanup` 1.1）
 - 涉及文件：`lib/components/scroll.dart`（`_ScrollIndicatorPainter`）
-- 验证方式：规则 `raw_circular_radius`。
-- 备注：Canvas 路径没有超椭圆 API，迁移需要自绘超椭圆路径。
+- 修复：D 形 `arcToPoint` 路径改 `appSuperellipseCapPath`（`shapes.dart`），同一 Path 用于 `drawShadow` 与填充。
+- 验证方式：规则 `raw_circular_radius` 白名单已删；`test/design_system/app_scrollbar_lifecycle_test.dart` 断言右缘齐平/左端圆头/零尺寸不抛错。
 
 ### A-04 收藏页搜索框 `OutlineInputBorder` 取值 off-scale（6）
 
-- 状态：**待修**
+- 状态：**已修**（T8:A，`design-audit-cleanup` 1.1）
 - 涉及文件：`lib/features/favorites/local_favorites_page.dart`
-- 验证方式：规则 `raw_circular_radius`（E-14 已登记 `OutlineInputBorder` 保留圆弧；此处另记 off-scale 取值）。
+- 修复：`OutlineInputBorder` 半径从 6 改为 `AppRadius.md`(8)，并注释 E-14 仍允许 InputBorder 圆弧。
+- 验证方式：规则 `raw_circular_radius` 白名单原因更新为 E-14 + 半径已统一到 `AppRadius.md`（Flutter `InputBorder` 无超椭圆变体，属登记例外）。
 
 ### A-05 归档下载对话框仍用 `RoundedRectangleBorder`
 
-- 状态：**待修**
+- 状态：**已修**（T8:A，`design-audit-cleanup` 1.1）
 - 涉及文件：`lib/features/comic_details/archive_download_dialog.dart`（`ExpansionTile.shape` / `collapsedShape`）
-- 验证方式：规则 `rounded_rectangle_border`。
+- 修复：改 `appSuperellipse()` ShapeBorder。
+- 验证方式：规则 `rounded_rectangle_border` 白名单已删；`test/features/comic_details/archive_download_dialog_test.dart` 断言 shape/collapsedShape 为超椭圆且无 `RoundedRectangleBorder`。
 
 ### A-06 非零 / 条件 `elevation` 阴影未走 `AppShadows.floating`
 
@@ -118,9 +122,10 @@
 
 ### A-08 详情 loading 占位 Shimmer 高亮色硬编码
 
-- 状态：**待修**
-- 涉及文件：`lib/features/comic_details/comic_page.dart`（`Colors.grey.shade700` / `Colors.white`）
-- 验证方式：规则 `bare_black_white_color`。
+- 状态：**已修**（T8:A，`design-audit-cleanup` 1.1）
+- 涉及文件：`lib/features/comic_details/comic_page.dart`（`_ComicPageLoadingPlaceHolder`）
+- 修复：Shimmer 高亮色从 `Colors.grey.shade700/Colors.white` 改为 `colorScheme.surfaceBright`，浅/深主题都亮于占位底色 `surfaceContainerLow`。
+- 验证方式：规则 `bare_black_white_color` 白名单已删；详情 loading/loaded 布局与矩阵不变量测试通过。
 
 ### A-09 其余 `ReorderableListView` 缺少 `proxyDecorator`
 
