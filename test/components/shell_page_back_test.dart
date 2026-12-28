@@ -478,6 +478,54 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a page-level tab strip interpolates its yield by capsule '
+      'progress during morph', (tester) async {
+    final host = _Host(providesPageBack: true);
+    addTearDown(host.dispose);
+    await tester.pumpWidget(
+      host.wrap(
+        FloatingNavScope(
+          visible: false,
+          child: tabStrip(avoidFloatingNav: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final restLeft = tester.getRect(find.text('Explore')).left;
+    await tester.pumpWidget(
+      host.wrap(
+        FloatingNavScope(
+          visible: false,
+          capsuleProgress: 0.5,
+          child: tabStrip(avoidFloatingNav: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final halfLeft = tester.getRect(find.text('Explore')).left;
+    expect(
+      halfLeft - restLeft,
+      closeTo(AppSizes.floatingNavLeadingInset * 0.5, 1e-3),
+    );
+
+    await tester.pumpWidget(
+      host.wrap(
+        FloatingNavScope(
+          visible: true,
+          capsuleProgress: 1,
+          child: tabStrip(avoidFloatingNav: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final fullLeft = tester.getRect(find.text('Explore')).left;
+    expect(
+      fullLeft - halfLeft,
+      closeTo(AppSizes.floatingNavLeadingInset * 0.5, 1e-3),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a nested tab strip keeps its leading edge under the capsule', (
     tester,
   ) async {

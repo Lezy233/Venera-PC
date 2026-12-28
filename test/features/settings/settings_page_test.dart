@@ -217,6 +217,33 @@ void main() {
     child: const MaterialApp(home: SettingsPage()),
   );
 
+  testWidgets('the settings header leading avoidance scales continuously with '
+      'capsuleProgress', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Widget progressHost(double progress) => FloatingNavScope(
+      visible: progress == 1,
+      capsuleProgress: progress,
+      child: const MaterialApp(home: SettingsPage()),
+    );
+
+    await tester.pumpWidget(progressHost(0));
+    await tester.pump();
+    final zeroLeft = tester.getRect(find.text('Settings')).left;
+    await tester.pumpWidget(progressHost(0.5));
+    await tester.pump();
+    final halfLeft = tester.getRect(find.text('Settings')).left;
+    expect(halfLeft - zeroLeft, closeTo(88, 1e-6));
+    await tester.pumpWidget(progressHost(1));
+    await tester.pump();
+    final fullLeft = tester.getRect(find.text('Settings')).left;
+    expect(fullLeft - halfLeft, closeTo(88, 1e-6));
+    expect(tester.takeException(), isNull);
+  });
+
   for (final (name, width, hasBack) in [
     ('two-pane', 1200.0, false),
     ('compact', 600.0, true),

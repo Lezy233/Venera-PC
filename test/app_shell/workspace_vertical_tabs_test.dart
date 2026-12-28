@@ -1085,6 +1085,7 @@ void main() {
       await tester.pump();
       expect(preview, findsNothing);
       await tester.pump(AppMotion.fast);
+      await tester.pumpAndSettle();
       expect(preview, findsOneWidget);
 
       // Move the pointer into the floating panel; all following clicks happen
@@ -1148,6 +1149,7 @@ void main() {
       await tester.pump();
       expect(preview, findsOneWidget);
       await tester.pump(AppMotion.fast);
+      await tester.pumpAndSettle();
       expect(preview, findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -1383,6 +1385,7 @@ void main() {
     await mouse.moveTo(Offset(hotRect.left + hotRect.width * 0.75, 450));
     await tester.pump();
     await tester.pump(AppMotion.fast);
+    await tester.pumpAndSettle();
     expect(preview, findsOneWidget);
     return (ids[0], ids[1], preview, mouse);
   }
@@ -1449,6 +1452,7 @@ void main() {
       await tester.pump();
       expect(preview, findsOneWidget);
       await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      await tester.pumpAndSettle();
       expect(preview, findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -1501,6 +1505,7 @@ void main() {
       expect(_tabIds(workspace), [aId, bId]);
       expect(preview, findsOneWidget);
       await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      await tester.pumpAndSettle();
       expect(preview, findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -1551,6 +1556,7 @@ void main() {
       await tester.pump();
       expect(preview, findsOneWidget);
       await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      await tester.pumpAndSettle();
       expect(preview, findsNothing);
       expect(tester.takeException(), isNull);
     },

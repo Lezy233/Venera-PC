@@ -615,6 +615,7 @@ void main() {
     await mouse.moveTo(Offset(hotZone.left + hotZone.width * 0.75, 450));
     await tester.pump();
     await tester.pump(AppMotion.fast);
+    await tester.pumpAndSettle();
 
     expect(find.byKey(_previewKey), findsOneWidget);
     // The preview's own header carries the controls; the capsule is gone and
@@ -632,6 +633,7 @@ void main() {
     await mouse.moveTo(const Offset(1100, 700));
     await tester.pump();
     await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+    await tester.pumpAndSettle();
     expect(find.byKey(_previewKey), findsNothing);
     expect(find.byKey(_clusterKey), findsOneWidget);
     await tester.pump(AppMotion.normal);

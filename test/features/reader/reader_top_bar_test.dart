@@ -122,6 +122,47 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('partial capsule progress yields a proportional leading inset '
+      'while the capsule morphs in', (tester) async {
+    final host = _Host(providesPageBack: true, tracked: true);
+    addTearDown(host.dispose);
+    await tester.pumpWidget(
+      host.wrap(
+        Scaffold(
+          body: Column(
+            children: [
+              FloatingNavScope(
+                visible: false,
+                capsuleProgress: 0.25,
+                child: _readerTopBar(onBack: () {}),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_yieldedWidth(tester), closeTo(44, 1e-6));
+    await tester.pumpWidget(
+      host.wrap(
+        Scaffold(
+          body: Column(
+            children: [
+              FloatingNavScope(
+                visible: false,
+                capsuleProgress: 0.75,
+                child: _readerTopBar(onBack: () {}),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_yieldedWidth(tester), closeTo(132, 1e-6));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the visible capsule makes the tool row yield 176 and keeps '
       'title and tools on the capsule row', (tester) async {
     final host = _Host(

@@ -211,6 +211,7 @@ void main() {
       await mouse.moveTo(Offset(rect.left + rect.width * 0.75, 450));
       await tester.pump();
       await tester.pump(AppMotion.fast);
+      await tester.pumpAndSettle();
       expect(find.byKey(_previewKey), findsOneWidget);
       expect(
         find.descendant(
@@ -225,6 +226,7 @@ void main() {
       await mouse.moveTo(const Offset(1200, 700));
       await tester.pump();
       await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+      await tester.pumpAndSettle();
       expect(find.byKey(_previewKey), findsNothing);
       expect(find.byType(DesktopSidebarTrafficLights), findsNothing);
       expectLastState(calls, false, null);

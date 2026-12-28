@@ -424,6 +424,54 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the wide folder bar panel top inset scales continuously with '
+      'capsuleProgress', (tester) async {
+    await _prepare(tester, width: 1280);
+    final title = find.descendant(
+      of: find.byType(FavoritesFolderSidebar),
+      matching: find.text('Local'),
+    );
+
+    await tester.pumpWidget(
+      _host(
+        FloatingNavScope(
+          visible: false,
+          capsuleProgress: 0,
+          child: SizedBox(
+            width: 240,
+            height: 600,
+            child: folderBar(withAppbar: false),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final atRest = tester.getRect(title).top;
+
+    await tester.pumpWidget(
+      _host(
+        FloatingNavScope(
+          visible: false,
+          capsuleProgress: 0.5,
+          child: SizedBox(
+            width: 240,
+            height: 600,
+            child: folderBar(withAppbar: false),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(title).top - atRest, closeTo(26, 1e-6));
+
+    await tester.pumpWidget(
+      folderBarHost(capsuleVisible: true, bar: folderBar(withAppbar: false)),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(title).top - atRest, closeTo(52, 1e-6));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the narrow folder selector clears the floating capsule', (
     tester,
   ) async {
