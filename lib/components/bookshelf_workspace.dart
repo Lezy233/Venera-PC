@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -33,6 +34,16 @@ class BookshelfWorkspace extends StatefulWidget {
   /// toolbar. The desktop production shell renders these controls in the
   /// merged WindowFrame row instead.
   final bool showToolbar;
+
+  /// Stable keys for the sidebar-to-capsule morph transition layer
+  /// (`design-spec.md` §2.3, §4).
+  static const morphPanelKey = ValueKey('sidebar-morph-panel');
+  static const morphControlsKey = ValueKey('sidebar-morph-controls');
+  static const morphToggleKey = ValueKey('sidebar-morph-toggle');
+  static const morphBackKey = ValueKey('sidebar-morph-back');
+  static const morphForwardKey = ValueKey('sidebar-morph-forward');
+  static const morphRefreshKey = ValueKey('sidebar-morph-refresh');
+
   @override
   State<BookshelfWorkspace> createState() => _BookshelfWorkspaceState();
 }
@@ -59,6 +70,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
   late final AnimationController _sidebarReveal;
   double _sidebarRevealTarget = 0;
   bool _reduceMotion = false;
+  bool _morphing = false;
 
   // Hover/focus preview: trigger claims are debounced into `_previewVisible`.
   // The pointer trigger is the window's left-edge hot zone; the delay keeps a
@@ -90,6 +102,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
       duration: AppMotion.emphasized,
       value: _sidebarRevealTarget,
     );
+    _sidebarReveal.addStatusListener(_handleSidebarRevealStatus);
     toolbarToggleFocus.addListener(_syncToggleFocus);
     if (widget.showToolbar) {
       registerBookshelfPreviewTriggerFocus(this, toolbarToggleFocus);
@@ -111,17 +124,37 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
   /// not trigger on the sidebar itself (breakpoint flips, window resizes), so
   /// those snap instead of trailing the pointer.
   void _setSidebarTarget(double next, {bool animate = true}) {
-    if (_sidebarRevealTarget == next) return;
-    _sidebarRevealTarget = next;
-    if (!animate || _reduceMotion) {
+    if (_reduceMotion) {
+      _sidebarRevealTarget = next;
+      // `value=` stops any in-flight animation synchronously, so a reveal
+      // redirected under reduced motion never leaves a morph layer behind.
+      _morphing = false;
       _sidebarReveal.value = next;
       return;
     }
+    // A non-animated sync to the target already being animated toward must
+    // not cut that toggle motion (`didChangeDependencies` uses animate: false).
+    if (_sidebarRevealTarget == next) return;
+    _sidebarRevealTarget = next;
+    if (!animate) {
+      _morphing = false;
+      _sidebarReveal.value = next;
+      return;
+    }
+    // `animateTo` starts from the current value, so toggling mid-morph
+    // reverses smoothly without recreating the controller or jumping.
     _sidebarReveal.animateTo(
       next,
       duration: AppMotion.emphasized,
       curve: Curves.easeOutCubic,
     );
+  }
+
+  void _handleSidebarRevealStatus(AnimationStatus status) {
+    final animating = _sidebarReveal.isAnimating;
+    if (animating == _morphing) return;
+    _morphing = animating;
+    if (mounted) setState(() {});
   }
 
   void _syncToggleFocus() {
@@ -155,6 +188,12 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
     return expanded || _showPreview;
   }
 
+  /// Whether sidebar toggles morph between the full panel and the floating
+  /// capsule. Only the side tab bar's sidebar surface owns those four
+  /// controls in its header and capsule; other forms keep their existing
+  /// slide/header layout. Hover preview morph is owned by task 1.2.
+  bool get _morphEnabled => _showSidebarHeader && !widget.showToolbar;
+
   /// Whether the floating nav capsule stands in for the folded sidebar header
   /// (`design-spec.md` §4, §7.1): only in the side tab bar form, never while
   /// any sidebar surface owns those controls, never during immersive reading,
@@ -187,12 +226,19 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
     centers: _trafficLightsOverlay,
   );
 
-  Widget _buildSidebarContent() {
+  Widget _buildSidebarContent({bool morph = false}) {
     if (!_showSidebarHeader) return widget.navigation;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const DesktopSidebarHeader(),
+        // During morph the single `DesktopWorkspaceNavControls` lives in the
+        // flying overlay, so the header's own button row is not built (no
+        // duplicate buttons, focus or semantics). The same 36px slot keeps
+        // `widget.navigation` at its exact steady offset.
+        if (morph)
+          const SizedBox(height: AppSizes.titleBarHeight)
+        else
+          const DesktopSidebarHeader(),
         Expanded(child: widget.navigation),
       ],
     );
@@ -507,6 +553,7 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
   @override
   void dispose() {
     _cancelPreviewTimers();
+    _sidebarReveal.removeStatusListener(_handleSidebarRevealStatus);
     _sidebarReveal.dispose();
     registerBookshelfPreviewDismissRequest(null);
     toolbarToggleFocus.removeListener(_syncToggleFocus);
@@ -598,6 +645,139 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
     );
   }
 
+  /// Morph transition layer between the full sidebar surface and the folded
+  /// capsule (`design-spec.md` §2.3, §4). [reveal] is the eased
+  /// `_sidebarReveal` value (0 = capsule, 1 = full panel).
+  ///
+  /// The surface rect, superellipse radius, fill and shadow interpolate from
+  /// the `sm`-inset panel surface (`width - 2*sm` × `height - 2*sm`,
+  /// `AppRadius.lg`, `contentSurfaceRaised`) to the capsule surface
+  /// (`floatingNavWidth` × `floatingNavHeight`, `AppRadius.pill`,
+  /// `contentSurfaceHigh`). Full sidebar content stays inside the clip at
+  /// its un-morphed full size (no reflow), fading out over the first 35% of
+  /// collapse and back in over the last 35% of expansion, with pointer,
+  /// focus and semantics disabled. A single `DesktopWorkspaceNavControls`
+  /// row flies from the expanded header slot to the capsule padding, with
+  /// its vertical center fixed at 26 in workspace coordinates.
+  Widget _buildMorphLayer(
+    BuildContext context, {
+    required double sidebarWidth,
+    required double reveal,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final chrome = this.chrome;
+    // Expanded header control leading matches `DesktopSidebarHeader` (80 on
+    // macOS after the dots, AppSpacing.sm on Linux which has no dots), so
+    // handoff at reveal = 1 is pixel-identical. Collapsed leading matches the
+    // capsule's `AppSpacing.xs` horizontal padding (window x = 8 + 4 = 12).
+    final expandedLeading = desktopShellIsMacOS
+        ? DesktopSidebarHeader.macOSNavControlsLeading
+        : AppSpacing.sm;
+    final controlsLeading = lerpDouble(AppSpacing.xs, expandedLeading, reveal)!;
+    final contentOpacity = const Interval(0.65, 1.0).transform(reveal);
+    final radius = lerpDouble(AppRadius.pill, AppRadius.lg, reveal)!;
+
+    return Positioned.fill(
+      child: FocusScope(
+        node: overlayFocus,
+        onKeyEvent: (_, event) {
+          if (compact &&
+              overlay &&
+              event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.escape) {
+            _closeOverlay();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final fullSurfaceWidth = sidebarWidth - AppSpacing.sm * 2;
+            final fullSurfaceHeight = constraints.maxHeight - AppSpacing.sm * 2;
+            final rect = Rect.fromLTWH(
+              AppSpacing.sm,
+              AppSpacing.sm,
+              lerpDouble(AppSizes.floatingNavWidth, fullSurfaceWidth, reveal)!,
+              lerpDouble(
+                AppSizes.floatingNavHeight,
+                fullSurfaceHeight,
+                reveal,
+              )!,
+            );
+            return Stack(
+              children: [
+                Positioned.fromRect(
+                  rect: rect,
+                  child: DecoratedBox(
+                    key: BookshelfWorkspace.morphPanelKey,
+                    decoration: appSurface(
+                      color: Color.lerp(
+                        scheme.contentSurfaceHigh,
+                        scheme.contentSurfaceRaised,
+                        reveal,
+                      ),
+                      radius: radius,
+                      side: BorderSide(
+                        color: scheme.shellBorder,
+                        width: AppSizes.hairline,
+                      ),
+                      shadows: AppShadows.floating(scheme),
+                    ),
+                    child: appClipRRect(
+                      radius: radius,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: Stack(
+                          children: [
+                            OverflowBox(
+                              alignment: Alignment.topLeft,
+                              minWidth: fullSurfaceWidth,
+                              maxWidth: fullSurfaceWidth,
+                              minHeight: fullSurfaceHeight,
+                              maxHeight: fullSurfaceHeight,
+                              child: IgnorePointer(
+                                ignoring: true,
+                                child: ExcludeFocus(
+                                  excluding: true,
+                                  child: ExcludeSemantics(
+                                    excluding: true,
+                                    child: Opacity(
+                                      opacity: contentOpacity,
+                                      child: _buildSidebarContent(morph: true),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: controlsLeading,
+                              top: 0,
+                              width: AppSizes.navControlWidth * 4,
+                              height: AppSizes.floatingNavHeight,
+                              child: DesktopWorkspaceNavControls(
+                                key: BookshelfWorkspace.morphControlsKey,
+                                toggleKey: BookshelfWorkspace.morphToggleKey,
+                                backKey: BookshelfWorkspace.morphBackKey,
+                                forwardKey: BookshelfWorkspace.morphForwardKey,
+                                refreshKey: BookshelfWorkspace.morphRefreshKey,
+                                onRefresh: chrome?.refresh,
+                                refreshEnabled: chrome?.canRefresh ?? false,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   /// Builds the shell layers for the current sidebar reveal value.
   ///
   /// Re-runs on every reveal tick so the sidebar panel and the workspace offset
@@ -617,10 +797,19 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
     );
     // 0 hidden .. 1 revealed, already eased by the controller's simulation.
     final reveal = _sidebarReveal.value;
-    // The sidebar panel stays mounted while the collapse animation runs so it
-    // slides out together with the workspace offset instead of disappearing on
-    // the first frame.
+    // While the reveal controller animates in the side tab bar form, one morph
+    // layer owns the surface and the four controls; on completion `_morphing`
+    // clears and the exact matching steady sidebar or capsule takes over.
+    final showMorph =
+        _morphEnabled &&
+        _morphing &&
+        !immersive &&
+        reveal != _sidebarRevealTarget;
+    // The sidebar panel stays mounted while the non-morph collapse animation
+    // runs so it slides out together with the workspace offset instead of
+    // disappearing on the first frame.
     final sidebarMounted =
+        !showMorph &&
         !immersive &&
         ((!compact && expanded) || (compact && overlay) || reveal > 0);
     // Hover/focus preview for the collapsed bookshelf. Mutually exclusive with
@@ -628,12 +817,12 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
     // that is still sliding out, so `widget.navigation` is never mounted twice.
     // `_previewVisible` already follows those forms, the extra conditions are a
     // guard (`2.7`).
-    final showPreview = _showPreview && reveal == 0;
+    final showPreview = _showPreview && reveal == 0 && !showMorph;
     // The floating nav capsule overlays the content's top-left corner and
     // shares its row with the page header: the content keeps its full height
     // and the header itself yields the capsule's width
     // (`design-spec.md` §4, §7.1).
-    final showFloatingNav = _showFloatingNav;
+    final showFloatingNav = _showFloatingNav && !showMorph;
     return Stack(
       children: [
         Positioned.fill(
@@ -811,6 +1000,8 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
             top: AppSpacing.sm,
             child: DesktopFloatingNavCluster(),
           ),
+        if (showMorph)
+          _buildMorphLayer(context, sidebarWidth: width, reveal: reveal),
         // The left-edge hover strip only observes the pointer: translucent
         // hit testing keeps clicks and scrolling on the content below.
         Positioned(
