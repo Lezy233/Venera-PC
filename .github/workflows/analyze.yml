@@ -17,7 +17,9 @@ jobs:
   apple-directory-access:
     name: Apple 目录授权与跨会话恢复
     runs-on: macos-15
-    timeout-minutes: 10
+    # Hosted macOS queues can stay congested well past 10 minutes; give runner
+    # acquisition enough room so jobs do not get cancelled before their first step.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - run: swift test --package-path apple
