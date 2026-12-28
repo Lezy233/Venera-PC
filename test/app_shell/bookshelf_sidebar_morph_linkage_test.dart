@@ -505,7 +505,7 @@ void main() {
       // Dots are non-hit-testable and excluded from semantics during morph.
       expect(
         find.descendant(
-          of: find.byKey(_morphPanelKey),
+          of: find.byKey(BookshelfWorkspace.morphTrafficLightsKey),
           matching: find.byType(DesktopSidebarTrafficLights),
         ),
         findsOneWidget,

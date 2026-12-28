@@ -193,7 +193,8 @@ void main() {
     final decoration =
         tester.widget<DecoratedBox>(finder).decoration as ShapeDecoration;
     final shape = decoration.shape as RoundedSuperellipseBorder;
-    expect(shape.borderRadius, BorderRadius.circular(radius));
+    final borderRadius = (shape.borderRadius as BorderRadius).topLeft.x;
+    expect(borderRadius, closeTo(radius, 1e-6));
     expect(decoration.color, color);
     expect(shape.side.width, AppSizes.hairline);
     expect(decoration.shadows, isNotNull);
@@ -263,13 +264,21 @@ void main() {
       ),
       findsWidgets,
     );
-    // The flying four controls themselves keep their semantics.
+    // The flying four controls themselves keep their semantics and live
+    // OUTSIDE the panel's superellipse clip so its corners never mask them.
     expect(
       find.ancestor(
         of: find.byKey(_morphControlsKey),
         matching: find.byWidgetPredicate(
           (widget) => widget is ExcludeSemantics && widget.excluding,
         ),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(
+        of: find.byKey(_morphControlsKey),
+        matching: find.byKey(_morphPanelKey),
       ),
       findsNothing,
     );
@@ -360,7 +369,11 @@ void main() {
           expectSurface(
             tester,
             rect: expectedMidRect,
-            radius: lerpValue(AppRadius.pill, AppRadius.lg, midReveal),
+            radius: lerpValue(
+              AppSizes.floatingNavHeight / 2,
+              AppRadius.lg,
+              midReveal,
+            ),
             color: Color.lerp(
               scheme.contentSurfaceHigh,
               scheme.contentSurfaceRaised,
@@ -427,7 +440,7 @@ void main() {
           expectSurface(
             tester,
             rect: capsuleRect,
-            radius: AppRadius.pill,
+            radius: AppSizes.floatingNavHeight / 2,
             color: scheme.contentSurfaceHigh,
           );
           expectControls(
@@ -443,7 +456,11 @@ void main() {
           expectSurface(
             tester,
             rect: Rect.lerp(capsuleRect, fullSurfaceRect, expandMidReveal)!,
-            radius: lerpValue(AppRadius.pill, AppRadius.lg, expandMidReveal),
+            radius: lerpValue(
+              AppSizes.floatingNavHeight / 2,
+              AppRadius.lg,
+              expandMidReveal,
+            ),
             color: Color.lerp(
               scheme.contentSurfaceHigh,
               scheme.contentSurfaceRaised,
@@ -541,6 +558,62 @@ void main() {
     }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
   });
 
+  group('capsule-origin regression', () {
+    testWidgets(
+      'expansion starts on exact capsule rect, never becomes ellipse and never clips controls',
+      (tester) async {
+        await pumpShell(tester, expanded: false);
+        final workspaceRect = tester.getRect(find.byType(BookshelfWorkspace));
+        final capsuleOrigin =
+            workspaceRect.topLeft + const Offset(AppSpacing.sm, AppSpacing.sm);
+
+        await tester.tap(find.byKey(_clusterToggleKey));
+        await tester.pump();
+        var previousWidth = AppSizes.floatingNavWidth;
+        var previousFraction = 0.0;
+        for (final fraction in <double>[0.05, 0.15, 0.35, 0.65]) {
+          await tester.pump(
+            AppMotion.emphasized * (fraction - previousFraction),
+          );
+          previousFraction = fraction;
+          final surfaceRect = tester.getRect(find.byKey(_morphPanelKey));
+          expect(surfaceRect.topLeft, capsuleOrigin);
+          expect(surfaceRect.width, greaterThanOrEqualTo(previousWidth));
+          previousWidth = surfaceRect.width;
+
+          final decoration =
+              tester.widget<DecoratedBox>(find.byKey(_morphPanelKey)).decoration
+                  as ShapeDecoration;
+          final radius =
+              ((decoration.shape as RoundedSuperellipseBorder).borderRadius
+                      as BorderRadius)
+                  .topLeft
+                  .x;
+          expect(radius, greaterThanOrEqualTo(AppRadius.lg));
+          expect(radius, lessThanOrEqualTo(AppSizes.floatingNavHeight / 2));
+
+          expect(
+            find.ancestor(
+              of: find.byKey(_morphControlsKey),
+              matching: find.byKey(_morphPanelKey),
+            ),
+            findsNothing,
+          );
+          for (final key in [
+            _morphToggleKey,
+            BookshelfWorkspace.morphBackKey,
+            BookshelfWorkspace.morphForwardKey,
+            BookshelfWorkspace.morphRefreshKey,
+          ]) {
+            expect(find.byKey(key).hitTestable(), findsOneWidget);
+          }
+        }
+        await tester.pumpAndSettle();
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+  });
+
   group('reduce motion', () {
     testWidgets('disableAnimations toggles land in one frame with no morph', (
       tester,
@@ -603,7 +676,7 @@ void main() {
       expectSurface(
         tester,
         rect: capsuleRect,
-        radius: AppRadius.pill,
+        radius: AppSizes.floatingNavHeight / 2,
         color: scheme.contentSurfaceHigh,
       );
       expectControls(
@@ -624,7 +697,11 @@ void main() {
       expectSurface(
         tester,
         rect: Rect.lerp(capsuleRect, fullSurfaceRect, midReveal)!,
-        radius: lerpValue(AppRadius.pill, AppRadius.lg, midReveal),
+        radius: lerpValue(
+          AppSizes.floatingNavHeight / 2,
+          AppRadius.lg,
+          midReveal,
+        ),
         color: Color.lerp(
           scheme.contentSurfaceHigh,
           scheme.contentSurfaceRaised,

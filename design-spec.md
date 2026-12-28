@@ -1,6 +1,6 @@
 # Venera-PC 设计契约（design-spec）
 
-- 版本：v0.17（2026-12-28：侧栏折叠/展开/覆盖层/预览改为面板→胶囊连续形变 morph + 四键飞位 + 头部避让进度联动 + 红绿灯淡出淡入；前序 v0.16 红绿灯悬停反馈、v0.15 原生命中层、v0.14 E-20）
+- 版本：v0.18（2026-12-28：morph 验收修订——圆角按胶囊半高 18→12 插值（禁止 999 直接插值产生椭圆期）、四键置于面板超椭圆裁切层之外不被边框遮盖、扩展锚点锁定原悬浮胶囊；前序 v0.17 连续 morph 与四键飞位）
 - 状态：生效中。本文件是 Venera-PC 全部 UI 的唯一设计契约。
 - 代码 token：`lib/design_system/tokens.dart`、`lib/design_system/breakpoints.dart`
 - 维护规则：任何 UI 相关 change 的 proposal/design MUST 引用本文件对应章节；实现与本文件冲突时 MUST 先更新本文件再实现。代码中确有理由偏离契约的个案 MUST 登记到文末「例外清单」，否则视为违规。
@@ -63,7 +63,7 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | `AppMotion.slow` | 350ms | 大面积过渡 |
 | `AppMotion.tooltipWait` | 600ms | tooltip 延迟 |
 
-- 侧栏/导航形态的收起与展开 MUST 有过渡（时长 `AppMotion.emphasized`，250ms，曲线 easeOutCubic）；拖拽 resize 必须跟手，不加动画。固定侧栏/紧凑覆盖层/悬停预览 MUST 用同一 morph 层连续形变：面板表面矩形（`sm` 边距，宽 240→168、高 窗高−16→36）、半径 `AppRadius.lg`→胶囊半高、底色 `contentSurfaceRaised`→`contentSurfaceHigh`、阴影边框保持；完整内容前段淡出+裁切；过渡期间只保留一份四键，x 由表面内 80 滑到胶囊内 4（窗口 x 88→12），y 中心 26；头部避让随胶囊显现进度 0→176 插值；macOS 自绘红绿灯前/后 30% 淡出淡化入、morph 期间隐藏原生命中层；中点可反向；终点与稳态几何零跳帧；悬停预览带指针滞回；减少动画零时长。
+- 侧栏/导航形态的收起与展开 MUST 有过渡（时长 `AppMotion.emphasized`，250ms，曲线 easeOutCubic）；拖拽 resize 必须跟手，不加动画。固定侧栏/紧凑覆盖层/悬停预览 MUST 用同一 morph 层连续形变：面板表面矩形（`sm` 边距，宽 240→168、高 窗高−16→36）、半径 `AppRadius.lg`→胶囊半高（插值必须按裁剪后的实际半高 18 计算，MUST NOT 从 `AppRadius.pill`=999 直接数值插值）、底色 `contentSurfaceRaised`→`contentSurfaceHigh`、阴影边框保持；面板表面扩展起点严格锚定原悬浮胶囊左上角（左/上 `sm`=8）；完整内容前段淡出+裁切；过渡期间只保留一份四键，x 由表面内 80 滑到胶囊内 4（窗口 x 88→12），y 中心 26，四键与自绘红绿灯 MUST 渲染在面板超椭圆裁切层之外，不被形变圆角/边框遮罩；头部避让随胶囊显现进度 0→176 插值；macOS 自绘红绿灯前/后 30% 淡出淡化入、morph 期间隐藏原生命中层；中点可反向；终点与稳态几何零跳帧；悬停预览带指针滞回；减少动画零时长。
 - 桌面指针交互 MUST NOT 播放 Material 触屏涟漪：`ThemeData.splashFactory` 为 `NoSplash.splashFactory`；按下/hover 反馈用 `AppOpacity.hover`（0.08）/`AppOpacity.pressed`（0.12）叠加或明确的底色切换。
 - 系统或「减少动画」设置生效时，上述过渡时长归零。
 

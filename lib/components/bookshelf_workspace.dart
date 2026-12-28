@@ -855,7 +855,11 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
     final controlsLeading = lerpDouble(AppSpacing.xs, expandedLeading, reveal)!;
     final contentOpacity = const Interval(0.65, 1.0).transform(reveal);
     final trafficLightsOpacity = const Interval(0.7, 1.0).transform(reveal);
-    final radius = lerpDouble(AppRadius.pill, AppRadius.lg, reveal)!;
+    // Interpolate the capsule's *clamped* radius (half height = 18), never
+    // `AppRadius.pill` (999): a lerp from 999 to 12 produced huge intermediate
+    // radii that looked like a central ellipse and curved over the buttons.
+    final capsuleRadius = AppSizes.floatingNavHeight / 2;
+    final radius = lerpDouble(capsuleRadius, AppRadius.lg, reveal)!;
 
     final surface = LayoutBuilder(
       builder: (context, constraints) {
@@ -869,6 +873,9 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
         );
         return Stack(
           children: [
+            // The floating frame always grows out of the exact folded capsule
+            // rect (top-left anchored at (8, 8)); only content and its clip are
+            // inside the surface decoration.
             Positioned.fromRect(
               rect: rect,
               child: DecoratedBox(
@@ -890,71 +897,69 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
                   radius: radius,
                   child: Material(
                     type: MaterialType.transparency,
-                    child: Stack(
-                      children: [
-                        OverflowBox(
-                          alignment: Alignment.topLeft,
-                          minWidth: fullSurfaceWidth,
-                          maxWidth: fullSurfaceWidth,
-                          minHeight: fullSurfaceHeight,
-                          maxHeight: fullSurfaceHeight,
-                          child: IgnorePointer(
-                            ignoring: true,
-                            child: ExcludeFocus(
-                              excluding: true,
-                              child: ExcludeSemantics(
-                                excluding: true,
-                                child: Opacity(
-                                  opacity: contentOpacity,
-                                  child: _buildSidebarContent(morph: true),
-                                ),
-                              ),
+                    child: OverflowBox(
+                      alignment: Alignment.topLeft,
+                      minWidth: fullSurfaceWidth,
+                      maxWidth: fullSurfaceWidth,
+                      minHeight: fullSurfaceHeight,
+                      maxHeight: fullSurfaceHeight,
+                      child: IgnorePointer(
+                        ignoring: true,
+                        child: ExcludeFocus(
+                          excluding: true,
+                          child: ExcludeSemantics(
+                            excluding: true,
+                            child: Opacity(
+                              opacity: contentOpacity,
+                              child: _buildSidebarContent(morph: true),
                             ),
                           ),
                         ),
-                        if (desktopShellIsMacOS)
-                          Positioned(
-                            left: AppSizes.trafficLightLeadingInset,
-                            top: 0,
-                            height: AppSizes.floatingNavHeight,
-                            child: IgnorePointer(
-                              ignoring: true,
-                              child: ExcludeFocus(
-                                excluding: true,
-                                child: ExcludeSemantics(
-                                  excluding: true,
-                                  child: Center(
-                                    child: Opacity(
-                                      key: BookshelfWorkspace
-                                          .morphTrafficLightsKey,
-                                      opacity: trafficLightsOpacity,
-                                      child:
-                                          const DesktopSidebarTrafficLights(),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        Positioned(
-                          left: controlsLeading,
-                          top: 0,
-                          width: AppSizes.navControlWidth * 4,
-                          height: AppSizes.floatingNavHeight,
-                          child: DesktopWorkspaceNavControls(
-                            key: BookshelfWorkspace.morphControlsKey,
-                            toggleKey: BookshelfWorkspace.morphToggleKey,
-                            backKey: BookshelfWorkspace.morphBackKey,
-                            forwardKey: BookshelfWorkspace.morphForwardKey,
-                            refreshKey: BookshelfWorkspace.morphRefreshKey,
-                            onRefresh: chrome?.refresh,
-                            refreshEnabled: chrome?.canRefresh ?? false,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
+              ),
+            ),
+            // Traffic dots and the four navigation controls are painted OUTSIDE
+            // the panel's superellipse clip so the expanding corner never
+            // covers or slices any button on intermediate frames.
+            if (desktopShellIsMacOS)
+              Positioned(
+                left: rect.left + AppSizes.trafficLightLeadingInset,
+                top: rect.top,
+                width: DesktopSidebarTrafficLights.width,
+                height: AppSizes.floatingNavHeight,
+                child: IgnorePointer(
+                  ignoring: true,
+                  child: ExcludeFocus(
+                    excluding: true,
+                    child: ExcludeSemantics(
+                      excluding: true,
+                      child: Center(
+                        child: Opacity(
+                          key: BookshelfWorkspace.morphTrafficLightsKey,
+                          opacity: trafficLightsOpacity,
+                          child: const DesktopSidebarTrafficLights(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            Positioned(
+              left: rect.left + controlsLeading,
+              top: rect.top,
+              width: AppSizes.navControlWidth * 4,
+              height: AppSizes.floatingNavHeight,
+              child: DesktopWorkspaceNavControls(
+                key: BookshelfWorkspace.morphControlsKey,
+                toggleKey: BookshelfWorkspace.morphToggleKey,
+                backKey: BookshelfWorkspace.morphBackKey,
+                forwardKey: BookshelfWorkspace.morphForwardKey,
+                refreshKey: BookshelfWorkspace.morphRefreshKey,
+                onRefresh: chrome?.refresh,
+                refreshEnabled: chrome?.canRefresh ?? false,
               ),
             ),
           ],
