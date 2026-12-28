@@ -37,7 +37,9 @@ class FavoritesPage extends StatefulWidget {
 }
 
 class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
-    with WorkspaceViewState<FavoritesPage> {
+    with
+        WorkspaceViewState<FavoritesPage>,
+        WorkspaceRefreshAction<FavoritesPage> {
   @override
   String get workspaceViewKey => 'favorites';
   @override
@@ -228,6 +230,20 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
     bindWorkspaceView();
     _chrome = DesktopChromeScope.maybeRead(context);
     // build schedules the complete chrome sync after dependency/layout changes.
+    publishWorkspaceRefresh(refreshCurrentPage);
+  }
+
+  /// Bumped by the shell's refresh control: the visible body is built anew, so
+  /// local favorites query their folder again and network favorites request
+  /// theirs again. The selected folder/series, the sidebar layout and the
+  /// workspace record stay as they are.
+  int _bodyGeneration = 0;
+
+  /// The shell's refresh control for the favorites page.
+  Future<void> refreshCurrentPage() async {
+    if (!mounted) return;
+    folderList?.update();
+    setState(() => _bodyGeneration++);
   }
 
   void _syncChrome() {
@@ -308,7 +324,10 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
                     // (`design-spec.md` §4).
                     child: FloatingNavHorizontalOffset(
                       offset: bodyLeft,
-                      child: buildBody(),
+                      child: KeyedSubtree(
+                        key: ValueKey('favorites-body-$_bodyGeneration'),
+                        child: buildBody(),
+                      ),
                     ),
                   ),
                   if (twoPanel)
@@ -435,7 +454,7 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage>
       barrierDismissible: true,
       fullscreenDialog: true,
       opaque: false,
-      barrierColor: Colors.black.toOpacity(0.36),
+      barrierColor: context.colorScheme.scrim.toOpacity(0.36),
       pageBuilder: (context, animation, secondary) {
         return Align(
           alignment: Alignment.centerLeft,

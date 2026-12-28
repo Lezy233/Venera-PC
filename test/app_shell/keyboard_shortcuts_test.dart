@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
+import 'package:venera_next/components/gesture.dart';
 import 'package:venera_next/components/window_frame.dart';
 import 'package:venera_next/app_shell/global_shortcuts.dart';
 import 'package:venera_next/app_shell/desktop_menus.dart';
@@ -116,6 +117,50 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('keycap chips are superellipse surfaces, not rounded boxes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(home: const SettingsPage(initialPage: 6)),
+    );
+    await tester.pumpAndSettle();
+
+    final keycap = find.byWidgetPredicate((widget) {
+      final key = widget.key;
+      return key is ValueKey<String> &&
+          key.value.startsWith('shortcut-binding-');
+    });
+    expect(keycap, findsWidgets);
+
+    final surface = tester
+        .widget<DecoratedBox>(
+          find
+              .descendant(of: keycap.first, matching: find.byType(DecoratedBox))
+              .first,
+        )
+        .decoration;
+    expect(surface, isA<ShapeDecoration>());
+    final shape = (surface as ShapeDecoration).shape;
+    expect(shape, isA<RoundedSuperellipseBorder>());
+    expect(
+      (shape as RoundedSuperellipseBorder).borderRadius,
+      BorderRadius.circular(AppRadius.pill),
+    );
+
+    final inkWell = tester.widget<ClickInkWell>(
+      find
+          .descendant(of: keycap.first, matching: find.byType(ClickInkWell))
+          .first,
+    );
+    expect(inkWell.customBorder, isA<RoundedSuperellipseBorder>());
+    expect(inkWell.borderRadius, isNull);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'global defaults dispatch with the platform right-sidebar exception',

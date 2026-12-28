@@ -34,8 +34,14 @@ class AggregatedSearchPage extends StatefulWidget {
 }
 
 class _AggregatedSearchPageState extends State<AggregatedSearchPage>
-    with WorkspaceViewState<AggregatedSearchPage> {
+    with
+        WorkspaceViewState<AggregatedSearchPage>,
+        WorkspaceRefreshAction<AggregatedSearchPage> {
   late List<({String sourceKey, List<String> options})> _targets;
+
+  /// Bumped by the shell's refresh control: each source section starts over,
+  /// re-requesting its results with the shimmer frame it already shows.
+  int _generation = 0;
   ScrollController _workspaceScroll = ScrollController();
   final _workspaceFocus = FocusNode(debugLabel: 'aggregate-query');
   double _workspaceOffset = 0;
@@ -95,6 +101,15 @@ class _AggregatedSearchPageState extends State<AggregatedSearchPage>
     super.didChangeDependencies();
     bindWorkspaceView();
     workspaceBinding?.registerFocus('aggregate-query', _workspaceFocus);
+    publishWorkspaceRefresh(refreshCurrentPage);
+  }
+
+  /// The shell's refresh control: requests every source section again. The
+  /// keyword, the selected sources and the collapsed sections stay as they
+  /// are, and the sections re-run their own loading frames.
+  Future<void> refreshCurrentPage() async {
+    if (!mounted) return;
+    setState(() => _generation++);
   }
 
   @override
@@ -180,7 +195,7 @@ class _AggregatedSearchPageState extends State<AggregatedSearchPage>
           },
         ),
         SliverList(
-          key: ValueKey(_keyword),
+          key: ValueKey('$_keyword#$_generation'),
           delegate: SliverChildBuilderDelegate((context, index) {
             final target = _targets[index];
             final source = ComicSource.find(target.sourceKey);

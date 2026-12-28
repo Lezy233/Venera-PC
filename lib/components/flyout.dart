@@ -159,7 +159,9 @@ class FlyoutState extends State<Flyout> {
                     animation: animation,
                     builder: (context, builder) {
                       return ColoredBox(
-                        color: Colors.black.toOpacity(0.3 * animation.value),
+                        color: context.colorScheme.scrim.toOpacity(
+                          0.3 * animation.value,
+                        ),
                       );
                     },
                   ),

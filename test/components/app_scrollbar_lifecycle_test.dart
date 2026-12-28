@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -215,5 +217,58 @@ void main() {
     expect(controller.listeners, isEmpty);
     expect(controller.disposals, 0);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('indicator nub paints a superellipse cap, not an arc RRect', (
+    tester,
+  ) async {
+    final controller = _Controller(initialScrollOffset: 400);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(_host(controller));
+    await tester.pumpAndSettle();
+    final paintFinder = find.ancestor(
+      of: _thumb,
+      matching: find.byType(CustomPaint),
+    );
+    final painter = tester.widget<CustomPaint>(paintFinder.first).painter;
+    expect(painter, isNotNull);
+    final size = tester.getSize(paintFinder.first);
+    final width = size.width.round();
+    final height = size.height.round();
+
+    expect(
+      () => painter!.paint(Canvas(ui.PictureRecorder()), Size.zero),
+      returnsNormally,
+      reason: '零尺寸绘制不得抛错',
+    );
+
+    final bytes = (await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      painter!.paint(Canvas(recorder), size);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(width, height);
+      final data = (await image.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      ))!;
+      final copy = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      image.dispose();
+      picture.dispose();
+      return copy;
+    }))!;
+
+    List<int> pixel(int x, int y) {
+      final offset = (y * width + x) * 4;
+      return bytes.sublist(offset, offset + 4);
+    }
+
+    final mid = pixel(width ~/ 2, height ~/ 2);
+    expect(mid[3], greaterThan(0), reason: '指示器本体应已绘制');
+    // Trailing edge stays flush with the viewport: square top-right corner.
+    expect(pixel(width - 1, 0), mid);
+    // Leading end is a rounded cap: the top-left corner stays unpainted by us.
+    expect(pixel(0, 0), isNot(mid));
   });
 }

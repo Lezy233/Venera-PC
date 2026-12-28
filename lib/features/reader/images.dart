@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:venera_next/network/request_scope.dart';
 import 'package:venera_next/foundation/image_work.dart';
@@ -10,6 +11,7 @@ class ReaderImages extends StatefulWidget {
     super.key,
     required this.controller,
     this.imageWork,
+    this.reloadRequests,
     required this.beforeLoad,
     required this.loadImages,
     required this.prepareMode,
@@ -23,6 +25,12 @@ class ReaderImages extends StatefulWidget {
 
   final ReaderController controller;
   final ImageWork? imageWork;
+
+  /// Bumped by the workspace refresh control: the current chapter is loaded
+  /// again through this widget's own retry path, so the reader, its page
+  /// position and the tab stack stay as they are.
+  final ValueListenable<int>? reloadRequests;
+
   final Future<void> Function(RequestScope) beforeLoad;
   final Future<List<String>> Function(RequestScope) loadImages;
   final Future<void> Function() prepareMode;
@@ -59,16 +67,28 @@ class _ReaderImagesState extends State<ReaderImages> {
     _attempt = widget.controller.beginContentLoad();
   }
 
+  /// The page's refresh entry: the same restart the error retry performs, so
+  /// the chapter reloads without leaving the reader or moving the page.
+  void _reloadCurrentChapter() {
+    if (!mounted || widget.controller.isDisposed) return;
+    setState(_begin);
+  }
+
   @override
   void initState() {
     super.initState();
     _begin();
     _listenForResume();
+    widget.reloadRequests?.addListener(_reloadCurrentChapter);
   }
 
   @override
   void didUpdateWidget(covariant ReaderImages oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.reloadRequests, widget.reloadRequests)) {
+      oldWidget.reloadRequests?.removeListener(_reloadCurrentChapter);
+      widget.reloadRequests?.addListener(_reloadCurrentChapter);
+    }
     if (!identical(oldWidget.controller, widget.controller) ||
         !identical(oldWidget.imageWork, widget.imageWork)) {
       _unsubscribeResume?.call();
@@ -82,6 +102,7 @@ class _ReaderImagesState extends State<ReaderImages> {
 
   @override
   void dispose() {
+    widget.reloadRequests?.removeListener(_reloadCurrentChapter);
     _unsubscribeResume?.call();
     if (_attempt case final attempt?) {
       widget.controller.cancelContentLoad(attempt);

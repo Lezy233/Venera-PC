@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/select.dart';
 import 'package:venera_next/components/settings_save_state.dart';
+import 'package:venera_next/design_system/drag_proxy.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/appdata.dart';
 import 'package:venera_next/foundation/reader_presets.dart';
@@ -384,6 +385,13 @@ class _ReaderPresetManagementState extends State<ReaderPresetManagement> {
                 vertical: AppSpacing.lg,
               ),
               buildDefaultDragHandles: false,
+              // A lifted preset row keeps the shell's superellipse surface
+              // instead of the framework's rectangular elevation proxy; the
+              // plate hugs the row inside the item's own vertical padding.
+              proxyDecorator: appDragProxy(
+                verticalInset: AppSpacing.sm,
+                surfaceKey: const ValueKey('reader-preset-drag-proxy'),
+              ),
               onReorderStart: (index) {
                 _dragItems = presets;
                 _dragIds = presets.map((p) => p.id).toList();

@@ -222,7 +222,7 @@ class _ButtonState extends State<Button> {
                         widget.type == ButtonType.normal))
                 ? [
                     BoxShadow(
-                      color: Colors.black.toOpacity(0.1),
+                      color: context.colorScheme.shadow.toOpacity(0.1),
                       blurRadius: 2,
                       offset: const Offset(0, 1),
                     ),

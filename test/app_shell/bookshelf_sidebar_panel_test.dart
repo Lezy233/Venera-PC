@@ -14,6 +14,7 @@ import '../components/sidebar_presentation_test.dart' show settleSidebarWork;
 
 const _panelKey = ValueKey('bookshelf-sidebar-panel');
 const _previewKey = ValueKey('bookshelf-hover-preview');
+const _backgroundKey = ValueKey('bookshelf-workspace-background');
 const _contentKey = ValueKey('panel-test-content');
 
 /// The sidebar surface is a floating, inset card (`design-spec.md` §1, §4,
@@ -39,6 +40,7 @@ void main() {
     WidgetTester tester, {
     required bool expanded,
     Size size = const Size(1400, 900),
+    Brightness brightness = Brightness.light,
   }) async {
     appdata.implicitData
       ..clear()
@@ -55,6 +57,7 @@ void main() {
     });
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(brightness: brightness),
         home: BookshelfWorkspace(
           navigation: const Padding(
             padding: EdgeInsets.all(AppSpacing.sm),
@@ -189,4 +192,43 @@ void main() {
     expect(tester.getTopLeft(find.byKey(_contentKey)).dx, 0);
     expect(tester.takeException(), isNull);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'the ${brightness.name} workspace paints one continuous content '
+      'background around the sidebar inset',
+      (tester) async {
+        await pumpWorkspace(tester, expanded: true, brightness: brightness);
+        final scheme = panelScheme(tester);
+        final background = find.byKey(_backgroundKey);
+        expect(background, findsOneWidget);
+        expect(
+          tester.widget<ColoredBox>(background).color,
+          scheme.contentSurface,
+        );
+        // The background covers the whole workspace, so the `AppSpacing.sm`
+        // gap between the floating panel and the window edge shows the content
+        // surface instead of the window base or a transparent hole
+        // (`design-spec.md` §4 设计一致性不变式 ②).
+        final rect = tester.getRect(background);
+        expect(rect, const Offset(0, 0) & const Size(1400, 900));
+        final panel = tester.getRect(find.byKey(_panelKey));
+        expect(panel.left, AppSpacing.sm);
+        expect(
+          rect.contains(Offset(AppSpacing.sm / 2, panel.center.dy)),
+          isTrue,
+        );
+        if (brightness == Brightness.dark) {
+          // The dark gap is the dark content surface, never pure black.
+          expect(rect.width, greaterThan(panel.width));
+          expect(
+            scheme.contentSurface.computeLuminance(),
+            greaterThan(0),
+            reason: '深色内容表面不得是纯黑',
+          );
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:venera_next/components/workspace_page_scope.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/log.dart';
 import 'package:venera_next/foundation/res.dart';
@@ -138,8 +139,15 @@ class SliverListLoadingIndicator extends StatelessWidget {
 }
 
 abstract class LoadingState<T extends StatefulWidget, S extends Object>
-    extends State<T> {
+    extends State<T>
+    with WorkspaceRefreshAction<T> {
   bool isLoading = false;
+
+  /// Whether the shell's refresh control reloads this page. Loading pages walk
+  /// their own loading path again by default; a page whose route is owned by an
+  /// inner page (the reader reloads its current chapter) opts out so the two
+  /// reloads never compete for the same route.
+  bool get workspaceRefreshEnabled => true;
 
   S? data;
 
@@ -178,7 +186,15 @@ abstract class LoadingState<T extends StatefulWidget, S extends Object>
       mounted && identical(_attempt, scope) && !scope.isCancelled;
 
   void retry() {
-    if (!mounted) return;
+    unawaited(refreshPage());
+  }
+
+  /// Reloads the page through its own loading path: the current attempt is
+  /// cancelled, the page shows its existing loading frame again and the same
+  /// load/error/retry handling applies. The future settles when the reload
+  /// does, which is how long the shell's refresh control stays busy.
+  Future<void> refreshPage() {
+    if (!mounted) return Future.value();
     _attempt?.cancel();
     _attempt?.dispose();
     final scope = _attempt = RequestScope();
@@ -186,7 +202,7 @@ abstract class LoadingState<T extends StatefulWidget, S extends Object>
       isLoading = true;
       error = null;
     });
-    unawaited(_load(scope));
+    return _load(scope);
   }
 
   Future<void> _load(RequestScope scope) async {
@@ -238,6 +254,12 @@ abstract class LoadingState<T extends StatefulWidget, S extends Object>
     _attempt?.dispose();
     _attempt = null;
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (workspaceRefreshEnabled) publishWorkspaceRefresh(refreshPage);
   }
 
   @override

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/features/comic_details/archive_download_dialog.dart';
 import 'package:venera_next/features/comic_source/comic_source.dart';
 import 'package:venera_next/foundation/res.dart';
@@ -125,4 +126,34 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('archive ExpansionTile draws superellipse shapes', (
+    tester,
+  ) async {
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(navigatorKey: navigator, home: const Scaffold()),
+    );
+    navigator.currentState!.push<ArchiveDownloadSelection>(
+      MaterialPageRoute(
+        builder: (_) => ArchiveDownloadDialog(
+          comicId: 'book',
+          downloader: ArchiveDownloader(
+            (_) async => Res([archive()]),
+            (_, _) async => const Res('https://example.test/a.zip'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final tile = tester.widget<ExpansionTile>(find.byType(ExpansionTile));
+    for (final shape in [tile.shape, tile.collapsedShape]) {
+      expect(shape, isA<RoundedSuperellipseBorder>());
+      expect(
+        (shape! as RoundedSuperellipseBorder).borderRadius,
+        BorderRadius.circular(AppRadius.md),
+      );
+    }
+    expect(find.byType(RoundedRectangleBorder), findsNothing);
+  });
 }

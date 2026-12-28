@@ -5,6 +5,7 @@ import 'package:venera_next/components/appbar.dart';
 import 'package:venera_next/components/gesture.dart';
 import 'package:venera_next/components/loading.dart';
 import 'package:venera_next/components/pop_up_widget.dart';
+import 'package:venera_next/components/workspace_page_scope.dart';
 import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/routing/app_navigation.dart';
 import 'package:venera_next/foundation/app_locale.dart';
@@ -29,8 +30,11 @@ class CategoriesPage extends StatefulWidget {
 class _CategoriesPageState extends State<CategoriesPage>
     with
         TickerProviderStateMixin,
-        AutomaticKeepAliveClientMixin<CategoriesPage> {
+        AutomaticKeepAliveClientMixin<CategoriesPage>,
+        WorkspaceRefreshAction<CategoriesPage> {
   var categories = <String>[];
+
+  int _generation = 0;
 
   late TabController controller;
 
@@ -52,6 +56,23 @@ class _CategoriesPageState extends State<CategoriesPage>
       });
       controller = TabController(length: categories.length, vsync: this);
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    publishWorkspaceRefresh(refreshCurrentPage);
+  }
+
+  /// The shell's refresh control: re-reads the configured category pages and
+  /// rebuilds the visible tabs, so the random sections draw their tags again.
+  /// Category metadata comes from the installed sources, so there is nothing
+  /// to request; only the page's own content is rebuilt.
+  Future<void> refreshCurrentPage() async {
+    if (!mounted) return;
+    onSettingsChanged();
+    if (!mounted) return;
+    setState(() => _generation++);
   }
 
   @override
@@ -139,7 +160,13 @@ class _CategoriesPageState extends State<CategoriesPage>
           Expanded(
             child: TabBarView(
               controller: controller,
-              children: categories.map((e) => _CategoryPage(e)).toList(),
+              children: [
+                for (final category in categories)
+                  KeyedSubtree(
+                    key: ValueKey('$category#$_generation'),
+                    child: _CategoryPage(category),
+                  ),
+              ],
             ),
           ),
         ],

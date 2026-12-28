@@ -1174,12 +1174,15 @@ class _MultiPagesFilterState
           ? const Duration(milliseconds: 100)
           : const Duration(milliseconds: 500),
       dragChildBoxDecoration: BoxDecoration(
+        // E-13: the third-party `dragChildBoxDecoration` is locked to
+        // `BoxDecoration?`, so the proxy keeps a plain box; only the shadow
+        // color comes from the theme (`design-spec.md` §2.6).
         color: Theme.of(context).colorScheme.surfaceContainer,
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Colors.black12,
+            color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.12),
             blurRadius: 5,
-            offset: Offset(0, 2),
+            offset: const Offset(0, 2),
             spreadRadius: 2,
           ),
         ],

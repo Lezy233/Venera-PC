@@ -41,7 +41,10 @@ class SearchResultPage extends StatefulWidget {
 }
 
 class _SearchResultPageState extends State<SearchResultPage>
-    with WorkspaceViewState<SearchResultPage> {
+    with
+        WorkspaceViewState<SearchResultPage>,
+        WorkspaceRefreshAction<SearchResultPage> {
+  VoidCallback? _listRefresh;
   ScrollController _workspaceScroll = ScrollController();
   final _workspaceFocus = FocusNode(debugLabel: 'search-result-query');
   double _workspaceOffset = 0;
@@ -86,6 +89,13 @@ class _SearchResultPageState extends State<SearchResultPage>
     workspaceBinding?.changed();
   }
 
+  /// The shell's refresh control: re-runs the search through the result list's
+  /// own refresh, so the query, its options and the page identity stay put.
+  Future<void> refreshCurrentPage() async {
+    if (!mounted) return;
+    _listRefresh?.call();
+  }
+
   void _resetWorkspacePosition() {
     _workspacePage = 1;
     _workspaceOffset = 0;
@@ -99,6 +109,7 @@ class _SearchResultPageState extends State<SearchResultPage>
     super.didChangeDependencies();
     bindWorkspaceView();
     workspaceBinding?.registerFocus('search-result-query', _workspaceFocus);
+    publishWorkspaceRefresh(refreshCurrentPage);
   }
 
   late SearchBarController controller;
@@ -249,6 +260,7 @@ class _SearchResultPageState extends State<SearchResultPage>
           : (i) {
               return source.searchPageData!.loadNext!(text, i, options);
             },
+      refreshHandlerCallback: (refresh) => _listRefresh = refresh,
       displayMode:
           GlobalPreferenceStore(
                 appdata.settings,

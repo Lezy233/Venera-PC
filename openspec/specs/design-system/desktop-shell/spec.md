@@ -125,17 +125,17 @@ Linux 桌面外壳 MUST NOT 挂载 GTK 标题栏或客户端装饰（CSD）缩�
 
 ### Requirement: 折叠侧栏悬浮导航组
 
-标签栏位置为「侧边」的 macOS/Linux 形态下，侧栏折叠或紧凑覆盖层关闭且无悬停预览、且不处于沉浸阅读时，侧栏开关/后退/前进 MUST 以悬浮胶囊 overlay 留在内容区左上角（外边距 `AppSpacing.sm`、宽 `AppSizes.floatingNavWidth`=128、高 `AppSizes.floatingNavHeight`=36、`AppRadius.pill`、`contentSurfaceHigh` 底色、1px `shellBorder`、`AppShadows.floating`，后退/前进禁用态使用 `disabledForeground` 且保持占位）。胶囊 MUST NOT 让内容整体增加顶部占位行；页面头部（`Appbar`/`SliverAppbar`/阅读器顶栏）在胶囊可见时 MUST 于 leading 侧让出 `AppSizes.floatingNavLeadingInset`（136），胶囊隐藏时为 0。侧栏展开或预览可见时按钮回到侧栏头部，MUST NOT 同时存在两份。
+标签栏位置为「侧边」的 macOS/Linux 形态下，侧栏折叠或紧凑覆盖层关闭且无悬停预览、且不处于沉浸阅读时，侧栏开关／后退／前进／刷新 MUST 以悬浮胶囊 overlay 留在内容区左上角（外边距 `AppSpacing.sm`、宽 `AppSizes.floatingNavWidth`=168、高 `AppSizes.floatingNavHeight`=36、`AppRadius.pill`、`contentSurfaceHigh` 底色、1px `shellBorder`、`AppShadows.floating`，后退/前进禁用态使用 `disabledForeground` 且保持占位）。胶囊 MUST NOT 让内容整体增加顶部占位行；页面头部（`Appbar`/`SliverAppbar`/阅读器顶栏）在胶囊可见时 MUST 于 leading 侧让出 `AppSizes.floatingNavLeadingInset`（176），按水平重叠计算，胶囊隐藏时为 0。侧栏展开或预览可见时按钮回到侧栏头部，MUST NOT 同时存在两份。
 
 #### Scenario: 折叠时胶囊可见
 
 - **WHEN** 用户折叠侧边标签栏且没有悬停预览
-- **THEN** 内容区左上角出现含侧栏开关/后退/前进的悬浮胶囊，页面头部与其共享同一水平行且左侧让出 136，不出现额外的顶部整行留白
+- **THEN** 内容区左上角出现含侧栏开关/后退/前进/刷新的悬浮胶囊，页面头部与其共享同一水平行且左侧让出 176，不出现额外的顶部整行留白
 
 #### Scenario: 展开后胶囊让位
 
 - **WHEN** 用户点击胶囊中的侧栏开关或触发预览展开侧栏
-- **THEN** 悬浮胶囊消失、页面头部左侧避让归零，同组按钮出现在侧栏头部且只有一份
+- **THEN** 悬浮胶囊消失、页面头部左侧避让归零，同组四个按钮出现在侧栏头部且只有一份
 
 #### Scenario: 沉浸阅读隐藏
 
@@ -158,12 +158,17 @@ Linux 桌面外壳 MUST NOT 挂载 GTK 标题栏或客户端装饰（CSD）缩�
 
 ### Requirement: 宽屏详情内容居中限宽
 
-详情页在内容视口宽度大于 960（`AppSizes.detailsContentMaxWidth`）时 MUST 将全部内容收进居中的 960 宽列；≤960 时保持全宽原布局；滚动视口保持整宽，不随内容缩窄。
+详情页在内容视口宽度大于 960（`AppSizes.detailsContentMaxWidth`）时 MUST 将全部内容收进居中的 960 宽列；≤960 时保持全宽原布局；滚动视口保持整宽，不随内容缩窄。该居中内容列 MUST 同样适用于加载占位与错误态，MUST NOT 等加载完成后才切换为居中。
 
 #### Scenario: 宽视口居中
 
 - **WHEN** 用户在 1400 宽视口打开漫画详情页
 - **THEN** 详情全部内容位于居中的 960 宽列内，左右留白对称，滚动视口仍占满宽度
+
+#### Scenario: 加载态同样居中
+
+- **WHEN** 用户在 1400 宽视口打开漫画详情且数据仍在加载
+- **THEN** 加载占位位于同一居中的 960 宽列内，与加载完成后的内容列左右对齐，不出现满宽到居中的跳变
 
 #### Scenario: 窄视口不变
 
@@ -184,16 +189,39 @@ Linux 桌面外壳 MUST NOT 挂载 GTK 标题栏或客户端装饰（CSD）缩�
 - **WHEN** 用户在页面顶栏空白处按下并拖动
 - **THEN** 窗口开始移动；按在按钮或标题交互区时执行原控件动作，不触发拖窗
 
-### Requirement: 侧栏头部导航控件与 macOS 原生红绿灯定位
+### Requirement: 侧栏头部导航控件与 macOS 侧栏自绘红绿灯定位
 
-`DesktopWorkspaceNavControls` 的侧栏开关、后退、前进 MUST 使用统一命中区 40×36、18px 图标与同一垂直中心线。macOS 侧边标签栏形态 MUST 使用原生 `NSWindow` 标准窗口按钮（保留系统绿钮悬停菜单与原生外观），由 AppKit 整体位移标准按钮使关闭按钮中心落在窗口内容左上 `(26, 26)`（面板内嵌 8 + 距面板上/左 12 + 半径 6），三灯 MUST 保留系统当前原生相对间距（不人为改写；macOS 27 实测原生水平中心间距 23pt，旧版约 20pt）；悬浮面板四面 8 内嵌，头部 slot 仍让导航控件从面板内 80 起；胶囊形态隐藏。
+`DesktopWorkspaceNavControls` 的侧栏开关、后退、前进、刷新 MUST 使用统一命中区 40×36、18px 图标与同一垂直中心线。macOS 侧边标签栏形态下，`DesktopSidebarHeader` MUST 以 Flutter 自绘三枚扁平实色圆点作为红绿灯唯一可见外观（关闭 `#FF5F57`、最小化 `#FEBC2E`、缩放 `#28C840`，直径 12、间隙 8、无渐变/描边/阴影，登记设计例外 E-20）；圆点组距面板上/左各 12，与导航控件同中心线（窗口内容坐标中心 `(26, 26)`、`(46, 26)`、`(66, 26)`），导航控件从面板内 80 起。圆点 MUST 位于头部 widget 树内随面板同帧移动，MUST NOT 出现可见的异步位移；原生标准按钮 MUST NOT 以可见外观出现。
 
-#### Scenario: macOS 侧栏头部原生红绿灯等比内嵌
+#### Scenario: macOS 侧栏头部自绘红绿灯首帧定位
 
 - **WHEN** macOS 用户在侧边标签栏形态展开侧栏或悬停预览
-- **THEN** 三颗原生标准按钮可见，距侧栏面板上缘和左缘均为 12，与侧栏开关/后退/前进同一水平中心线；绿色按钮悬停出现系统窗口菜单
+- **THEN** 三枚扁平实色圆点从首帧即位于面板内距上缘/左缘各 12、与侧栏开关/后退/前进/刷新同中心线，并随侧栏滑动无可见跳变
+
+### Requirement: macOS 侧栏红绿灯原生悬停菜单与显隐
+
+macOS 侧边标签栏形态下，侧栏头部可见（展开、悬停预览、紧凑覆盖）时，原生标准按钮 MUST 以近零透明度的可命中层分别叠放在三枚圆点中心；指针悬停 MUST 触发系统原生窗口管理菜单（如 Move & Resize / Fill & Arrange / Full Screen / Move to …），点击 MUST 走原生窗口动作；MUST NOT 用普通 Tooltip 气泡替代原生菜单，MUST 保留 `Semantics` 标签与 Flutter 点击兜底。折叠胶囊与沉浸阅读时原生层 MUST 隐藏并清除叠放；顶部标签栏形态恢复原生默认位置与可见外观。
+
+#### Scenario: 悬停原生菜单与窗口动作
+
+- **WHEN** 指针移到绿色圆点上
+- **THEN** 出现 AppKit 原生窗口管理菜单（Move & Resize / Fill & Arrange / Full Screen 等），不出现普通文字 Tooltip 气泡；点击三枚圆点执行原生关闭/最小化/缩放窗口行为
 
 #### Scenario: 折叠隐藏与还原
 
-- **WHEN** 侧栏折叠且无预览或切回顶部标签栏形态
-- **THEN** 胶囊形态隐藏原生红绿灯；顶部形态恢复原生默认位置并显示，不保留自定义圆点
+- **WHEN** 侧栏折叠、进入沉浸阅读或切回顶部标签栏形态
+- **THEN** 折叠胶囊与沉浸态不显示圆点且原生层隐藏；切回顶部标签栏形态时原生红绿灯恢复默认位置与可见外观
+
+### Requirement: macOS 侧栏红绿灯悬停视觉反馈
+
+macOS 侧边标签栏形态下，指针进入任一自绘圆点命中区时 MUST 以 `AppMotion.fast` 级动画呈现悬停反馈：三枚圆点颜色向 `ColorScheme.scrim` 变暗并淡入对应图标（关闭 ×、最小化 −、最大化 ⤢）；指针离开、侧栏隐藏或切回顶部形态时 MUST 在动画内复位。悬停状态 MUST 由原生透明命中层的指针进入/离开经通道回传（`trafficLightsHover`），图标与变暗色 MUST 走主题语义色且不新增硬编码颜色。
+
+#### Scenario: 悬停变暗与图标淡入
+
+- **WHEN** 指针移到三枚圆点中的任意一枚上
+- **THEN** 三枚圆点在 ~160ms 内变暗并在中心淡入关闭/最小化/最大化图标；指针离开后恢复原色且图标淡出；不显示普通 Tooltip 气泡
+
+#### Scenario: 隐藏或切换时复位
+
+- **WHEN** 指针悬停期间侧栏折叠、进入沉浸阅读或切回顶部标签栏形态
+- **THEN** 悬停状态立即清除、图标隐藏且不再跟踪指针

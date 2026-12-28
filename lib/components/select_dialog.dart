@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/theme.dart';
 import 'package:venera_next/foundation/selection_operation.dart';
 import 'package:venera_next/foundation/translations.dart';
 
@@ -35,7 +36,8 @@ Future<int?> showSelectDialog({
       final dialog = route = ResourceDialogRoute<void>(
         context: context,
         themes: InheritedTheme.capture(from: context, to: navigator.context),
-        barrierColor: DialogTheme.of(context).barrierColor ?? Colors.black54,
+        barrierColor:
+            DialogTheme.of(context).barrierColor ?? appBarrierColor(context),
         onDispose: finish,
         builder: (_) => StatefulBuilder(
           builder: (context, setState) {

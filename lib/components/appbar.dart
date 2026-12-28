@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart';
 import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/extensions.dart';
 import 'package:venera_next/foundation/translations.dart';
@@ -168,10 +169,24 @@ class _AppbarState extends State<Appbar> {
       ),
     );
     if (widget.style == AppbarStyle.shadow) {
+      // Flat bar (`design-spec.md` §2.4): content scrolled under it is
+      // separated by a 1px shell hairline, not by an elevation shadow.
       return Material(
         color: context.colorScheme.surface,
-        elevation: _scrolledUnder ? 2 : 0,
-        child: content,
+        elevation: 0,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: _scrolledUnder
+                ? Border(
+                    bottom: BorderSide(
+                      color: context.colorScheme.shellBorder,
+                      width: AppSizes.hairline,
+                    ),
+                  )
+                : null,
+          ),
+          child: content,
+        ),
       );
     } else {
       return BlurEffect(
@@ -307,12 +322,26 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
         ),
       );
     } else {
+      // Flat bar (`design-spec.md` §2.4): once the header pins over scrolled
+      // content a 1px shell hairline marks the boundary instead of a shadow.
       return SizedBox.expand(
-        child: Material(
-          color: context.colorScheme.surface,
-          elevation: shrinkOffset == 0 ? 0 : 2,
-          shape: appSuperellipse(radius: radius),
-          child: body,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: shrinkOffset == 0
+                ? null
+                : Border(
+                    bottom: BorderSide(
+                      color: context.colorScheme.shellBorder,
+                      width: AppSizes.hairline,
+                    ),
+                  ),
+          ),
+          child: Material(
+            color: context.colorScheme.surface,
+            elevation: 0,
+            shape: appSuperellipse(radius: radius),
+            child: body,
+          ),
         ),
       );
     }

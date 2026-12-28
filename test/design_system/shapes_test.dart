@@ -112,6 +112,51 @@ void main() {
     expect(path.contains(const Offset(20, 20)), isTrue);
     expect(path.contains(const Offset(0.5, 0.5)), isFalse);
   });
+
+  group('appSuperellipsePath', () {
+    test('traces the same superellipse outline as a ShapeBorder', () {
+      const rect = Rect.fromLTWH(0, 0, 120, 12);
+      final path = appSuperellipsePath(rect, radius: AppRadius.pill);
+      expect(path.getBounds(), rect);
+      expect(path.contains(rect.center), isTrue);
+      // A pill end rounds the corner away, unlike a sharp rectangle.
+      expect(path.contains(const Offset(0.5, 0.5)), isFalse);
+      expect(path.contains(const Offset(60, 11.5)), isTrue);
+    });
+
+    test('tolerates an empty rect', () {
+      expect(appSuperellipsePath(Rect.zero), isA<Path>());
+      expect(appSuperellipsePath(Rect.zero).getBounds(), Rect.zero);
+    });
+  });
+
+  group('appSuperellipseCapPath', () {
+    const rect = Rect.fromLTWH(0, 0, 18, 36);
+
+    test('rounds only the leading edge and keeps the trailing edge square', () {
+      final path = appSuperellipseCapPath(rect);
+      expect(path.getBounds(), rect);
+      expect(path.contains(rect.center), isTrue);
+      // Leading cap: the top-left corner is rounded away.
+      expect(path.contains(const Offset(0.5, 0.5)), isFalse);
+      expect(path.contains(const Offset(1, 18)), isTrue);
+      // Trailing edge stays flush: both right corners are square.
+      expect(path.contains(const Offset(17, 1)), isTrue);
+      expect(path.contains(const Offset(17, 35)), isTrue);
+    });
+
+    test('mirrors the cap when the trailing edge is rounded', () {
+      final path = appSuperellipseCapPath(rect, leading: false);
+      expect(path.getBounds(), rect);
+      expect(path.contains(const Offset(17, 1)), isFalse);
+      expect(path.contains(const Offset(1, 1)), isTrue);
+      expect(path.contains(const Offset(1, 35)), isTrue);
+    });
+
+    test('tolerates an empty rect', () {
+      expect(appSuperellipseCapPath(Rect.zero).getBounds(), Rect.zero);
+    });
+  });
 }
 
 class _ClipProbe extends StatelessWidget {

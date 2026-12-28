@@ -48,6 +48,9 @@ class _ReaderWithLoadingState
   );
 
   @override
+  bool get workspaceRefreshEnabled => false;
+
+  @override
   void didUpdateWidget(ReaderWithLoading oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.id != widget.id || oldWidget.sourceKey != widget.sourceKey) {

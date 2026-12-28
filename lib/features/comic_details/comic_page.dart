@@ -54,6 +54,33 @@ import 'package:venera_next/foundation/widget_utils.dart';
 double detailsContentHorizontalInset(double width) =>
     math.max(0, (width - AppSizes.detailsContentMaxWidth) / 2);
 
+/// The horizontal content frame every detail state shares: the loading
+/// placeholder, the error page and the loaded slivers are all capped at
+/// [AppSizes.detailsContentMaxWidth] and centered once the pane is wider, so a
+/// pane never jumps sideways when the data arrives (`design-spec.md` §4 设计
+/// 一致性不变式 ①).
+///
+/// The loaded state applies the same inset through a `SliverPadding` inside
+/// its scroll view, which keeps the scrollbar on the pane's trailing edge; the
+/// box-based states (loading, error) go through this widget instead.
+class DetailsContentFrame extends StatelessWidget {
+  const DetailsContentFrame({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: detailsContentHorizontalInset(constraints.maxWidth),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 bool isReadOnlyComicInfoNamespace(String namespace) {
   final key = namespace.trim().toLowerCase();
   const readOnlyNamespaces = {
@@ -163,12 +190,17 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
 
   @override
   Widget buildLoading() {
-    return _ComicPageLoadingPlaceHolder(
-      cover: widget.cover,
-      title: widget.title,
-      sourceKey: widget.sourceKey,
-      cid: widget.id,
-      heroID: widget.heroID,
+    // The placeholder stands on the same centered content frame as the loaded
+    // details, so the cover, title and action buttons do not move sideways
+    // when the data arrives (`design-spec.md` §4 设计一致性不变式 ①).
+    return DetailsContentFrame(
+      child: _ComicPageLoadingPlaceHolder(
+        cover: widget.cover,
+        title: widget.title,
+        sourceKey: widget.sourceKey,
+        cid: widget.id,
+        heroID: widget.heroID,
+      ),
     );
   }
 
@@ -195,7 +227,9 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
         },
       );
     }
-    return NetworkError(message: error!, retry: retry, action: action);
+    return DetailsContentFrame(
+      child: NetworkError(message: error!, retry: retry, action: action),
+    );
   }
 
   @override
@@ -1026,7 +1060,10 @@ class _ComicPageLoadingPlaceHolder extends StatelessWidget {
     }
 
     return Shimmer(
-      color: context.isDarkMode ? Colors.grey.shade700 : Colors.white,
+      // Theme highlight instead of hardcoded white/grey: `surfaceBright` is
+      // brighter than the placeholder `surfaceContainerLow` blocks in both
+      // light and dark schemes (`design-spec.md` §2).
+      color: context.colorScheme.surfaceBright,
       child: Column(
         children: [
           Appbar(title: Text(""), backgroundColor: context.colorScheme.surface),

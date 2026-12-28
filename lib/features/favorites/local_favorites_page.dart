@@ -2965,8 +2965,11 @@ class _FilterSectionPanesState extends State<_FilterSectionPanes> {
                           vertical: 6,
                           horizontal: 4,
                         ),
+                        // E-14: `InputBorder` has no superellipse variant, so
+                        // the outline keeps circular corners — but on the
+                        // shared `AppRadius.md` search-field scale.
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
                       ),
                       onChanged: onQueryChanged,

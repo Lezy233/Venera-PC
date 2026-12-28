@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:venera_next/design_system/shapes.dart';
+import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/translations.dart';
 import 'chapter_navigation.dart';
 
@@ -36,26 +37,34 @@ class _ReaderChapterNavigationButtonState
             excluding: !visible,
             child: SizedBox.square(
               dimension: 58,
-              child: Material(
-                color: colors.primaryContainer,
-                shape: appSuperellipse(radius: 16),
-                elevation: visible ? 2 : 0,
-                child: IconButton(
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size.square(58),
-                    shape: appSuperellipse(radius: 16),
-                    foregroundColor: colors.onPrimaryContainer,
-                  ),
-                  tooltip:
-                      (action?.direction == -1
-                              ? 'Previous chapter'
-                              : 'Next chapter')
-                          .tl,
-                  onPressed: visible ? action!.select : null,
-                  icon: Icon(
-                    _pointsLeft
-                        ? Icons.arrow_back_ios_outlined
-                        : Icons.arrow_forward_ios,
+              child: DecoratedBox(
+                // The control floats over the reader page: flat Material plus
+                // the shared superellipse shadow (`design-spec.md` §2.4).
+                decoration: appSurface(
+                  radius: 16,
+                  shadows: AppShadows.floating(colors),
+                ),
+                child: Material(
+                  color: colors.primaryContainer,
+                  shape: appSuperellipse(radius: 16),
+                  elevation: 0,
+                  child: IconButton(
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size.square(58),
+                      shape: appSuperellipse(radius: 16),
+                      foregroundColor: colors.onPrimaryContainer,
+                    ),
+                    tooltip:
+                        (action?.direction == -1
+                                ? 'Previous chapter'
+                                : 'Next chapter')
+                            .tl,
+                    onPressed: visible ? action!.select : null,
+                    icon: Icon(
+                      _pointsLeft
+                          ? Icons.arrow_back_ios_outlined
+                          : Icons.arrow_forward_ios,
+                    ),
                   ),
                 ),
               ),

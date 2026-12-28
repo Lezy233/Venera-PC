@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:venera_next/design_system/shapes.dart';
 import 'package:venera_next/foundation/app.dart';
 import 'package:venera_next/foundation/context.dart';
 import 'package:venera_next/foundation/widget_utils.dart';
@@ -602,18 +603,16 @@ class _ScrollIndicatorPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    var path = Path()
-      ..moveTo(size.width, 0)
-      ..lineTo(size.width, size.height)
-      ..arcToPoint(Offset(size.width, 0), radius: Radius.circular(size.width));
+    if (size.isEmpty) return;
+    // The nub stays flush with the viewport's trailing edge, so only its
+    // leading cap is rounded — a superellipse cap instead of the former
+    // `arcToPoint` semicircle (`design-spec.md` §1). The same path feeds both
+    // the shadow and the fill.
+    final path = appSuperellipseCapPath(Offset.zero & size);
     canvas.drawShadow(path, shadowColor, 2, true);
-    var backgroundPaint = Paint()
+    final backgroundPaint = Paint()
       ..color = backgroundColor
       ..style = PaintingStyle.fill;
-    path = Path()
-      ..moveTo(size.width, 0)
-      ..lineTo(size.width, size.height)
-      ..arcToPoint(Offset(size.width, 0), radius: Radius.circular(size.width));
     canvas.drawPath(path, backgroundPaint);
   }
 

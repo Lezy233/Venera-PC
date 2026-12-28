@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:venera_next/design_system/theme.dart';
 import 'package:venera_next/foundation/log.dart';
 import 'package:venera_next/foundation/navigation_admission.dart';
 import 'package:venera_next/foundation/persistence_failure.dart';
@@ -80,7 +81,8 @@ Future<void> _showAsyncConfirmDialog({
       final dialog = route = ResourceDialogRoute<void>(
         context: context,
         themes: InheritedTheme.capture(from: context, to: navigator.context),
-        barrierColor: DialogTheme.of(context).barrierColor ?? Colors.black54,
+        barrierColor:
+            DialogTheme.of(context).barrierColor ?? appBarrierColor(context),
         barrierDismissible: false,
         onDispose: finish,
         builder: (_) => StatefulBuilder(

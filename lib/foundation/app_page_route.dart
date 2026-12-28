@@ -352,11 +352,10 @@ class SlidePageTransitionBuilder extends PageTransitionsBuilder {
           begin: Offset.zero,
           end: const Offset(-0.4, 0),
         ).animate(secondaryCurve),
-        child: PhysicalModel(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.zero,
+        child: ClipRect(
+          // The sliding page stays flat (`design-spec.md` §2.4): the former
+          // PhysicalModel only contributed a rectangular hard-edge clip.
           clipBehavior: Clip.hardEdge,
-          elevation: 6,
           child: Material(child: child),
         ),
       ),

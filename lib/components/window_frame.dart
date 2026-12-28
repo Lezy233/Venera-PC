@@ -440,7 +440,9 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
                               const DragToMoveArea(
                                 child: SizedBox(
                                   height: double.infinity,
-                                  width: AppSizes.macTrafficLightsWidth,
+                                  // Top tab bar keeps AppKit's own traffic
+                                  // light placement: 68px leading reserve.
+                                  width: 68,
                                 ),
                               )
                             else

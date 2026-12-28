@@ -120,6 +120,27 @@ Future<int> _filledPixels(WidgetTester tester) async {
   }))!;
 }
 
+// One pixel of the painted indicator at a fixed 200×32 probe size.
+Future<int> _pixelAt(WidgetTester tester, int x, int y) async {
+  final paint = tester.widget<CustomPaint>(
+    find.descendant(
+      of: find.byType(ChapterSwipeIndicator),
+      matching: find.byType(CustomPaint),
+    ),
+  );
+  return (await tester.runAsync(() async {
+    final recorder = ui.PictureRecorder();
+    paint.painter!.paint(Canvas(recorder), const Size(200, 32));
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(200, 32);
+    final data = (await image.toByteData())!;
+    final value = data.getUint8((y * 200 + x) * 4);
+    image.dispose();
+    picture.dispose();
+    return value;
+  }))!;
+}
+
 void main() {
   setUp(() {
     final language = appdata.settings['language'];
@@ -138,6 +159,35 @@ void main() {
         await tester.pump();
         expect(await _filledPixels(tester), pair.$2);
       }
+      await f.dispose();
+    },
+  );
+
+  testWidgets(
+    'paints capsule ends through superellipse paths and tolerates empty sizes',
+    (tester) async {
+      final f = _Fixture(tester);
+      f.selected = f.first;
+      await f.mount();
+      f.first.jumpTo(-80);
+      await tester.pump();
+      // Progress half: the middle of the bar is filled, the rounded capsule
+      // corner stays background, and nothing is painted past the progress.
+      expect(await _pixelAt(tester, 50, 16), greaterThan(127));
+      expect(await _pixelAt(tester, 0, 0), lessThan(128));
+      expect(await _pixelAt(tester, 150, 16), lessThan(128));
+
+      final paint = tester.widget<CustomPaint>(
+        find.descendant(
+          of: find.byType(ChapterSwipeIndicator),
+          matching: find.byType(CustomPaint),
+        ),
+      );
+      expect(
+        () => paint.painter!.paint(Canvas(ui.PictureRecorder()), Size.zero),
+        returnsNormally,
+        reason: '零尺寸（未布局/shrink）绘制不得抛错',
+      );
       await f.dispose();
     },
   );

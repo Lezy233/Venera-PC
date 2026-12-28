@@ -9,6 +9,7 @@ import 'package:venera_next/components/bookshelf_preview.dart';
 import 'package:venera_next/components/bookshelf_workspace.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/components/desktop_top_bar.dart';
+import 'package:venera_next/components/desktop_traffic_lights.dart';
 import 'package:venera_next/components/floating_nav_scope.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
@@ -21,6 +22,7 @@ const _clusterKey = DesktopFloatingNavCluster.clusterKey;
 const _toggleKey = DesktopFloatingNavCluster.toggleKey;
 const _backKey = DesktopFloatingNavCluster.backKey;
 const _forwardKey = DesktopFloatingNavCluster.forwardKey;
+const _refreshKey = DesktopFloatingNavCluster.refreshKey;
 const _headerKey = ValueKey('desktop-sidebar-header');
 const _previewKey = ValueKey('bookshelf-hover-preview');
 const _contentKey = ValueKey('floating-nav-content');
@@ -123,6 +125,13 @@ void main() {
     );
     final chrome = DesktopChromeController();
     final harness = _Harness(chrome);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      DesktopTrafficLights.channel,
+      (call) async {
+        harness.nativeCalls.add(call);
+        return null;
+      },
+    );
     chrome.bindGlobalActions(
       openSettings: _noop,
       openSearch: _noop,
@@ -162,6 +171,10 @@ void main() {
       chrome.dispose();
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel('window_manager'),
+        null,
+      );
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        DesktopTrafficLights.channel,
         null,
       );
       appdata.settings['language'] = previousLanguage;
@@ -210,25 +223,44 @@ void main() {
 
   for (final platform in const [TargetPlatform.macOS, TargetPlatform.linux]) {
     testWidgets(
-      '${platform.name} folded side tab bar keeps the switch, back and forward '
-      'in a floating capsule that overlays the content',
+      '${platform.name} folded side tab bar keeps the switch, back, forward '
+      'and refresh in a floating capsule that overlays the content',
       (tester) async {
         final harness = await pumpWorkspace(tester);
 
         expect(find.byKey(_headerKey), findsNothing);
         expect(find.byKey(_clusterKey), findsOneWidget);
-        // The folded capsule carries no traffic light slot of its own.
+        // The folded capsule carries no traffic lights or native slot.
         expect(
-          find.byKey(const ValueKey('sidebar-traffic-lights-slot')),
+          find.byKey(
+            const ValueKey(
+              'sidebar-traffic-lights-'
+              'slot',
+            ),
+          ),
           findsNothing,
         );
+        expect(find.byType(DesktopSidebarTrafficLights), findsNothing);
+        // Folded capsule: native hidden and overlay cleared (macOS bridge).
+        if (platform == TargetPlatform.macOS) {
+          expect(harness.nativeCalls, isNotEmpty);
+          expect(harness.nativeCalls.map((c) => c.method).toSet(), {
+            'setTrafficLightsState',
+          });
+          expect(harness.nativeCalls.last.arguments, {
+            'visible': false,
+            'centers': null,
+          });
+        }
         expect(find.byKey(_toggleKey), findsOneWidget);
         expect(find.byKey(_backKey), findsOneWidget);
         expect(find.byKey(_forwardKey), findsOneWidget);
+        expect(find.byKey(_refreshKey), findsOneWidget);
         // Exactly one copy of each control exists while folded.
         expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
         expect(find.byTooltip('Back'), findsOneWidget);
         expect(find.byTooltip('Go forward'), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsOneWidget);
 
         // Pill geometry and surface (`design-spec.md` §4).
         final cube = tester.getRect(find.byKey(_clusterKey));
@@ -236,14 +268,15 @@ void main() {
         expect(cube.top, AppSpacing.sm);
         expect(cube.height, AppSizes.floatingNavHeight);
         expect(cube.width, AppSizes.floatingNavWidth);
-        expect(cube.width, 3 * AppSizes.navControlWidth + AppSpacing.xs * 2);
-        expect(AppSizes.floatingNavWidth, 128);
+        expect(cube.width, 4 * AppSizes.navControlWidth + AppSpacing.xs * 2);
+        expect(AppSizes.floatingNavWidth, 168);
 
-        // All three controls share one 40×36 hit target and one center line.
+        // All four controls share one 40×36 hit target and one center line.
         final controls = [
           find.byKey(_toggleKey),
           find.byKey(_backKey),
           find.byKey(_forwardKey),
+          find.byKey(_refreshKey),
         ];
         for (final control in controls) {
           expect(
@@ -259,6 +292,10 @@ void main() {
         expect(
           tester.getCenter(find.byKey(_toggleKey)).dy,
           tester.getCenter(find.byKey(_forwardKey)).dy,
+        );
+        expect(
+          tester.getCenter(find.byKey(_toggleKey)).dy,
+          tester.getCenter(find.byKey(_refreshKey)).dy,
         );
         final scheme = Theme.of(
           tester.element(find.byKey(_clusterKey)),
@@ -291,7 +328,7 @@ void main() {
           tester.getSize(find.byKey(_probeKey)).width,
           AppSizes.floatingNavLeadingInset,
         );
-        expect(AppSizes.floatingNavLeadingInset, 136);
+        expect(AppSizes.floatingNavLeadingInset, 176);
         expect(
           tester
               .widget<FloatingNavScope>(
@@ -309,11 +346,20 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(_clusterKey), findsNothing);
         expect(find.byKey(_headerKey), findsOneWidget);
-        // macOS reserves the native traffic light slot inside the sidebar
-        // header; Linux keeps the header free of any window button slot.
+        // macOS draws self-drawn dots inside the sidebar header; Linux keeps
+        // the header free of dots, and neither renders the native slot.
         expect(
-          find.byKey(const ValueKey('sidebar-traffic-lights-slot')),
+          find.byType(DesktopSidebarTrafficLights),
           platform == TargetPlatform.macOS ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byKey(
+            const ValueKey(
+              'sidebar-traffic-lights-'
+              'slot',
+            ),
+          ),
+          findsNothing,
         );
         expect(
           headerControl(const ValueKey('sidebar-header-toggle')),
@@ -327,9 +373,14 @@ void main() {
           headerControl(const ValueKey('sidebar-header-forward')),
           findsOneWidget,
         );
+        expect(
+          headerControl(const ValueKey('sidebar-header-refresh')),
+          findsOneWidget,
+        );
         expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
         expect(find.byTooltip('Back'), findsOneWidget);
         expect(find.byTooltip('Go forward'), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsOneWidget);
         expect(contentTop(tester), 0);
         expect(tester.getSize(find.byKey(_probeKey)).width, 0);
 
@@ -341,9 +392,15 @@ void main() {
         expect(find.byKey(_clusterKey), findsOneWidget);
         expect(find.byKey(_headerKey), findsNothing);
         expect(
-          find.byKey(const ValueKey('sidebar-traffic-lights-slot')),
+          find.byKey(
+            const ValueKey(
+              'sidebar-traffic-lights-'
+              'slot',
+            ),
+          ),
           findsNothing,
         );
+        expect(find.byType(DesktopSidebarTrafficLights), findsNothing);
         expect(contentTop(tester), 0);
         expect(
           tester.getSize(find.byKey(_probeKey)).width,
@@ -398,8 +455,144 @@ void main() {
       tester.widget<Icon>(find.byIcon(Icons.arrow_forward)).color,
       scheme.disabledForeground,
     );
+    // The refresh control keeps its slot too while no page registers a
+    // refresh handler (`design-spec.md` §4).
+    expect(find.byKey(_refreshKey), findsOneWidget);
+    final refresh = tester.widget<IconButton>(find.byKey(_refreshKey));
+    expect(refresh.onPressed, isNull);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.refresh)).color,
+      scheme.disabledForeground,
+    );
+    expect(
+      tester.getSize(find.byKey(_refreshKey)),
+      const Size(AppSizes.navControlWidth, AppSizes.floatingNavHeight),
+    );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('the refresh control fires its host callback only while '
+      'enabled', (tester) async {
+    var refreshes = 0;
+    final chrome = DesktopChromeController()
+      ..setBookshelf(toggle: _noop, expanded: true)
+      ..setNavigationAvailability(canGoBack: true, canForward: true);
+    addTearDown(chrome.dispose);
+
+    Future<void> pump({required bool enabled}) => tester.pumpWidget(
+      DesktopChromeScope(
+        controller: chrome,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                height: AppSizes.floatingNavHeight,
+                child: DesktopWorkspaceNavControls(
+                  onRefresh: enabled ? () => refreshes++ : null,
+                  refreshEnabled: enabled,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    IconButton refreshButton() => tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.refresh),
+        matching: find.byType(IconButton),
+      ),
+    );
+
+    await pump(enabled: false);
+    final scheme = Theme.of(
+      tester.element(find.byTooltip('Refresh')),
+    ).colorScheme;
+    expect(refreshButton().onPressed, isNull);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.refresh)).color,
+      scheme.disabledForeground,
+    );
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pump();
+    expect(refreshes, 0);
+
+    await pump(enabled: true);
+    expect(refreshButton().onPressed, isNotNull);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.refresh)).color,
+      isNot(scheme.disabledForeground),
+    );
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pump();
+    expect(refreshes, 1);
+
+    // Keyboard focus reaches the refresh control and Enter triggers it.
+    final refreshFocus = Focus.of(tester.element(find.byIcon(Icons.refresh)));
+    refreshFocus.requestFocus();
+    await tester.pump();
+    expect(refreshFocus.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(refreshes, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'the folded capsule refreshes the active page through the chrome',
+    (tester) async {
+      final harness = await pumpWorkspace(tester);
+      expect(find.byKey(_clusterKey), findsOneWidget);
+      // No page has registered a reload handler yet.
+      expect(
+        tester.widget<IconButton>(find.byKey(_refreshKey)).onPressed,
+        isNull,
+      );
+
+      var refreshes = 0;
+      harness.chrome.setRefresh(refresh: () => refreshes++, canRefresh: true);
+      await tester.pumpAndSettle();
+      expect(find.byKey(_refreshKey), findsOneWidget);
+      expect(
+        tester.widget<IconButton>(find.byKey(_refreshKey)).onPressed,
+        isNotNull,
+      );
+
+      await tester.tap(find.byKey(_refreshKey));
+      await tester.pumpAndSettle();
+      expect(refreshes, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'the sidebar header refreshes the active page through the chrome',
+    (tester) async {
+      final harness = await pumpWorkspace(tester, expanded: true);
+      expect(find.byKey(_headerKey), findsOneWidget);
+      final refresh = headerControl(const ValueKey('sidebar-header-refresh'));
+      expect(tester.widget<IconButton>(refresh).onPressed, isNull);
+
+      var refreshes = 0;
+      harness.chrome.setRefresh(refresh: () => refreshes++, canRefresh: true);
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(refresh).onPressed, isNotNull);
+
+      await tester.tap(refresh);
+      await tester.pumpAndSettle();
+      expect(refreshes, 1);
+
+      // A running refresh disables the control in the header too.
+      harness.chrome.setRefresh(refresh: () => refreshes++, canRefresh: false);
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(refresh).onPressed, isNull);
+      await tester.tap(refresh);
+      await tester.pumpAndSettle();
+      expect(refreshes, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('the hover preview owns the controls and removes the capsule', (
     tester,
@@ -422,6 +615,7 @@ void main() {
     await mouse.moveTo(Offset(hotZone.left + hotZone.width * 0.75, 450));
     await tester.pump();
     await tester.pump(AppMotion.fast);
+    await tester.pumpAndSettle();
 
     expect(find.byKey(_previewKey), findsOneWidget);
     // The preview's own header carries the controls; the capsule is gone and
@@ -430,6 +624,7 @@ void main() {
     expect(find.byTooltip('Toggle bookshelf'), findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
     expect(find.byTooltip('Go forward'), findsOneWidget);
+    expect(find.byTooltip('Refresh'), findsOneWidget);
     await tester.pump(AppMotion.normal);
     expect(contentTop(tester), 0);
     expect(tester.getSize(find.byKey(_probeKey)).width, 0);
@@ -438,6 +633,7 @@ void main() {
     await mouse.moveTo(const Offset(1100, 700));
     await tester.pump();
     await tester.pump(AppMotion.fast + const Duration(milliseconds: 40));
+    await tester.pumpAndSettle();
     expect(find.byKey(_previewKey), findsNothing);
     expect(find.byKey(_clusterKey), findsOneWidget);
     await tester.pump(AppMotion.normal);
@@ -521,7 +717,7 @@ void main() {
         )
         .yieldedWidth;
     expect(yielded, AppSizes.floatingNavLeadingInset);
-    expect(AppSizes.floatingNavLeadingInset, 136);
+    expect(AppSizes.floatingNavLeadingInset, 176);
     final title = tester.getRect(find.text('Book'));
     final chapter = tester.getRect(find.text('Chapter 1'));
     final settings = tester.getRect(find.byIcon(Icons.settings));
@@ -616,7 +812,7 @@ void main() {
   testWidgets('a pane that starts past the capsule yields only its overlap', (
     tester,
   ) async {
-    // The capsule covers `[0, 136]` of the content's leading edge, so a pane
+    // The capsule covers `[0, 176]` of the content's leading edge, so a pane
     // further right yields the rest of that band and nothing more
     // (`design-spec.md` §4).
     for (final (offset, inset) in <(double, double)>[
@@ -776,6 +972,7 @@ class _Harness {
   _Harness(this.chrome);
 
   final DesktopChromeController chrome;
+  final List<MethodCall> nativeCalls = [];
   int backCalls = 0;
   int forwardCalls = 0;
 }

@@ -654,9 +654,17 @@ class _HoverButtonState extends State<_HoverButton> {
   @override
   Widget build(BuildContext context) {
     final removeColor = context.colorScheme.error;
-    final removeHoverColor = Color.lerp(removeColor, Colors.black, 0.2)!;
+    final removeHoverColor = Color.lerp(
+      removeColor,
+      context.colorScheme.shadow,
+      0.2,
+    )!;
     final addColor = context.colorScheme.primary;
-    final addHoverColor = Color.lerp(addColor, Colors.black, 0.2)!;
+    final addHoverColor = Color.lerp(
+      addColor,
+      context.colorScheme.shadow,
+      0.2,
+    )!;
 
     return MouseRegion(
       onEnter: widget.enabled ? (_) => setState(() => isHovered = true) : null,

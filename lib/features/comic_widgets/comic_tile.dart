@@ -702,7 +702,7 @@ class ComicTile extends StatelessWidget {
             radius: 8,
             shadows: [
               BoxShadow(
-                color: Colors.black.toOpacity(0.2),
+                color: context.colorScheme.shadow.toOpacity(0.2),
                 blurRadius: 2,
                 offset: const Offset(0, 2),
               ),
@@ -829,7 +829,7 @@ class ComicTile extends StatelessWidget {
             radius: 8,
             shadows: [
               BoxShadow(
-                color: Colors.black.toOpacity(0.16),
+                color: context.colorScheme.shadow.toOpacity(0.16),
                 blurRadius: 2,
                 offset: const Offset(0, 1),
               ),
