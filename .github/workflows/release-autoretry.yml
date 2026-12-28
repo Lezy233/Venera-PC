@@ -27,7 +27,7 @@ jobs:
       - name: 守望目标发布 run 直到全绿（最长约 5 小时 40 分）
         run: |
           set -u
-          echo "Watching release run ${TARGET_RUN_ID} (retries via rerun-failed-jobs on ubuntu-24.04)"
+          echo "Watching release run ${TARGET_RUN_ID} (rerun-failed-jobs from ubuntu-24.04, max ~340 min)"
           start=$(date +%s)
           max_seconds=$(( 340 * 60 ))
           attempts=0
@@ -38,20 +38,30 @@ jobs:
               echo "::warning::6 小时内 GitHub macOS runner 仍未可用，守望退出。可重新 Run workflow 再守一轮。"
               exit 1
             fi
-            info=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${TARGET_RUN_ID}" --jq '[.status, (.conclusion // "")] | join(" ")')
+            info=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${TARGET_RUN_ID}" --jq '[.status, (.conclusion // "")] | join(" ")') || {
+              echo "Failed to query run API (token/network error); aborting."
+              exit 1
+            }
             st=${info%% *}
             concl=${info#* }
             if [ "$st" = "completed" ] && [ "$concl" = "success" ]; then
-              echo "✅ 目标发布 run ${TARGET_RUN_ID} 已全绿完成（macOS 任务成功分到 runner 并跑完）。"
+              echo "::notice::Release run ${TARGET_RUN_ID} 已全绿完成（macOS 任务成功分到 runner 并跑完）。"
               exit 0
             fi
             if [ "$st" = "completed" ] && [ -n "$concl" ] && [ "$concl" != "success" ]; then
               attempts=$(( attempts + 1 ))
-              echo "Target run finished with '${concl}' (attempt ${attempts}); requesting rerun-failed-jobs..."
-              gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${TARGET_RUN_ID}/rerun-failed-jobs" >/dev/null || echo "rerun request returned non-zero (retry next cycle)"
+              echo "Target run finished with '${concl}'; requesting rerun-failed-jobs (attempt ${attempts})..."
+              code=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${TARGET_RUN_ID}/rerun-failed-jobs" -i 2>/dev/null | awk 'NR==1 {print $2}') || code="?"
+              echo "rerun-failed-jobs HTTP status: ${code}"
+              if [ "$code" = "403" ] || [ "$code" = "401" ]; then
+                echo "::error::GITHUB_TOKEN 无 rerun 权限 (HTTP ${code})，守望退出。"
+                exit 1
+              fi
+              echo "::notice::Release Autoretry :: retry #${attempts} triggered at ${now} (HTTP ${code})"
               sleep 45
               continue
             fi
             echo "[$(date -u +%H:%M:%S)] status=${st}/${concl:-running} elapsed=${elapsed}s — 继续等待（含 macOS 队列排队）"
+            echo "::notice::Release Autoretry :: watching ${TARGET_RUN_ID}, status=${st}, elapsed=${elapsed}s, retries=${attempts}"
             sleep 60
           done
