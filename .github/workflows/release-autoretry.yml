@@ -1,0 +1,57 @@
+name: 发布排队守望（自动重跑排队超时的 macOS 任务）
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 目标完整构建 run ID（tag push 触发的 main.yml run）
+        required: true
+        default: "52248268614"
+        type: string
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: release-autoretry-${{ inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET_RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - name: 守望目标发布 run 直到全绿（最长约 5 小时 40 分）
+        run: |
+          set -u
+          echo "Watching release run ${TARGET_RUN_ID} (retries via rerun-failed-jobs on ubuntu-24.04)"
+          start=$(date +%s)
+          max_seconds=$(( 340 * 60 ))
+          attempts=0
+          while true; do
+            now=$(date +%s)
+            elapsed=$(( now - start ))
+            if [ "$elapsed" -ge "$max_seconds" ]; then
+              echo "::warning::6 小时内 GitHub macOS runner 仍未可用，守望退出。可重新 Run workflow 再守一轮。"
+              exit 1
+            fi
+            info=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${TARGET_RUN_ID}" --jq '[.status, (.conclusion // "")] | join(" ")')
+            st=${info%% *}
+            concl=${info#* }
+            if [ "$st" = "completed" ] && [ "$concl" = "success" ]; then
+              echo "✅ 目标发布 run ${TARGET_RUN_ID} 已全绿完成（macOS 任务成功分到 runner 并跑完）。"
+              exit 0
+            fi
+            if [ "$st" = "completed" ] && [ -n "$concl" ] && [ "$concl" != "success" ]; then
+              attempts=$(( attempts + 1 ))
+              echo "Target run finished with '${concl}' (attempt ${attempts}); requesting rerun-failed-jobs..."
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${TARGET_RUN_ID}/rerun-failed-jobs" >/dev/null || echo "rerun request returned non-zero (retry next cycle)"
+              sleep 45
+              continue
+            fi
+            echo "[$(date -u +%H:%M:%S)] status=${st}/${concl:-running} elapsed=${elapsed}s — 继续等待（含 macOS 队列排队）"
+            sleep 60
+          done
