@@ -168,16 +168,24 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
       chrome?.readerActions?.immersive != true &&
       _sidebarReveal.value == 0;
 
-  /// The native traffic lights are always visible in the top tab bar form. In
-  /// the side tab bar form they follow whichever sidebar surface is on screen:
-  /// the sidebar header owns them while the sidebar is expanded or previewed
-  /// (AppKit moves them into the panel for that), and they hide while the
-  /// folded capsule or immersive reading stands in (`design-spec.md` §4,
-  /// §7.1).
+  /// Outside the side tab bar form (top tab bar) native traffic lights are
+  /// visible at their default frames. In the side tab bar form the visible
+  /// dots come from [DesktopSidebarHeader]; native buttons stay visible only
+  /// as a near-zero-alpha hit layer while a sidebar surface is on screen, and
+  /// are hidden for the folded capsule and immersive reading
+  /// (`design-spec.md` §4, §7.1).
   bool get _trafficLightsVisible =>
       chrome?.sideTabBar != true || _sidebarSurfaceVisible;
 
-  void _syncTrafficLights() => _trafficLights.sync(_trafficLightsVisible);
+  List<Offset>? get _trafficLightsOverlay =>
+      chrome?.sideTabBar == true && _sidebarSurfaceVisible
+      ? DesktopSidebarHeader.trafficLightCenters
+      : null;
+
+  void _syncTrafficLights() => _trafficLights.applyState(
+    visible: _trafficLightsVisible,
+    centers: _trafficLightsOverlay,
+  );
 
   Widget _buildSidebarContent() {
     if (!_showSidebarHeader) return widget.navigation;
@@ -512,9 +520,9 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
     toolbarToggleFocus.dispose();
     chrome?.setBookshelf();
     overlayFocus.dispose();
-    // Never leave the window without its native traffic lights after the
-    // sidebar surface unmounts; the bridge ignores non-macOS platforms.
-    _trafficLights.sync(true);
+    // Never leave the window without its native traffic lights or with a
+    // stale invisible overlay after unmount; non-macOS ignores the bridge.
+    _trafficLights.applyState(visible: true, centers: null);
     super.dispose();
   }
 
@@ -563,9 +571,9 @@ class _BookshelfWorkspaceState extends SettingsSaveState<BookshelfWorkspace>
   /// The floating sidebar surface shared by the pinned sidebar, the compact
   /// overlay and the hover preview (`design-spec.md` §1, §4, §7.1): an inset
   /// rounded card instead of a full-height edge panel. Every tab bar form
-  /// keeps the same [AppSpacing.sm] inset on all four sides, and the macOS
-  /// side tab bar's native traffic lights are placed by AppKit 12px inside
-  /// that inset so they sit in the header row's leading end.
+  /// keeps the same [AppSpacing.sm] inset on all four sides; the macOS side
+  /// tab bar's self-drawn traffic lights inside the header sit 12px from the
+  /// panel's top and leading edges.
   Widget _sidebarPanel(
     BuildContext context, {
     required bool floating,

@@ -9,6 +9,7 @@ import 'package:venera_next/components/bookshelf_preview.dart';
 import 'package:venera_next/components/bookshelf_workspace.dart';
 import 'package:venera_next/components/desktop_chrome.dart';
 import 'package:venera_next/components/desktop_top_bar.dart';
+import 'package:venera_next/components/desktop_traffic_lights.dart';
 import 'package:venera_next/components/floating_nav_scope.dart';
 import 'package:venera_next/design_system/tokens.dart';
 import 'package:venera_next/foundation/app.dart';
@@ -124,6 +125,13 @@ void main() {
     );
     final chrome = DesktopChromeController();
     final harness = _Harness(chrome);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      DesktopTrafficLights.channel,
+      (call) async {
+        harness.nativeCalls.add(call);
+        return null;
+      },
+    );
     chrome.bindGlobalActions(
       openSettings: _noop,
       openSearch: _noop,
@@ -163,6 +171,10 @@ void main() {
       chrome.dispose();
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         const MethodChannel('window_manager'),
+        null,
+      );
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        DesktopTrafficLights.channel,
         null,
       );
       appdata.settings['language'] = previousLanguage;
@@ -218,11 +230,28 @@ void main() {
 
         expect(find.byKey(_headerKey), findsNothing);
         expect(find.byKey(_clusterKey), findsOneWidget);
-        // The folded capsule carries no traffic light slot of its own.
+        // The folded capsule carries no traffic lights or native slot.
         expect(
-          find.byKey(const ValueKey('sidebar-traffic-lights-slot')),
+          find.byKey(
+            const ValueKey(
+              'sidebar-traffic-lights-'
+              'slot',
+            ),
+          ),
           findsNothing,
         );
+        expect(find.byType(DesktopSidebarTrafficLights), findsNothing);
+        // Folded capsule: native hidden and overlay cleared (macOS bridge).
+        if (platform == TargetPlatform.macOS) {
+          expect(harness.nativeCalls, isNotEmpty);
+          expect(harness.nativeCalls.map((c) => c.method).toSet(), {
+            'setTrafficLightsState',
+          });
+          expect(harness.nativeCalls.last.arguments, {
+            'visible': false,
+            'centers': null,
+          });
+        }
         expect(find.byKey(_toggleKey), findsOneWidget);
         expect(find.byKey(_backKey), findsOneWidget);
         expect(find.byKey(_forwardKey), findsOneWidget);
@@ -317,11 +346,20 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(_clusterKey), findsNothing);
         expect(find.byKey(_headerKey), findsOneWidget);
-        // macOS reserves the native traffic light slot inside the sidebar
-        // header; Linux keeps the header free of any window button slot.
+        // macOS draws self-drawn dots inside the sidebar header; Linux keeps
+        // the header free of dots, and neither renders the native slot.
         expect(
-          find.byKey(const ValueKey('sidebar-traffic-lights-slot')),
+          find.byType(DesktopSidebarTrafficLights),
           platform == TargetPlatform.macOS ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byKey(
+            const ValueKey(
+              'sidebar-traffic-lights-'
+              'slot',
+            ),
+          ),
+          findsNothing,
         );
         expect(
           headerControl(const ValueKey('sidebar-header-toggle')),
@@ -354,9 +392,15 @@ void main() {
         expect(find.byKey(_clusterKey), findsOneWidget);
         expect(find.byKey(_headerKey), findsNothing);
         expect(
-          find.byKey(const ValueKey('sidebar-traffic-lights-slot')),
+          find.byKey(
+            const ValueKey(
+              'sidebar-traffic-lights-'
+              'slot',
+            ),
+          ),
           findsNothing,
         );
+        expect(find.byType(DesktopSidebarTrafficLights), findsNothing);
         expect(contentTop(tester), 0);
         expect(
           tester.getSize(find.byKey(_probeKey)).width,
@@ -926,6 +970,7 @@ class _Harness {
   _Harness(this.chrome);
 
   final DesktopChromeController chrome;
+  final List<MethodCall> nativeCalls = [];
   int backCalls = 0;
   int forwardCalls = 0;
 }

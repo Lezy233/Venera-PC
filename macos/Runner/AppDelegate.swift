@@ -6,95 +6,126 @@ class AppDelegate: FlutterAppDelegate {
   private let directoryAccess = ScopedDirectoryAccess()
   private var directoryTerminationObserver: NSObjectProtocol?
   private var directoryPanel: NSOpenPanel?
+  private var methodChannel: FlutterMethodChannel?
 
   /// The three standard window buttons the side tab bar's sidebar header owns
-  /// (`design-spec.md` §4). AppKit keeps drawing them — flat native colours and
-  /// the zoom button's Move & Resize / Fill & Arrange / Enter Full Screen menu
-  /// are lost as soon as Flutter draws its own dots — so this file only ever
-  /// shows/hides them and translates their frames.
+  /// (`design-spec.md` §4).
+  ///
+  /// Two-layer model: Flutter draws the only visible traffic-light dots (flat
+  /// 12pt circles that move in the same frame as the sidebar), while the
+  /// native AppKit standard buttons sit on top of them as a near-zero-alpha
+  /// hit layer. `NSView.hitTest` does not look at `alphaValue`, so a button with
+  /// `alphaValue = 0.001` stays unhidden and enabled: hovering the green dot
+  /// still opens the native window-management menu (Move & Resize / Fill &
+  /// Arrange / Full Screen / Move To ...) and clicking performs the native
+  /// window action. The buttons are never disabled (`isEnabled = false`) or
+  /// hidden while the overlay is active.
   private static let trafficLightButtons: [NSWindow.ButtonType] = [
     .closeButton,
     .miniaturizeButton,
     .zoomButton,
   ]
 
-  /// Whether the standard window buttons should be on screen. Visibility is
-  /// stored separately from placement because the folded capsule only hides
-  /// the buttons; it never moves them back to AppKit's default spot.
+  /// Whether the standard window buttons should be on screen. In the top tab
+  /// bar form they are visible with their native appearance; in the side tab
+  /// bar form the visible dots are drawn by Flutter and only the translucent
+  /// hit layer (overlay centers below) is used.
   private var trafficLightsVisible = true
 
-  /// Target center of the *close* button in window content coordinates
-  /// (origin top-left, y growing down), pushed by Dart's
-  /// `setTrafficLightsCenter`. The other two buttons follow with the native
-  /// relative offsets AppKit reported when the baseline was captured, so the
-  /// system's own spacing between the buttons is preserved. `nil` puts the
-  /// buttons back on AppKit's default centers.
-  private var trafficLightsTarget: CGPoint?
+  /// Window-content top-left center for each native button in close/minimize/
+  /// zoom order. Empty means no overlay: the buttons keep AppKit's default
+  /// frames and full opacity. Non-empty (always 3 centers) means the near-zero
+  /// alpha hit layer is placed on the Flutter dots.
+  private var trafficLightsOverlayCenters: [CGPoint] = []
 
-  /// Native center of each standard button in window content top-left
-  /// coordinates (origin top-left, y growing down), captured from AppKit's
-  /// own placement before the first relocation. Target placement offsets the
-  /// other buttons by the native delta from the close button so the system's
-  /// own spacing survives across the main window and the full-screen titlebar
-  /// window.
-  private var trafficLightsDefaultCenters: [NSWindow.ButtonType: CGPoint] = [:]
-
-  /// Native local frames captured with [trafficLightsDefaultCenters]:
-  /// `nil` target restores these exact AppKit frames. Both the normal
-  /// titlebar and the full-screen `NSToolbarFullScreenWindow` titlebar view
-  /// use the same local button frames, so a local restore stays faithful even
-  /// while AppKit hosts the titlebar in another window.
+  /// Native local frames captured before the first relocation of a placement
+  /// cycle, used to restore AppKit's own placement when the overlay clears.
+  /// Emptied after restore so a later cycle captures a fresh baseline.
   private var trafficLightsDefaultFrames: [NSWindow.ButtonType: CGRect] = [:]
+
+  private var trafficLightsOverlayActive: Bool {
+    !trafficLightsOverlayCenters.isEmpty
+  }
 
   /// Observers that tell us AppKit has laid the titlebar out again. A resize,
   /// key/main change, screen change, deminiaturize or full-screen round trip
-  /// resets the standard buttons to AppKit's own placement, so the target has
-  /// to be re-applied afterwards. `didUpdate` is coalesced behind the same
-  /// cheap check as the rest, which never touches a frame that is already on
-  /// target.
+  /// can make AppKit reset the standard buttons, so both the hidden state and
+  /// the overlay placement have to be re-applied afterwards. `didUpdate` is
+  /// coalesced behind the same cheap check as the rest, and only affects the
+  /// invisible hit layer, never the visible Flutter dots.
   private var trafficLightsObservers: [NSObjectProtocol] = []
   private var trafficLightsReapplyScheduled = false
+
+  /// Last hover state sent to Dart over `trafficLightsHover`, used to avoid
+  /// redundant channel calls. The Flutter dots animate darken + icons from
+  /// this event while AppKit still owns the actual mouse clicks and the green
+  /// button's native window-management menu.
+  private var trafficLightsHoverSent = false
+
+  /// Receives tracking-area enter/exit events from the three transparent
+  /// standard buttons. Holds the set of currently entered button indices so
+  /// moving directly between adjacent dots keeps hover active.
+  private lazy var trafficLightsHoverTracker: TrafficLightHoverTracker = {
+    let tracker = TrafficLightHoverTracker()
+    tracker.onHoverChanged = { [weak self] hovered in
+      self?.setTrafficLightsHover(hovered)
+    }
+    return tracker
+  }()
+
+  /// Tracking areas installed on the native standard buttons while the
+  /// overlay hit layer is active. Kept alongside the owning button so removal
+  /// only touches our own areas and is idempotent.
+  private var trafficLightsTrackingAreas: [(button: NSButton, area: NSTrackingArea)] = []
 
   override func applicationDidFinishLaunching(_ notification: Notification) {
       directoryTerminationObserver = NotificationCenter.default.addObserver(
         forName: NSApplication.willTerminateNotification, object: nil, queue: .main
       ) { [weak self] _ in
         self?.directoryAccess.close()
+        self?.removeTrafficLightsTracking()
         self?.teardownTrafficLightsObservers()
       }
       let controller: FlutterViewController = mainFlutterWindow?.contentViewController as! FlutterViewController
       let methodChannel = FlutterMethodChannel(name: "venera/method_channel", binaryMessenger: controller.engine.binaryMessenger)
+      self.methodChannel = methodChannel
 
       methodChannel.setMethodCallHandler { (call, result) in
         switch call.method {
-        case "setTrafficLightsVisible":
+        case "setTrafficLightsState":
+          guard let arguments = call.arguments as? [String: Any],
+            let rawCenters = arguments["centers"]
+          else {
+            result(FlutterError(code: "INVALID_ARGUMENTS", message: "Expected {visible, centers} map", details: nil))
+            return
+          }
           let visible: Bool
-          if let value = call.arguments as? Bool {
+          if let value = arguments["visible"] as? Bool {
             visible = value
-          } else if let number = call.arguments as? NSNumber {
+          } else if let number = arguments["visible"] as? NSNumber {
             visible = number.boolValue
           } else {
-            result(FlutterError(code: "invalid_arguments", message: "Expected a boolean visibility flag", details: nil))
+            result(FlutterError(code: "INVALID_ARGUMENTS", message: "Expected boolean visible flag", details: nil))
             return
           }
-          DispatchQueue.main.async {
-            guard let window = self.mainFlutterWindow else {
-              result(false)
-              return
+          let centers: [CGPoint]?
+          if rawCenters is NSNull {
+            centers = nil
+          } else if let items = rawCenters as? [Any], items.count == 3 {
+            var parsed: [CGPoint] = []
+            for item in items {
+              guard let center = item as? [String: Any],
+                let x = (center["x"] as? NSNumber)?.doubleValue,
+                let y = (center["y"] as? NSNumber)?.doubleValue
+              else {
+                result(FlutterError(code: "INVALID_ARGUMENTS", message: "Expected null or 3 {x, y} centers", details: nil))
+                return
+              }
+              parsed.append(CGPoint(x: x, y: y))
             }
-            self.setTrafficLightsVisible(visible, window: window)
-            result(true)
-          }
-        case "setTrafficLightsCenter":
-          let target: CGPoint?
-          if call.arguments == nil || call.arguments is NSNull {
-            target = nil
-          } else if let arguments = call.arguments as? [String: Any],
-            let x = (arguments["x"] as? NSNumber)?.doubleValue,
-            let y = (arguments["y"] as? NSNumber)?.doubleValue {
-            target = CGPoint(x: x, y: y)
+            centers = parsed
           } else {
-            result(FlutterError(code: "invalid_arguments", message: "Expected a {x, y} center or null", details: nil))
+            result(FlutterError(code: "INVALID_ARGUMENTS", message: "Expected null or 3 {x, y} centers", details: nil))
             return
           }
           DispatchQueue.main.async {
@@ -102,7 +133,7 @@ class AppDelegate: FlutterAppDelegate {
               result(false)
               return
             }
-            self.setTrafficLightsCenter(target, window: window)
+            self.setTrafficLightsState(visible: visible, centers: centers, window: window)
             result(true)
           }
         case "getProxy":
@@ -168,45 +199,120 @@ class AppDelegate: FlutterAppDelegate {
       }
     }
 
-  // MARK: - Native traffic lights placement
+  // MARK: - Native traffic lights hit layer
 
-  private func setTrafficLightsVisible(_ visible: Bool, window: NSWindow) {
+  /// Applies visibility and overlay placement together in one atomic call.
+  ///
+  /// Entering an overlay cycle (was empty, now non-empty) captures AppKit's
+  /// default frames before the first move if no baseline exists yet. Leaving
+  /// the overlay (was non-empty, now nil) restores those default frames and
+  /// clears the recorded baseline so a later cycle captures again. The new
+  /// visible flag and centers are written before a single
+  /// [applyTrafficLightsState] pass that sets hidden, alpha and placement
+  /// together, so no intermediate frame can show native buttons at alpha 1 or
+  /// unplaced while visible is already true.
+  private func setTrafficLightsState(visible: Bool, centers: [CGPoint]?, window: NSWindow) {
+    let wasOverlayActive = trafficLightsOverlayActive
+    let newCenters = centers ?? []
+    let willBeOverlayActive = !newCenters.isEmpty
+    if !wasOverlayActive && willBeOverlayActive && trafficLightsDefaultFrames.isEmpty {
+      captureTrafficLightsDefaultFrames(window: window)
+    }
+    if wasOverlayActive && !willBeOverlayActive {
+      restoreTrafficLightsDefaultFrames(window: window)
+    }
     trafficLightsVisible = visible
-    syncTrafficLightsVisibility(window: window)
+    trafficLightsOverlayCenters = newCenters
+    installTrafficLightsObservers(for: window)
+    applyTrafficLightsState(window: window)
   }
 
-  private func syncTrafficLightsVisibility(window: NSWindow) {
-    for type in AppDelegate.trafficLightButtons {
+  /// Single place that applies visibility, alpha and placement:
+  /// - hidden unless [trafficLightsVisible] (top tab bar / folded capsule),
+  /// - `alphaValue` 0.001 while the overlay is active (invisible pixels, still
+  ///   hit-testable and enabled so the native hover menu and clicks fire),
+  ///   otherwise 1,
+  /// - when the overlay is active each button's bounds center is placed on its
+  ///   matching dot center; with no overlay no frame is written at all.
+  private func applyTrafficLightsState(window: NSWindow) {
+    let overlayActive = trafficLightsOverlayActive
+    let contentView = window.contentView
+    for (index, type) in AppDelegate.trafficLightButtons.enumerated() {
       guard let button = window.standardWindowButton(type) else { continue }
       let hidden = !trafficLightsVisible
       if button.isHidden != hidden {
         button.isHidden = hidden
       }
+      let alpha: CGFloat = overlayActive ? 0.001 : 1
+      if button.alphaValue != alpha {
+        button.alphaValue = alpha
+      }
+      guard overlayActive, index < trafficLightsOverlayCenters.count,
+        let contentView = contentView
+      else { continue }
+      placeTrafficLight(
+        button,
+        atContentTopLeftCenter: trafficLightsOverlayCenters[index],
+        window: window,
+        contentView: contentView
+      )
+    }
+    syncTrafficLightsTracking(window: window)
+  }
+
+  // MARK: - Native traffic lights hover reporting
+
+  private func setTrafficLightsHover(_ hovered: Bool) {
+    guard trafficLightsHoverSent != hovered else { return }
+    trafficLightsHoverSent = hovered
+    methodChannel?.invokeMethod("trafficLightsHover", arguments: hovered)
+  }
+
+  /// Installs tracking areas only while the native hit layer is actually
+  /// usable: overlay active, buttons visible and the window is key. Otherwise
+  /// removes them and reports hover off. Reinstalling is idempotent and frame
+  /// re-application leaves existing areas attached (`.inVisibleRect` follows
+  /// the button as AppKit moves it, including the full-screen titlebar).
+  private func syncTrafficLightsTracking(window: NSWindow) {
+    let shouldTrack = trafficLightsOverlayActive && trafficLightsVisible && window.isKeyWindow
+    guard shouldTrack else {
+      removeTrafficLightsTracking()
+      return
+    }
+    guard trafficLightsTrackingAreas.count != AppDelegate.trafficLightButtons.count else {
+      return
+    }
+    removeTrafficLightsTracking()
+    installTrafficLightsTracking(window: window)
+  }
+
+  private func installTrafficLightsTracking(window: NSWindow) {
+    guard trafficLightsTrackingAreas.isEmpty else { return }
+    let tracker = trafficLightsHoverTracker
+    for (index, type) in AppDelegate.trafficLightButtons.enumerated() {
+      guard let button = window.standardWindowButton(type) else { continue }
+      let area = NSTrackingArea(
+        rect: .zero,
+        options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+        owner: tracker,
+        userInfo: ["index": index]
+      )
+      button.addTrackingArea(area)
+      trafficLightsTrackingAreas.append((button: button, area: area))
+    }
+    guard trafficLightsTrackingAreas.count == AppDelegate.trafficLightButtons.count else {
+      removeTrafficLightsTracking()
+      return
     }
   }
 
-  /// Applies [target] (close-button center in window content coordinates) or,
-  /// for `nil`, hands the buttons back to AppKit's own layout.
-  ///
-  /// Visibility and placement stay independent: the folded capsule only stops
-  /// drawing the buttons, it does not move them back to AppKit's default spot
-  /// (the target is cleared separately when the sidebar header unmounts).
-  private func setTrafficLightsCenter(_ target: CGPoint?, window: NSWindow) {
-    let wasPositioned = trafficLightsTarget != nil
-    trafficLightsTarget = target
-    installTrafficLightsObservers(for: window)
-    guard let target = target else {
-      restoreTrafficLightsDefaultCenters(window: window)
-      return
+  private func removeTrafficLightsTracking() {
+    for entry in trafficLightsTrackingAreas {
+      entry.button.removeTrackingArea(entry.area)
     }
-    // Capture AppKit's own placement before the first move of each placement
-    // cycle. While no target is active the buttons sit at AppKit's default
-    // position, so recapturing here also refreshes the baseline after a
-    // window restyle or a full-screen round trip.
-    if !wasPositioned || trafficLightsDefaultCenters.count != AppDelegate.trafficLightButtons.count {
-      captureTrafficLightsDefaultCenters(window: window)
-    }
-    applyTrafficLightsCenter(target, window: window)
+    trafficLightsTrackingAreas.removeAll()
+    trafficLightsHoverTracker.clear()
+    setTrafficLightsHover(false)
   }
 
   /// Converts a content top-left point into screen coordinates through the
@@ -229,87 +335,27 @@ class AppDelegate: FlutterAppDelegate {
     return window.convertPoint(toScreen: windowBase)
   }
 
-  /// Converts a screen point back into the main content view's top-left
-  /// coordinates (origin top-left, y growing down).
-  private func contentTopLeftPoint(
-    fromScreenPoint point: CGPoint,
-    window: NSWindow,
-    contentView: NSView
-  ) -> CGPoint {
-    let windowBase = window.convertPoint(fromScreen: point)
-    let local = contentView.convert(windowBase, from: nil)
-    let bounds = contentView.bounds
-    if contentView.isFlipped {
-      return CGPoint(x: local.x - bounds.minX, y: local.y - bounds.minY)
-    }
-    return CGPoint(x: local.x - bounds.minX, y: bounds.maxY - local.y)
-  }
-
-  /// Records where AppKit itself puts each standard button: both its content
-  /// top-left center (used to keep the native relative offsets while moving
-  /// the group) and its local frame (used to restore AppKit's own placement).
-  /// This is only called while the buttons still have their native frames.
-  private func captureTrafficLightsDefaultCenters(window: NSWindow) {
-    guard let contentView = window.contentView else { return }
-    var centers: [NSWindow.ButtonType: CGPoint] = [:]
+  /// Records AppKit's own local frames before the first relocation of a
+  /// placement cycle, so clearing the overlay can restore them exactly.
+  private func captureTrafficLightsDefaultFrames(window: NSWindow) {
     var frames: [NSWindow.ButtonType: CGRect] = [:]
     for type in AppDelegate.trafficLightButtons {
-      guard let button = window.standardWindowButton(type),
-        let buttonWindow = button.window
-      else { return }
-      let center = CGPoint(x: button.bounds.midX, y: button.bounds.midY)
-      let centerWindow = button.convert(center, to: nil)
-      let centerScreen = buttonWindow.convertPoint(toScreen: centerWindow)
-      centers[type] = contentTopLeftPoint(
-        fromScreenPoint: centerScreen,
-        window: window,
-        contentView: contentView
-      )
+      guard let button = window.standardWindowButton(type) else { return }
       frames[type] = button.frame
     }
-    guard centers.count == AppDelegate.trafficLightButtons.count,
-      frames.count == AppDelegate.trafficLightButtons.count
-    else { return }
-    trafficLightsDefaultCenters = centers
+    guard frames.count == AppDelegate.trafficLightButtons.count else { return }
     trafficLightsDefaultFrames = frames
   }
 
-  private func restoreTrafficLightsDefaultCenters(window: NSWindow) {
-    guard trafficLightsDefaultFrames.count == AppDelegate.trafficLightButtons.count else {
-      return
-    }
+  private func restoreTrafficLightsDefaultFrames(window: NSWindow) {
+    guard !trafficLightsDefaultFrames.isEmpty else { return }
     for (type, frame) in trafficLightsDefaultFrames {
       guard let button = window.standardWindowButton(type) else { continue }
       if button.frame != frame {
         button.frame = frame
       }
     }
-  }
-
-  /// Moves the standard buttons so the close button's center lands on
-  /// [target] while every button keeps its native offset from the close
-  /// button. Frames are only written when a button is actually off target, so
-  /// a `didUpdate` storm (for example mouse movement) cannot jitter or drift
-  /// them.
-  private func applyTrafficLightsCenter(_ target: CGPoint, window: NSWindow) {
-    guard let contentView = window.contentView,
-      let closeDefault = trafficLightsDefaultCenters[.closeButton]
-    else { return }
-    for type in AppDelegate.trafficLightButtons {
-      guard let button = window.standardWindowButton(type),
-        let defaultCenter = trafficLightsDefaultCenters[type]
-      else { continue }
-      let desired = CGPoint(
-        x: target.x + defaultCenter.x - closeDefault.x,
-        y: target.y + defaultCenter.y - closeDefault.y
-      )
-      placeTrafficLight(
-        button,
-        atContentTopLeftCenter: desired,
-        window: window,
-        contentView: contentView
-      )
-    }
+    trafficLightsDefaultFrames.removeAll()
   }
 
   /// Places [button]'s bounds center on [center] (content top-left
@@ -317,9 +363,8 @@ class AppDelegate: FlutterAppDelegate {
   /// while full screen, when AppKit hosts the standard buttons in a separate
   /// `NSToolbarFullScreenWindow`; each hop uses AppKit's own coordinate
   /// conversion, and the origin is derived from the destination minus the
-  /// button's half-size. Unlike offsetting by `bounds.mid` measured in button
-  /// coordinates, this never adds the superview origin on top of a relative
-  /// delta.
+  /// button's half-size. Frames are only written when a button is actually
+  /// off target (>= 0.01pt), so a `didUpdate` storm cannot jitter or drift it.
   private func placeTrafficLight(
     _ button: NSButton,
     atContentTopLeftCenter center: CGPoint,
@@ -346,12 +391,12 @@ class AppDelegate: FlutterAppDelegate {
     button.frame = CGRect(origin: desiredOrigin, size: frame.size)
   }
 
-  /// Re-applies the target after anything that makes AppKit lay the titlebar
-  /// out again: resize, generic window updates, becoming key/main, deminiaturize,
-  /// moving to another display and the full-screen round trip. The work is
-  /// deferred one runloop turn because the notification usually arrives before
-  /// AppKit has finished its own layout, and coalesced so one turn never runs
-  /// the layout pass more than once.
+  /// Re-applies visibility and overlay placement after anything that makes
+  /// AppKit lay the titlebar out again: resize, generic window updates,
+  /// becoming key/main, deminiaturize, moving to another display and the
+  /// full-screen round trip. The work is deferred one runloop turn because the
+  /// notification usually arrives before AppKit has finished its own layout,
+  /// and coalesced so one turn never runs the layout pass more than once.
   private func installTrafficLightsObservers(for window: NSWindow) {
     guard trafficLightsObservers.isEmpty else { return }
     let names: [Notification.Name] = [
@@ -363,6 +408,7 @@ class AppDelegate: FlutterAppDelegate {
       NSWindow.didDeminiaturizeNotification,
       NSWindow.didEnterFullScreenNotification,
       NSWindow.didExitFullScreenNotification,
+      NSWindow.didResignKeyNotification,
     ]
     for name in names {
       let observer = NotificationCenter.default.addObserver(
@@ -381,16 +427,15 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   private func scheduleTrafficLightsReapply() {
-    guard trafficLightsTarget != nil, !trafficLightsReapplyScheduled else { return }
+    guard (!trafficLightsOverlayCenters.isEmpty || !trafficLightsVisible),
+      !trafficLightsReapplyScheduled
+    else { return }
     trafficLightsReapplyScheduled = true
     DispatchQueue.main.async { [weak self] in
       guard let self = self else { return }
       self.trafficLightsReapplyScheduled = false
-      guard let window = self.mainFlutterWindow,
-        let target = self.trafficLightsTarget
-      else { return }
-      self.syncTrafficLightsVisibility(window: window)
-      self.applyTrafficLightsCenter(target, window: window)
+      guard let window = self.mainFlutterWindow else { return }
+      self.applyTrafficLightsState(window: window)
     }
   }
 
@@ -422,5 +467,40 @@ class AppDelegate: FlutterAppDelegate {
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
+  }
+}
+
+/// Tracks which of the three transparent standard buttons currently contain
+/// the pointer. `mouseEntered`/`mouseExited` are delivered by the tracking
+/// areas installed in `syncTrafficLightsTracking`; the callback is weak on the
+/// delegate side so no retain cycle is formed with the AppDelegate.
+private final class TrafficLightHoverTracker: NSResponder {
+  private var enteredIndices = Set<Int>()
+  var onHoverChanged: ((Bool) -> Void)?
+
+  private func index(of event: NSEvent) -> Int? {
+    (event.trackingArea?.userInfo?["index"] as? NSNumber)?.intValue
+  }
+
+  override func mouseEntered(with event: NSEvent) {
+    guard let index = index(of: event) else { return }
+    let wasEmpty = enteredIndices.isEmpty
+    enteredIndices.insert(index)
+    if wasEmpty {
+      onHoverChanged?(true)
+    }
+  }
+
+  override func mouseExited(with event: NSEvent) {
+    guard let index = index(of: event) else { return }
+    let wasHovered = !enteredIndices.isEmpty
+    enteredIndices.remove(index)
+    if wasHovered && enteredIndices.isEmpty {
+      onHoverChanged?(false)
+    }
+  }
+
+  func clear() {
+    enteredIndices.removeAll()
   }
 }

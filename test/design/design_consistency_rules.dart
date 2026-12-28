@@ -1,14 +1,14 @@
 import 'design_consistency_scanner.dart';
 
 /// Decidable design-consistency rules and the explicit allowlist of existing
-/// matches (`design-spec.md` v0.13 §1, §2, §2.4, §4, §8 and the
+/// matches (`design-spec.md` v0.16 §1, §2, §2.4, §4, §8 and the
 /// `design-system/design-consistency` spec delta).
 ///
 /// The gate deliberately does NOT clean the repository: every existing match
 /// is either
 ///
 /// * a registered `design-spec.md` exception (E-05 / E-13 / E-14 / E-18 /
-///   E-19),
+///   E-19 / E-20),
 /// * a radius that is only *fed into* a superellipse helper
 ///   (`appSuperellipseFrom` / `appSurface` / `appClipRRect`), or
 /// * a Flutter/third-party API whose type admits no superellipse (for example
@@ -289,6 +289,17 @@ const designAllowances = <DesignAllowance>[
         'E-19：封面图之上的角标/文字与半透明遮罩必须用纯白/黑才可读'
         '（图片内容不属于主题表面）；design-spec §8 已登记，见 A-10。'
         '卡片自身的投影已改用 colorScheme.shadow。',
+  ),
+
+  // ---- hardcoded_color_literal ---------------------------------------------
+  DesignAllowance(
+    ruleId: 'hardcoded_color_literal',
+    path: 'lib/components/desktop_top_bar.dart',
+    maxMatches: 3,
+    reason:
+        'E-20：macOS 自绘扁平红绿灯的关闭/最小化/缩放三色 '
+        '#FF5F57/#FEBC2E/#28C840 为平台固定语义色，不随主题变化；'
+        'design-spec v0.16 §4 与 §8 E-20 已登记。',
   ),
 
   // ---- reorderable_missing_proxy_decorator ---------------------------------

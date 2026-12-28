@@ -1,6 +1,6 @@
 # Venera-PC 设计契约（design-spec）
 
-- 版本：v0.13（2026-12-27：清零设计审计 A-01–A-10 剩余项——圆角/自绘超椭圆路径、elevation→AppShadows/平面表面、裸黑白色迁移主题角色；墨水屏纯黑纯白与封面叠加记为 E-18/E-19；全部 ReorderableListView 使用共享超椭圆拖拽代理）
+- 版本：v0.16（2026-12-28：macOS 侧栏红绿灯补悬停视觉反馈——原生透明命中层回传悬停状态驱动三圆点 `scheme.scrim` 变暗与 close/remove/open_in_full 图标淡入缩放；前序 v0.15：自绘可见圆点 + 原生近零 alpha 命中层与原子 `setTrafficLightsState` 通道；前序 v0.14：Flutter 自绘扁平红绿灯与 E-20；前序 v0.13：清零设计审计 A-01–A-10 剩余项）
 - 状态：生效中。本文件是 Venera-PC 全部 UI 的唯一设计契约。
 - 代码 token：`lib/design_system/tokens.dart`、`lib/design_system/breakpoints.dart`
 - 维护规则：任何 UI 相关 change 的 proposal/design MUST 引用本文件对应章节；实现与本文件冲突时 MUST 先更新本文件再实现。代码中确有理由偏离契约的个案 MUST 登记到文末「例外清单」，否则视为违规。
@@ -125,7 +125,6 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | `AppSizes.shellIconSize` | 18 | 标题栏图标 |
 | `AppSizes.shellControlSize` | 30 | 标题栏图标按钮点击区域 |
 | `AppSizes.shellSearchIconSize` | 16 | 命令中心搜索图标 |
-| `AppSizes.macTrafficLightsWidth` | 68 | macOS 标题栏左侧交通灯留白 |
 | `AppSizes.windowButtonsWidth` | 138 | 窗口按钮组总宽度 |
 | `AppSizes.navTopBarHeight` | 48 | 移动形态顶栏 |
 | `AppSizes.navBottomBarHeight` | 58 | 移动形态底栏 |
@@ -168,7 +167,7 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 - 纵向标签侧栏（`side` 标签栏形态）：固定入口行（搜索/主页/收藏/发现/分类）置顶，不设独立「新建标签」行（每次点击固定入口即新建根页面标签）；普通标签行使用内嵌圆角块（左右 `AppSpacing.sm` 留白、`AppRadius.md`），删除贴边直角整行色块与行间直角分割线。左下角设置按钮 MUST 与顶部固定入口同方形图标按钮外观（无文字、统一命中区/图标/颜色/hover/focus、Tooltip、固定页打开时选中态）。
 - 设置固定页：设置 MUST 是工作区级固定页面，由侧栏左下角设置按钮（及既有菜单/快捷键同语义入口）打开，**不得** push 进当前标签路由栈；打开时激活标签保持挂载与现场，标签标题/历史/工作区快照不变，标签列表不出现「设置」标签；点击标签/固定入口/工作区返回均返回原标签页面；再次点设置保持打开；旧记录的 settings 路由恢复时丢弃回退。
 - 折叠侧栏悬浮导航组（2026-12-27 修订）：侧栏折叠或覆盖层关闭且无预览、非沉浸阅读时，侧栏开关／后退／前进／刷新以悬浮胶囊留在内容区左上角（`AppSpacing.sm` 外边距、宽 `floatingNavWidth`=168、高 `floatingNavHeight`=36、`AppRadius.pill`、`contentSurfaceHigh`、1px `shellBorder`、`AppShadows.floating`）。胶囊 MUST 作为 overlay 与页面头部共享同一水平行：MUST NOT 给内容整体加顶部占位行；页面头部（`Appbar`/`SliverAppbar`/阅读器顶栏等）在胶囊可见时 MUST 在 leading 侧让出 `floatingNavLeadingInset`（176），但避让 MUST 按水平重叠计算：页面头部左缘已位于胶囊右缘（176）右侧时（如设置/收藏左栏展开后的右侧内容栏）MUST 为 0，不得留空；头部左缘在胶囊区间内时才让出所需宽度（`floatingNavLeadingInset - 头部左偏移`，下限 0），胶囊消失时为 0；页面右侧动作（如「更多」）与胶囊同一行。页面头部空白带与胶囊内非按钮区域 MUST 可拖动窗口（`DragToMoveArea` 置于内容背景层，按钮/交互控件优先命中）。侧栏展开或预览可见时按钮回到侧栏头部，不得同时出现两份。
-- 侧栏头部导航控件（`DesktopWorkspaceNavControls`）：侧栏开关/后退/前进/刷新 MUST 统一命中区 `navControlWidth`×36、图标 18px、同一垂直中心；刷新 `Icons.refresh`，无当前页面刷新处理器/刷新中禁用并保持占位。macOS 侧边标签栏形态下 MUST 使用原生 `NSWindow` 标准窗口按钮（关闭/最小化/缩放）而非 Flutter 自绘圆点，以保留原生扁平三色外观与系统绿钮的 Move & Resize / Fill & Arrange / 全屏等悬停菜单。侧栏悬浮面板四面 `AppSpacing.sm`=8 内嵌；AppKit 侧对标准按钮按一致偏移整体定位，使**关闭按钮中心**位于窗口内容左上 `(26, 26)`（面板内嵌 8 + 圆点距面板上缘/左缘 12 + 半径 6），其余两灯 MUST 保留 AppKit 当前系统原生相对偏移（不人为改写按钮间距；macOS 27 实测原生水平中心间距 23pt，对应中心 26/49/72，旧版系统约 20pt；圆点直径 12）；`DesktopSidebarHeader` 仅保留左侧 slot 宽度 `macTrafficLightsWidth`=68 + `AppSpacing.md`=12，使导航控件从面板内 80 起，不得再画假圆点/假窗口按钮。原生侧栏头部展开/预览时显示并定位，折叠胶囊/沉浸时隐藏；切回顶部标签栏形态还原原生默认位置并正常显示；窗口 resize/update/切屏/最小化还原/进出全屏（含 AppKit 将按钮迁入独立全屏标题栏窗口）后 MUST 复贴同一内容目标位置，且仅在实际偏离时改写 frame（避免鼠标移动触发的 update 反复改 frame/漂移）。
+- 侧栏头部导航控件与 macOS 红绿灯（`DesktopWorkspaceNavControls` / `DesktopSidebarTrafficLights`）：侧栏开关/后退/前进/刷新 MUST 统一命中区 `navControlWidth`×36、图标 18px、同一垂直中心；刷新 `Icons.refresh`，无当前页面刷新处理器/刷新中禁用并保持占位。macOS 侧边标签栏形态采用「自绘可见圆点 + 原生近零 alpha 命中层」双层模型：可见外观 MUST 仅为 Flutter 自绘扁平红绿灯（关闭 `#FF5F57`、最小化 `#FEBC2E`、缩放 `#28C840`，纯色、无渐变/描边/阴影、悬停不改色，登记例外 E-20）；侧栏表面可见时（展开、紧凑覆盖、悬停预览），原生 `NSWindow` 标准按钮保持未隐藏、alpha 近零（`0.001`，肉眼不可见但可命中）叠放在三枚圆点精确中心，提供原生绿钮窗口管理悬停菜单（Move & Resize / Fill & Arrange / Full Screen / Move to …）与 AppKit 原生关闭/最小化/缩放窗口动作。原生按钮仅顶部标签栏形态以可见外观显示（`alpha=1`、默认 frame、`visible=true`）；侧栏折叠胶囊与沉浸阅读（`_sidebarSurfaceVisible` 为 false）原生隐藏（`isHidden=true`）且清空 overlay（恢复默认 frame 与 alpha 1）。侧栏悬浮面板四面 `AppSpacing.sm`=8 内嵌；`DesktopSidebarHeader`（Stateless）macOS 分支为 `Padding(left: trafficLightLeadingInset=12)` + 圆点组（直径 `trafficLightSize`=12、间隙 `trafficLightSpacing`=8、组宽 52）+ `AppSpacing.lg`=16 间隙，使导航控件从面板内 80 起；圆点与导航控件同垂直中心线，窗口内容坐标中心由唯一几何来源 `DesktopSidebarHeader.trafficLightCenters`（`(26, 26)`、`(46, 26)`、`(66, 26)`，距面板上缘/左缘各 12）给出，自绘圆点位于头部 widget 树内随面板滑入/滑出同帧移动，不得出现可见异步跳变（不可见命中层的 AppKit 复贴不影响外观）。每枚圆点 MUST 带 `Semantics(button: true, label)`（Close / Minimize / Zoom 走 `.tl`），MUST NOT 包裹普通 `Tooltip` 气泡（悬停提示由原生窗口管理菜单承担）；Flutter `onTap` 兜底动作保留（close 走 `windowManager.close()` 窗口关闭守卫路径、minimize 调 `windowManager.minimize()`、zoom 按 `isMaximized()` 切换 `unmaximize`/`maximize`）。通道为单一原子调用 `setTrafficLightsState`（`applyState` 一次提交 `{'visible': bool, 'centers': null 或 3 个 {x,y} 中心}`，避免显隐与叠放分离产生中间帧闪烁）；圆点组以外的头部空白维持 `DragToMoveArea` 拖窗。悬停视觉反馈：因透明原生命中层覆盖在 Flutter 视图上方接收鼠标事件，Flutter `MouseRegion` 收不到进入/离开，悬停态由 AppKit tracking area 检测并经共享通道事件 `trafficLightsHover`（bool）回传，Dart 侧 `DesktopTrafficLights.hovered`（`ValueNotifier<bool>`）接收，`applyState` 隐藏或清空 overlay（`!visible || centers == null`）时 MUST 复位为 false。`hovered == true` 时整组圆点填充色变为 `Color.lerp(base, scheme.scrim, 0.18)`（走主题 scrim，不新增硬编码色），中心以 `AppMotion.fast`（160ms）、`Curves.easeOut` 淡入并缩放显示图标：关闭 `Icons.close`（8px）、最小化 `Icons.remove`（8px）、缩放 `Icons.open_in_full`（7px），图标色 `scheme.scrim.withValues(alpha: 0.72)`；`hovered == false` 恢复原三色且无可见图标；圆点外径 12/间距 8/位置/Semantics/onTap 兜底不变。折叠胶囊与沉浸阅读不显示自绘圆点；切回顶部标签栏形态恢复独立顶栏与原生红绿灯默认位置和显示。Linux 侧边形态不渲染圆点、不留灯位。
 - 当前页面刷新：刷新按钮调用当前激活标签最顶层路由注册的刷新处理器；不得改路由栈/历史/标签顺序与现场；`LoadingState` 系列页面重新走加载帧，阅读器非沉浸时重载当前章节，无处理器页面禁用；刷新中重复点击忽略。
 - 设置页：medium/expanded 使用 280px 分类栏 + 1px 分隔线 + 自适应内容区；左栏分类项为内嵌圆角块（水平 `AppSpacing.sm` 外边距、`AppRadius.md`、`accentContainer` 选中、hover 叠加），禁止整行直角色块、左侧 2px 边条与尾随箭头。compact 使用单栏 push 导航。
 - 菜单/下拉浮层：锚定菜单 MUST 使用与页面可区分的浮起表面——圆角 `AppRadius.lg`、1px `contentBorder`、`contentSurfaceRaised` 底色、`AppShadows.floating` 轻阴影，选项高亮用内嵌圆角块；不得用与页面同色、无边框、整行直角的菜单。设置行内的下拉（`Select`）与「当前方案」选择器共用同一规则。搜索页/搜索结果等页面级搜索栏不得在桌面壳层内再渲染返回按钮（见 §7.1 返回按钮去重）。
@@ -204,7 +203,7 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | 部位 | 参数 | 值 |
 |---|---|---|
 | 合并工作区顶栏 | 高度 | 36（`titleBarHeight`） |
-| 合并工作区顶栏 | 左右留白 | Windows/Linux 8；macOS 交通灯区 68 + 12 |
+| 合并工作区顶栏 | 左右留白 | Windows/Linux 8；顶部形态 macOS 原生交通灯区 68 + 12（侧栏头部见 §4 自绘圆点） |
 | 合并工作区顶栏 | 侧栏开关 | 控件 30×30，图标 18，内边距 4 |
 | 合并工作区顶栏 | 窗口按钮 | 单按钮宽 46，图标区 10×10，整组 138 |
 | 合并工作区顶栏 | 菜单文字 | 12px（`AppFontSize.bodySmall`），左右 8 |
@@ -285,3 +284,4 @@ Off-scale 间距必须有理由并登记例外清单。组件自身的固定尺�
 | E-17 | `lib/components/floating_nav_scope.dart` `FloatingNavLeadingYield` | 窄容器（如收藏文件夹窄面板约 240 宽）头部按可用宽度收敛避让量，小于 `floatingNavLeadingInset`(176) | 避免窄面板头部溢出；宽页头仍让满 176 | 2026-12-27 |
 | E-18 | `lib/features/reader/eink_refresh.dart` | 墨水屏刷新使用硬编码纯黑/纯白 | 硬件全刷语义要求纯黑/纯白，不属于主题语义色 | 2026-12-27 |
 | E-19 | `lib/features/comic_widgets/comic_tile.dart` | 封面图之上的角标/文字使用纯白/纯黑及半透明黑遮罩 | 图片内容任意明暗，纯白/黑叠加保证角标与标题可读性，不随主题表面色变化 | 2026-12-27 |
+| E-20 | `lib/components/desktop_top_bar.dart`（`DesktopSidebarTrafficLights`） | 自绘 macOS 侧栏红绿灯硬编码平台语义色 `#FF5F57` / `#FEBC2E` / `#28C840`（共 3 处 `Color(0x…)`） | macOS 交通灯语义固定为系统三色，不随主题强调色或表面色变化；扁平纯色可见样式由 owner 指定（design-system v0.16） | 2026-12-27 |
