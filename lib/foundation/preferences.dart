@@ -45,8 +45,30 @@ final class NullableStringPreference extends Preference<String?> {
 /// whole-word comparison. Full-width and half-width spaces are both removed.
 final RegExp _metadataWhitespace = RegExp(r'[\s\u3000]+');
 
-String normalizeAuthorMetadataTerm(String value) =>
-    value.toLowerCase().replaceAll(_metadataWhitespace, '');
+const _outerMetadataBrackets = {'[': ']', '［': '］', '【': '】'};
+
+/// Normalizes a metadata/blacklist term: users often paste `[作者]` with the
+/// brackets still attached while parsed bracket groups have none, so outer
+/// square/fullwidth brackets are stripped before case and whitespace folding.
+String normalizeAuthorMetadataTerm(String value) {
+  var text = value.trim();
+  for (var i = 0; i < 4; i++) {
+    String? closing;
+    for (final entry in _outerMetadataBrackets.entries) {
+      if (text.startsWith(entry.key)) {
+        closing = entry.value;
+        break;
+      }
+    }
+    if (closing == null ||
+        !text.endsWith(closing) ||
+        text.length < closing.length + 1) {
+      break;
+    }
+    text = text.substring(1, text.length - closing.length).trim();
+  }
+  return text.toLowerCase().replaceAll(_metadataWhitespace, '');
+}
 
 /// Reading produces an immutable view without rewriting the stored list.
 /// Unknown string identifiers, order, duplicates and empty markers survive.

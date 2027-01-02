@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:venera_next/features/comic_source/comic_source_api.dart';
+import 'package:venera_next/features/comic_source/source_author_rules.dart';
 import 'package:venera_next/foundation/comic_type.dart';
 import 'package:venera_next/foundation/operation_failure.dart';
 import 'package:venera_next/foundation/persistence_failure.dart';
@@ -235,6 +236,15 @@ class FavoriteMetadataUpdate {
   /// value: a user-maintained author is never rewritten and no batch migration
   /// is started by a refresh.
   String _author(FavoriteItem item, ComicDetails info) {
+    // A stored bracket group the user has since added to the title blacklist
+    // (e.g. [風的工房]) is provably wrong; re-derive when the rule names an author.
+    if (item.author.trim().isNotEmpty &&
+        hasSourceAuthorRule(info.sourceKey) &&
+        isAuthorMetadataOrBlacklisted(item.author)) {
+      final derived = info.findAuthor();
+      if (derived != null && derived.isNotEmpty) return derived;
+      return item.author;
+    }
     final declared =
         info.findAuthorTag() ??
         info.subTitle ??

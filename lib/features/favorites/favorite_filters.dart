@@ -1,4 +1,5 @@
 import 'package:venera_next/features/comic_source/comic_source_api.dart';
+import 'package:venera_next/features/comic_source/source_author_rules.dart';
 import 'package:venera_next/foundation/app_locale.dart';
 
 import 'favorite_models.dart';
@@ -44,11 +45,51 @@ List<String> favoriteAuthorValues(
     }
   }
   if (tagAuthors.isNotEmpty) return List.unmodifiable(tagAuthors);
+  final stored = comic.subtitle ?? '';
+  final ruleKey = _authorRuleSourceKey(comic);
+  if (ruleKey != null) {
+    // Only provably wrong stored values are replaced (empty, blacklisted, or a
+    // wrong bracket group from the same title); a user-maintained author is kept.
+    final derived = deriveSourceAuthor(ruleKey, comic.title);
+    final trimmed = stored.trim();
+    final isWrongBracket =
+        trimmed != derived && isTitleBracketGroup(comic.title, trimmed);
+    if (derived != null &&
+        derived.isNotEmpty &&
+        (trimmed.isEmpty ||
+            isAuthorMetadataOrBlacklisted(trimmed) ||
+            isWrongBracket)) {
+      final value = _resolveFavoriteAuthor(
+        normalizeFavoriteAuthor(derived),
+        aliases,
+      );
+      return value.isEmpty ? const [] : [value];
+    }
+    if (trimmed.isNotEmpty && isAuthorMetadataOrBlacklisted(trimmed)) {
+      return const [];
+    }
+  }
   final author = _resolveFavoriteAuthor(
-    normalizeFavoriteAuthor(comic.subtitle ?? ''),
+    normalizeFavoriteAuthor(stored),
     aliases,
   );
   return author.isEmpty ? const [] : [author];
+}
+
+String? _authorRuleSourceKey(Comic comic) {
+  String? sk;
+  try {
+    sk = comic.sourceKey;
+  } catch (_) {
+    // Source lookup not configured (pure unit fixtures).
+  }
+  if (sk != null && hasSourceAuthorRule(sk)) return sk;
+  // FavoriteItem rows migrated legacy type 4 to wnacg.hashCode even when the
+  // source script itself is not loaded.
+  if (comic is FavoriteItem && comic.type.value == 'wnacg'.hashCode) {
+    return 'wnacg';
+  }
+  return null;
 }
 
 String _resolveFavoriteAuthor(String value, Map<String, String> aliases) {

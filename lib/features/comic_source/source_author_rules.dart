@@ -34,6 +34,22 @@ String? deriveSourceAuthor(String sourceKey, String title) {
   return rule(title);
 }
 
+/// Whether [sourceKey] has a registered title-to-author rule.
+bool hasSourceAuthorRule(String sourceKey) =>
+    sourceAuthorRules.containsKey(sourceKey);
+
+/// Whether [value] matches built-in metadata or the user's current blacklist.
+/// For rule sources this never means a uploader; uploader text is not metadata.
+bool isAuthorMetadataOrBlacklisted(String value) =>
+    _isMetadata(value.trim(), _storedUserBlacklist());
+
+/// Whether [value] is one of the title's leading bracket groups.
+bool isTitleBracketGroup(String title, String value) {
+  final target = value.trim();
+  if (target.isEmpty) return false;
+  return _leadingBracketGroups(title).any((g) => g.trim() == target);
+}
+
 /// Longest accepted author name. Longer bracket groups are not authors.
 const int _maxAuthorLength = 40;
 

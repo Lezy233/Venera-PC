@@ -263,4 +263,25 @@ void main() {
       expect(comic.findAuthor(), isNull);
     });
   });
+
+  group('T10:2 bracketed user blacklist normalization', () {
+    const title = '[風的工房][浪田] 委員長のヒ・ミ・ツ ～イッた回数がバレちゃう世界～ 委員長的小秘密';
+    test('bracketed and plain blacklist both yield 浪田', () {
+      for (final entry in ['風的工房', '[風的工房]', '［風的工房］', '【風的工房】']) {
+        expect(
+          authorFromWnacgTitle(title, userBlacklist: [entry]),
+          '浪田',
+          reason: entry,
+        );
+        expect(
+          authorFromWnacgTitle(title, userBlacklist: [entry, '【風的工房】', '【未知】']),
+          isNot(equals('')),
+        );
+      }
+      expect(
+        authorFromWnacgTitle(title, userBlacklist: ['[風的工房]', '[浪田]']),
+        isNull,
+      );
+    });
+  });
 }
