@@ -1,3 +1,5 @@
+import 'package:venera_next/features/comic_source/comic_source.dart';
+import 'package:venera_next/foundation/res.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -14,6 +16,12 @@ import 'package:venera_next/foundation/log.dart';
 import 'package:venera_next/foundation/workspace_record.dart';
 
 import '../components/sidebar_presentation_test.dart' show settleSidebarWork;
+import '../support/comic_source_fixture.dart';
+import 'package:venera_next/features/history/history.dart';
+import 'package:venera_next/features/history/history_scope.dart';
+import 'package:venera_next/features/local_comics/local.dart';
+import 'package:venera_next/features/search/search.dart';
+import 'package:venera_next/routing/app_navigation.dart';
 
 /// Minimal desktop workspace host. The active tab starts on a real page; every
 /// further page is a tracked [AppPageRoute] with a lightweight builder so the
@@ -129,11 +137,23 @@ Future<_WorkspaceHarness> _mountWorkspace(WidgetTester tester) async {
     tester.view.resetDevicePixelRatio();
     directory.deleteSync(recursive: true);
   });
+  final history = HistoryManager.create();
+  await tester.runAsync(() async {
+    await history.init();
+  });
+  addTearDown(() async {
+    await tester.runAsync(() async {
+      history.close();
+    });
+  });
   await tester.pumpWidget(
-    MaterialApp(
-      builder: (context, child) =>
-          DesktopChromeScope(controller: chrome, child: child!),
-      home: const DesktopWorkspace(),
+    HistoryScope(
+      manager: history,
+      child: MaterialApp(
+        builder: (context, child) =>
+            DesktopChromeScope(controller: chrome, child: child!),
+        home: const DesktopWorkspace(),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -344,4 +364,85 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'author tag search followed by side-button appNavigation.pop keeps forward',
+    (tester) async {
+      LocalManager.current?.dispose();
+      LocalManager(initializeSources: () async {});
+      await tester.runAsync(() async {
+        await LocalManager().init();
+      });
+      addTearDown(() => LocalManager.current?.dispose());
+      final fakeSource = _TagSource();
+      configureComicSourceRegistry(
+        all: () => [fakeSource],
+        find: (k) => k == fakeSource.key ? fakeSource : null,
+        fromIntKey: (_) => fakeSource,
+        isEmpty: () => false,
+      );
+      addTearDown(
+        () => configureComicSourceRegistry(
+          all: () => [],
+          find: (_) => null,
+          fromIntKey: (_) => null,
+          isEmpty: () => true,
+        ),
+      );
+
+      final harness = await _mountWorkspace(tester);
+      harness.host.openCurrent(
+        WorkspaceRouteRecord(
+          kind: WorkspacePageKind.comic,
+          arguments: {'id': 'c1', 'sourceKey': fakeSource.key},
+        ),
+      );
+      await tester.pumpAndSettle();
+      final tagInk = find
+          .ancestor(
+            of: find.text('AuthorX'),
+            matching: find.byWidgetPredicate((w) => w is InkWell),
+          )
+          .last;
+      await tester.ensureVisible(tagInk);
+      await tester.pumpAndSettle();
+      await tester.tap(tagInk);
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchResultPage), findsOneWidget);
+
+      // Mouse side button path (MouseBackDetector -> appNavigation.pop).
+      appNavigation.pop();
+      await harness.settle();
+      expect(find.byType(SearchResultPage), findsNothing);
+      expect(harness.chrome.canForward, isTrue);
+      await harness.forward();
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchResultPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+class _TagSource extends ComicSourceFixture {
+  _TagSource() : super(key: 'tagsrc');
+  @override
+  SearchPageData? get searchPageData => const SearchPageData(null, null, null);
+  @override
+  HandleClickTagEvent? get handleClickTagEvent =>
+      (ns, tag) => PageJumpTarget(key, 'search', {'text': tag});
+  @override
+  LoadComicFunc get loadComicInfo =>
+      (id) async => Res(
+        ComicDetails.fromJson({
+          'title': 'Tag fixture',
+          'cover': '',
+          'description': '',
+          'chapters': <String, dynamic>{'1': 'Ch1'},
+          'tags': <String, dynamic>{
+            'author': ['AuthorX'],
+          },
+          'sourceKey': key,
+          'comicId': id,
+        }),
+      );
 }

@@ -380,7 +380,10 @@ class ComicTile extends StatelessWidget {
         icon: Icons.stars_outlined,
         text: 'Add to favorites'.tl,
         onClick: () {
-          _addComicToFavorites(context, [comic]);
+          _addComicToFavorites(
+            context,
+            selectedGroup.isEmpty ? [comic] : selectedGroup,
+          );
         },
       ),
       MenuEntry(

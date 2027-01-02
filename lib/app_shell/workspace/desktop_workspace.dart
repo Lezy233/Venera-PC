@@ -56,6 +56,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
   DesktopChromeController? _boundChrome;
   late final ValueChanged<int> _navigateCallback = _navigateRoot;
   late final VoidCallback _backCallback = back;
+  late final VoidCallback _workspaceBackHandler = back;
   late final VoidCallback _openSettings = openSettings;
   late final VoidCallback _openSearch = _showSearch;
   late final WidgetBuilder _workspaceTabsBuilder = _buildWorkspaceTabs;
@@ -222,6 +223,7 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
   @override
   void initState() {
     super.initState();
+    appNavigation.workspaceBack = _workspaceBackHandler;
     _tabBarPosition = GlobalPreferenceStore(
       appdata.settings,
     ).read(WorkspacePreferences.tabBarPosition);
@@ -887,6 +889,9 @@ class DesktopWorkspaceState extends SettingsSaveState<DesktopWorkspace> {
 
   @override
   void dispose() {
+    if (identical(appNavigation.workspaceBack, _workspaceBackHandler)) {
+      appNavigation.workspaceBack = null;
+    }
     appdata.settings.removeListener(_onSettingsChanged);
     _saveTimer?.cancel();
     _frame?.removeExitTask(_flush);

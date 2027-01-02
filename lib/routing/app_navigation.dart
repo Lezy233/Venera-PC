@@ -9,6 +9,16 @@ class _AppNavigation {
 
   GlobalKey<NavigatorState>? mainNavigatorKey;
 
+  /// Set by `DesktopWorkspaceState` so app-level user back (mouse side button,
+  /// shell/system back affordances) goes through the workspace's `back()`.
+  ///
+  /// Calling `mainNavigator.currentState.pop()` directly bypasses
+  /// `DesktopWorkspaceState.back()`'s `pendingBack` marker and PopScope guards:
+  /// `didPop` then treats a user back as a programmatic pop and clears the
+  /// tab's forward history. Delegate here so every user-back path shares one
+  /// lifecycle.
+  VoidCallback? workspaceBack;
+
   BuildContext get rootContext => rootNavigatorKey.currentContext!;
 
   void rootPop() {
@@ -19,6 +29,11 @@ class _AppNavigation {
   }
 
   void pop() {
+    final workspaceBackHandler = workspaceBack;
+    if (workspaceBackHandler != null) {
+      workspaceBackHandler();
+      return;
+    }
     final context = rootNavigatorKey.currentContext;
     if (context != null && !NavigationAdmission.allows(context)) return;
     if (rootNavigatorKey.currentState?.canPop() ?? false) {
